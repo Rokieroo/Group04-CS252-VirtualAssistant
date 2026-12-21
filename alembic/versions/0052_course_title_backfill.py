@@ -40,7 +40,7 @@ def upgrade() -> None:
     titles = {
         course_id: parsed.strip()[:200]
         for course_id, current, parsed, file_name in rows
-        if current == _title_from_file(file_name or "")
+        if parsed and parsed.strip() and current == _title_from_file(file_name or "")
     }
     for course_id, title in titles.items():
         bind.execute(

@@ -50,6 +50,7 @@ class Node:
     outcomes: tuple[str, ...] = ()
     est_minutes: int | None = None
     fast_moving: bool = True  # IT-like subject whose material ages (freshness)
+    course: str = ""  # what a short title such as "Finger placement" is about
 
 
 @dataclass(frozen=True)
@@ -177,7 +178,7 @@ def vet(
     if not pages:
         return Vetting([], dropped)
 
-    goal = " ".join((node.title, *node.outcomes))
+    goal = " ".join((node.title, node.course, *node.outcomes))
     lexical = score_against(goal, clean_texts)
     tiers = [policy.tier(page.fetched.final_url) for page in pages]
     # Judge the likeliest pages first, so the budget and the early stop cost the least.
@@ -228,7 +229,8 @@ def _score(
 ) -> ScoredResource:
     document, fetched, candidate = page.document, page.fetched, page.candidate
     verdict = judge(
-        llm, document.text, title=node.title, outcomes=node.outcomes, level=learner.level
+        llm, document.text, title=node.title, outcomes=node.outcomes, level=learner.level,
+        course=node.course,
     )
     url = fetched.final_url or candidate.url
     is_free = fetched.paywall is None

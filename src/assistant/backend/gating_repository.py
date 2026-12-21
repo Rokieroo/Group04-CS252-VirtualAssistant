@@ -866,7 +866,11 @@ def _submit_stage_assessment(db, node, roadmap, course, user, answers, now) -> d
         "question_results": question_results,
         "recommended_resources": recommended_resources,
     }
-    status_event.result_json = json.dumps(result_payload, ensure_ascii=False)
+    stored_payload = {
+        **result_payload,
+        "seen_prompts": [q.prompt for q in questions],
+    }
+    status_event.result_json = json.dumps(stored_payload, ensure_ascii=False)
     db.commit()
 
     return {**result_payload, "submitted_at": now}
@@ -877,6 +881,7 @@ def _event_to_attempt(row: NodeStatusEvent, node: RoadmapNode) -> dict:
         try:
             payload = json.loads(row.result_json)
             if isinstance(payload, dict):
+                payload.pop("seen_prompts", None)
                 payload.setdefault("attempt_id", row.id)
                 payload.setdefault("submitted_at", row.created_at)
                 return payload

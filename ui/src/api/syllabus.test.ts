@@ -645,4 +645,32 @@ describe("assessment weight edge cases and syllabus_too_long (bugs 4 & 6)", () =
   it("maps syllabus_too_long in syllabusError", () => {
     expect(syllabusError(new BackendError(422, "syllabus_too_long"))).toMatch(/120,000 characters/);
   });
+
+  it("preserves explicit 0% weight across reload while still restoring backend-coerced null weights as undefined (#26)", () => {
+    const withZeroAndNull: SyllabusDraft = {
+      ...valid(),
+      assessments: [
+        { name: "Main Exam", weight: 100, due_week: 2 },
+        { name: "Practice Quiz", weight: 0, due_week: 1 },
+        { name: "Ungraded Survey", weight: undefined, due_week: 1 },
+      ],
+    };
+    const payload = confirmationPayload(withZeroAndNull);
+    const restored = restoreSavedSyllabus({
+      id: "saved-0",
+      syllabus_id: "saved-0",
+      course_id: "owned-course",
+      created_at: "2026-11-11T00:00:00Z",
+      raw_text: JSON.stringify(payload.parsed),
+      learning_outcomes: [],
+      assessments: [
+        { id: "a1", syllabus_id: "saved-0", name: "Main Exam", weight: 100, due_week: 2 },
+        { id: "a2", syllabus_id: "saved-0", name: "Practice Quiz", weight: 0, due_week: 1 },
+        // Current backend stores null as 0.0 in the non-null SQL column.
+        { id: "a3", syllabus_id: "saved-0", name: "Ungraded Survey", weight: 0, due_week: 1 },
+      ],
+    });
+    expect(restored.assessments.map((a) => a.weight)).toEqual([100, 0, undefined]);
+    expect(validateDraft(restored).filter((w) => w.blocking)).toEqual([]);
+  });
 });

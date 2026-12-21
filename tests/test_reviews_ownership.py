@@ -156,3 +156,52 @@ def test_review_fallback_and_explicit_node_id_scoped_to_owner(client, headers, a
         )
         assert owned_res.status_code == 200
         assert owned_res.json()["node_id"] == node_a
+
+
+def test_visible_due_cards_filters_foreign_legacy_items(client, headers, app):
+    """Legacy items (exercise_id IS NULL) follow Source -> Course.owner_id in GET /reviews/due."""
+    course_a, _ = _create_course_and_node(client, headers, "Legacy Owner A")
+    b_auth = register(client, name="Legacy B", email="legacy_b_due@example.com")
+    b_headers = {"Authorization": f"Bearer {b_auth['access_token']}"}
+    b_user_id = b_auth["user"]["id"]
+    source_id = str(uuid4())
+    concept_id = str(uuid4())
+    legacy_item_id = str(uuid4())
+    due_at = app.state.now()
+
+    with app.state.database.sessions() as db:
+        owner_a_id = db.scalar(select(Course.owner_id).where(Course.id == course_a))
+        db.execute(
+            text(
+                "INSERT INTO concepts (id, course_id, slug, title, source_pages) "
+                "VALUES (:cid, :c, 'legacy-own', 'Legacy Concept', '[1]')"
+            ),
+            {"cid": concept_id, "c": course_a},
+        )
+        db.execute(
+            text(
+                "INSERT INTO sources (id, course_id, file_name, page, text) "
+                "VALUES (:s, :c, 'legacy.pdf', 1, 'Legacy text')"
+            ),
+            {"s": source_id, "c": course_a},
+        )
+        db.execute(
+            text(
+                "INSERT INTO items (id, concept_id, source_id, type, prompt, choices, answer, status) "
+                "VALUES (:id, :cid, :sid, 'mcq', 'Legacy Q?', '[\"A\", \"B\"]', 'A', 'ready')"
+            ),
+            {"id": legacy_item_id, "cid": concept_id, "sid": source_id},
+        )
+        for uid in (owner_a_id, b_user_id):
+            db.execute(
+                text(
+                    "INSERT INTO review_cards (user_id, item_id, due_at, stability, difficulty, state, step) "
+                    "VALUES (:uid, :iid, :due, 1.0, 5.0, 1, 0)"
+                ),
+                {"uid": uid, "iid": legacy_item_id, "due": due_at.replace(tzinfo=None)},
+            )
+        db.commit()
+
+    assert client.get("/api/v1/reviews/due", headers=b_headers).json() == []
+    owner_due = client.get("/api/v1/reviews/due", headers=headers).json()
+    assert [row["item_id"] for row in owner_due] == [legacy_item_id]

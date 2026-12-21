@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 
 from app.syllabus.anchors import SYLLABUS_HEADING
 from app.syllabus.preview_models import (
@@ -479,6 +480,10 @@ _SIGNED_BARE_WEIGHT = re.compile(
 _SIGNED_CELL_WEIGHT = re.compile(rf"^({_SIGNED_NUMBER})\s*%?$")
 
 
+def _is_table_divider_row(cells: Sequence[str]) -> bool:
+    return all(re.fullmatch(r"[\s:\-=–—]*", c) for c in cells)
+
+
 def source_drop_warnings(
     pages: list[str], *, is_program_curriculum: bool = False
 ) -> list[Warning]:
@@ -549,12 +554,27 @@ def source_drop_warnings(
                 and re.search(r"[^\W\d_]", cells[title_col])
             ):
                 note_weight(cw.group(1))
+            elif (
+                weight_col is not None
+                and len(cells) > 1
+                and header is None
+                and not _is_table_divider_row(cells)
+                and (
+                    len(cells) <= max(weight_col, title_col)
+                    or (
+                        re.search(r"[^\W\d_]", cells[weight_col])
+                        and not _SIGNED_CELL_WEIGHT.fullmatch(cells[weight_col])
+                    )
+                )
+            ):
+                # A new multi-column header (no weight cell) ends the previous grading table.
+                weight_col = None
 
             assess_line = week_match.group(2).strip() if week_match and week_match.lastindex == 2 else line
-            if wm := _SIGNED_LABELLED_WEIGHT.match(assess_line):
-                if not week_match or _ASSESSMENT_HINT.search(wm.group(1)):
-                    note_weight(wm.group(2))
-            elif (
+            if (
+                (wm := _SIGNED_LABELLED_WEIGHT.match(assess_line))
+                and _ASSESSMENT_HINT.search(wm.group(1))
+            ) or (
                 not week_match
                 and (wm := _SIGNED_BARE_WEIGHT.match(line))
                 and _ASSESSMENT_HINT.search(wm.group(1))

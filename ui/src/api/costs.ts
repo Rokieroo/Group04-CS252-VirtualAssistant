@@ -15,6 +15,7 @@ export type DailyCost = {
   searches: number;
   cost_usd: number;
   llm_cost_usd?: number;
+  total_cost_usd?: number;
 };
 
 export type CostReport = Omit<BaseCostReport, "daily" | "by_feature"> & {
@@ -44,9 +45,10 @@ export function costTotals(report: Pick<CostReport, "totals" | "by_feature">) {
  * In backend `costs.py`, `d.cost_usd = search_api + search_llm` while `d.llm_cost_usd = search_llm + other_llm`.
  */
 export function dailyTotalUsd(
-  d: Pick<DailyCost, "cost_usd" | "llm_cost_usd">,
+  d: Pick<DailyCost, "cost_usd" | "llm_cost_usd" | "total_cost_usd">,
   totals: Pick<CostReport["totals"], "llm_cost_usd">,
 ): number {
+  if (typeof d.total_cost_usd === "number") return d.total_cost_usd;
   const llm = d.llm_cost_usd ?? 0;
   if (totals.llm_cost_usd === 0) return d.cost_usd + llm;
   return Math.max(d.cost_usd, llm);

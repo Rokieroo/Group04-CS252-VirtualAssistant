@@ -248,6 +248,9 @@ class SearchService:
             topic, course, clo=clo, count=count
         )
         # Explicit queries are used as given; templates go to document search engines only.
+        topic_q = None if queries is not None else _clean(
+            filter_pii(f"{topic} ({course})" if topic and course else (topic or course))
+        )[:240].strip()
         concept = None if queries is not None else _clean(
             filter_pii(concept_query(topic or course)))
         self.last_queries = []
@@ -264,24 +267,32 @@ class SearchService:
             return []
 
         # Catalog is quota-free and must be first, even if a caller supplied
-        # providers in another order. External providers are interleaved in
-        # round-robin order so later providers (YouTube, web search) are not
-        # truncated off by ``max_results`` after earlier free providers fill it.
+        # providers in another order.
         providers = sorted(
             self.providers,
             key=lambda provider: getattr(provider, "name", "").casefold() != "catalog",
         )
         catalog_collected: list[Candidate] = []
-        external_buckets: list[list[Candidate]] = []
+        other_buckets: list[list[Candidate]] = []
         seen_urls: set[str] = set()
 
         for provider in providers:
             provider_name = getattr(provider, "name", "") or type(provider).__name__
             is_catalog = provider_name.casefold() == "catalog"
-            bucket: list[Candidate] = catalog_collected if is_catalog else []
             provider_queries = self.last_queries
-            if concept is not None and getattr(provider, "concept_lookup", False):
+            if getattr(provider, "topic_lookup", False):
+                provider_queries = (
+                    ([topic_q] if topic_q else [])
+                    if topic_q is not None
+                    else self.last_queries[:1]
+                )
+            elif concept is not None and getattr(provider, "concept_lookup", False):
                 provider_queries = [concept] if concept else []  # nothing specific to look up
+            if hasattr(provider, "last_llm_calls"):
+                provider.last_llm_calls = 0
+            if hasattr(provider, "last_llm_cost_usd"):
+                provider.last_llm_cost_usd = 0.0
+            bucket: list[Candidate] = []
             for search_query in provider_queries:
                 if not self._spend(provider_name):
                     self.last_skipped.add(provider_name)
@@ -330,21 +341,37 @@ class SearchService:
                 if error:
                     self.last_errors[provider_name] = error
                 for candidate in results:
+                    if is_catalog:
+                        url = canonical_url(candidate.url)
+                        if not url or url in seen_urls:
+                            continue
+                        seen_urls.add(url)
+                        catalog_collected.append(candidate)
+                    else:
+                        bucket.append(candidate)
+            if not is_catalog and bucket:
+                other_buckets.append(bucket)
+
+        collected: list[Candidate] = list(catalog_collected)
+        # Interleave non-catalog providers round-robin so one broad source cannot fill max_results.
+        indices = [0] * len(other_buckets)
+        while len(collected) < self.max_results:
+            progressed = False
+            for i, bucket in enumerate(other_buckets):
+                while indices[i] < len(bucket):
+                    candidate = bucket[indices[i]]
+                    indices[i] += 1
                     url = canonical_url(candidate.url)
                     if not url or url in seen_urls:
                         continue
                     seen_urls.add(url)
-                    bucket.append(candidate)
-            if not is_catalog and bucket:
-                external_buckets.append(bucket)
-
-        collected = list(catalog_collected)
-        if external_buckets:
-            depth = max(len(bucket) for bucket in external_buckets)
-            for idx in range(depth):
-                for bucket in external_buckets:
-                    if idx < len(bucket):
-                        collected.append(bucket[idx])
+                    collected.append(candidate)
+                    progressed = True
+                    break
+                if len(collected) >= self.max_results:
+                    break
+            if not progressed:
+                break
 
         self.last_candidates = collected[: self.max_results]
         return self.last_candidates

@@ -7,7 +7,7 @@ import { useAsync } from "../../data/useAsync";
 import { checkKey, readUnsaved, useUnsaved } from "../../data/unsaved";
 import { Alert, Button, Card, Chip, Cite, Empty, Skeleton, useToast } from "../../ui/kit";
 import { href } from "../../router";
-import { BLANK, domainOf, fetchAssessment, fetchAssessmentHistory, fetchHint, isGrounded, isHttp, kindOf, recordOpen, submitAssessment, submitAttempt, type AssessmentResult, type Hint, type StageAnswer, type StageAssessment, type StageQuestion } from "./api";
+import { BLANK, domainOf, fetchAssessment, fetchAssessmentHistory, fetchHint, generatePractice, isGrounded, isHttp, kindOf, recordOpen, submitAssessment, submitAttempt, type PracticeQuestion, type AssessmentResult, type Hint, type StageAnswer, type StageAssessment, type StageQuestion } from "./api";
 import { useLabels } from "./labels";
 import type { SourceRef } from "./SourcePage";
 
@@ -161,6 +161,74 @@ function ExerciseRow({ n, item, nodeId, onOpenSource }: { n: number; item: Exerc
   );
 }
 
+/** Ungraded questions the model writes on request, cited like the stage check (#600). */
+function AiPractice({ nodeId, onOpenSource }: { nodeId: string; onOpenSource: (s: SourceRef) => void }) {
+  const L = useLabels();
+  const [set, setSet] = useState<PracticeQuestion[] | null>(null);
+  const [picked, setPicked] = useState<Record<number, number>>({});
+  const [seen, setSeen] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const make = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { questions } = await generatePractice(nodeId, seen.slice(-25));
+      setSet(questions);
+      setPicked({});
+      setSeen((s) => [...s, ...questions.map((q) => q.prompt.slice(0, 300))].slice(-25));
+    } catch (e) {
+      setError(e instanceof BackendError && e.status === 429 ? L.aiPracticeLimit : L.aiPracticeFailed);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card>
+      <div className="row between">
+        <h3>{L.aiPractice}</h3>
+        <Button sm variant={set?.length ? "ghost" : "primary"} disabled={busy} onClick={() => void make()}>
+          {busy ? L.aiPracticeBusy : set?.length ? L.aiPracticeMore : L.aiPracticeMake}
+        </Button>
+      </div>
+      <p className="faint" style={{ fontSize: 12.5, margin: "6px 0 0" }}>{L.aiPracticeSub}</p>
+      {error && <Alert tone="red">{error}</Alert>}
+      {busy && !set && <Skeleton height={120} />}
+      {set && !set.length && <p className="muted" role="status">{L.aiPracticeNone}</p>}
+      {(set ?? []).map((q, i) => {
+        const mine = picked[i];
+        const done = mine !== undefined;
+        return (
+          <fieldset key={`${i}-${q.prompt}`} className="stack" style={{ gap: 6, margin: "18px 0 0", padding: 0, border: 0, minWidth: 0 }} data-testid="ai-practice-q">
+            <legend className="st-prompt">{i + 1}. {q.prompt}</legend>
+            {q.choices.map((c, j) => (
+              <label key={`${j}-${c}`} className={`btn st-choice${mine === j ? " on" : ""}`}>
+                <input type="radio" name={`ai-${nodeId}-${i}`} checked={mine === j} disabled={done || busy} onChange={() => setPicked((p) => ({ ...p, [i]: j }))} />
+                <span className="mono faint">{"ABCDEFGH"[j] ?? String(j + 1)}</span> {c}
+              </label>
+            ))}
+            {done && (
+              <div className="hint" role="status">
+                <b>{mine === q.correct_index ? L.aiRight : L.aiWrong(q.choices[q.correct_index] ?? "")}</b> {q.explanation}
+                <div style={{ marginTop: 6 }}>
+                  <button
+                    type="button"
+                    className="chip cite"
+                    disabled={!q.source_id}
+                    onClick={() => q.source_id && onOpenSource({ sourceId: q.source_id, page: q.source_page, label: citeLabel({ title: q.source_ref, page: q.source_page }), quote: q.quote })}
+                  >
+                    {citeLabel({ title: q.source_ref, page: q.source_page })}
+                  </button>
+                </div>
+              </div>
+            )}
+          </fieldset>
+        );
+      })}
+    </Card>
+  );
+}
+
 /** Stage check: questions copied from cited sources, graded on the server (≥ threshold passes). */
 function StageCheck({
   nodeId,
@@ -176,7 +244,7 @@ function StageCheck({
   onShowSources: () => void;
 }) {
   const L = useLabels();
-  const { reloadRoadmap, roadmap } = useApp();
+  const { reloadRoadmap, roadmap, course } = useApp();
   const { data, error, loading, reload } = useAsync<StageAssessment>(() => fetchAssessment(nodeId), [nodeId]);
   // A choice index for multiple choice / true-false, the learner's text for fill-in and written answers.
   // Answers given before this learner's session expired are kept (same questions until graded).
@@ -197,7 +265,7 @@ function StageCheck({
   if (!data?.questions.length)
     return (
       <Empty title={L.noQuestions} action={<Button onClick={onExit}>{L.backToPractice}</Button>}>
-        {L.noQuestionsSub}
+        {course?.origin === "ai_draft" ? L.noQuestionsAi : L.noQuestionsSub}
       </Empty>
     );
 
@@ -525,6 +593,7 @@ export function Practice({
           </Button>
         </div>
       </Card>
+      {!locked && <AiPractice nodeId={nodeId} onOpenSource={onOpenSource} />}
       {(history.data ?? []).length > 0 && (
         <Card>
           <div className="kicker">{L.pastChecks}</div>

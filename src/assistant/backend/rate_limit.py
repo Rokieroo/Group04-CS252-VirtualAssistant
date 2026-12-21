@@ -28,6 +28,8 @@ PROGRAM_IMPORT_PER_MINUTE = 5
 PROGRAM_IMPORT_PER_DAY = 20
 PROGRAM_PREREQS_PER_MINUTE = 5
 PROGRAM_PREREQS_PER_DAY = 20
+PRACTICE_PER_MINUTE = 5
+PRACTICE_PER_DAY = 40
 SOURCE_VISION_PER_MINUTE = 10
 SOURCE_VISION_PER_DAY = 40
 
@@ -107,6 +109,28 @@ def _acquire_locks(db: Session, keys: list[str]) -> None:
         raise
 
 
+def _global_daily_limits() -> dict[str, int]:
+    return parse_limits(LLM_DAILY_QUOTA_ENV, os.getenv(LLM_DAILY_QUOTA_ENV, ""))
+
+
+def exceeds_rate_limit_window(
+    bucket: str,
+    *,
+    per_minute: int,
+    per_day: int,
+    units: int,
+) -> bool:
+    """Return True when ``units`` can never fit in a single positive quota window."""
+    cost = max(1, int(units))
+    global_limits = _global_daily_limits()
+    limits = [per_minute, per_day]
+    if bucket in global_limits:
+        limits.append(global_limits[bucket])
+    if "all" in global_limits:
+        limits.append(global_limits["all"])
+    return any(limit > 0 and cost > limit for limit in limits)
+
+
 def enforce_rate_limit(
     db: Session,
     user_id: str,
@@ -117,15 +141,18 @@ def enforce_rate_limit(
     detail: str,
     now: datetime | None = None,
     now_fn: Callable[[], datetime] | None = None,
+    units: int = 1,
 ) -> datetime:
     """Enforce per-user burst/daily and optional global daily quotas.
 
     Raises ``HTTPException(429, ..., headers={"Retry-After": ...})`` when any
     window is full, rolling back so locks release immediately. Recording and
     committing immediately on admission ensures failed/retried LLM requests
-    still count toward quota.
+    still count toward quota. ``units`` reserves multiple quota slots at once
+    (for example, one per 20-page PDF vision chunk).
     """
-    global_limits = parse_limits(LLM_DAILY_QUOTA_ENV, os.getenv(LLM_DAILY_QUOTA_ENV, ""))
+    cost = max(1, int(units))
+    global_limits = _global_daily_limits()
     has_bucket_global = bucket in global_limits
     has_all_global = "all" in global_limits
 
@@ -228,21 +255,26 @@ def enforce_rate_limit(
             )
         )
 
-    blocked = [w for w in windows if len(w[0]) >= w[1]]
+    blocked = [w for w in windows if len(w[0]) + cost > w[1]]
     if blocked:
-        retry_after = max(
-            int(span.total_seconds())
-            if limit <= 0
-            else math.ceil((stamps[len(stamps) - limit] + span - now_utc).total_seconds())
-            for stamps, limit, span, _ in blocked
-        )
+        blocked_retries = [
+            (
+                int(span.total_seconds())
+                if limit <= 0 or cost > limit
+                else math.ceil(
+                    (stamps[len(stamps) + cost - limit - 1] + span - now_utc).total_seconds()
+                ),
+                msg,
+            )
+            for stamps, limit, span, msg in blocked
+        ]
+        retry_after, message = max(blocked_retries, key=lambda item: item[0])
         db.rollback()
         raise HTTPException(
-            429, blocked[0][3], headers={"Retry-After": str(max(1, retry_after))}
+            429, message, headers={"Retry-After": str(max(1, retry_after))}
         )
 
-    db.add(
-        RateLimitEvent(user_id=user_id, bucket=bucket, created_at=now_utc)
-    )
+    for _ in range(cost):
+        db.add(RateLimitEvent(user_id=user_id, bucket=bucket, created_at=now_utc))
     db.commit()
     return now_utc

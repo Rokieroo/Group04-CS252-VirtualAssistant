@@ -3,7 +3,7 @@ import rawMock from "../demo-data/pathly-v1-mock.json";
 export type AccountTrack = "it_cs" | "k12_vn";
 export type InputType = "detailed_weekly" | "outcomes_or_topics" | "program_curriculum";
 export type TopicOrigin = "syllabus" | "user_custom";
-export type CourseOrigin = "curriculum_seed" | "syllabus_import";
+export type CourseOrigin = "curriculum_seed" | "syllabus_import" | "ai_draft";
 export type CourseEdgeOrigin = "curriculum_seed" | "llm_inferred" | "user";
 export type StageEdgeKind = "strict" | "soft";
 export type StageEdgeOrigin = "llm" | "user" | "week_order";

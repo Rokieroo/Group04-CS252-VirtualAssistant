@@ -353,13 +353,16 @@ class Companion:
         if correction is not None:
             # At most one retry a turn, whichever rule asked for it.
             rewritten = self._rewrite(context, message, language, text, correction)
+            rewrite_usage = getattr(self.provider, "last_usage", None)
+            if isinstance(rewrite_usage, tuple) and len(rewrite_usage) == 3:
+                r_in, r_out, r_cost = rewrite_usage
+                if r_in is not None:
+                    in_tok = (in_tok or 0) + r_in
+                if r_out is not None:
+                    out_tok = (out_tok or 0) + r_out
+                cost = None if cost is None or r_cost is None else cost + r_cost
             if rewritten is not None:
                 text = rewritten
-                usage = getattr(self.provider, "last_usage", None)
-                if isinstance(usage, tuple) and len(usage) == 3:
-                    in_tok = (in_tok or 0) + usage[0]
-                    out_tok = (out_tok or 0) + usage[1]
-                    cost = None if cost is None or usage[2] is None else cost + usage[2]
         if language == "vi":
             text = replace_unchosen_vietnamese_pronouns(text, pronouns, names)
         if is_girlfriend:

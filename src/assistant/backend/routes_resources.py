@@ -10,7 +10,6 @@ from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy import func, select
 
 from app.curator import Curation, replace
-from app.search import node_signature
 
 from .cache import cached_search, store_search
 from .dependencies import DB, CurrentUser
@@ -24,7 +23,12 @@ from .models import (
     Roadmap,
     RoadmapNode,
 )
-from .resources import SEARCHES_PER_HOUR, _outcomes, lock_search_quota, recent_searches
+from .resources import (
+    SEARCHES_PER_HOUR,
+    lock_search_quota,
+    recent_searches,
+    search_signature,
+)
 from .schemas import (
     NodeResourcesOut,
     ResourceFeedbackIn,
@@ -119,10 +123,7 @@ def get_node_resources(
         return NodeResourcesOut(status="searching", resources=[], gaps=[])
 
     course = db.get(Course, roadmap.course_id)
-    outcomes = _outcomes(db, course.id)
-    signature = node_signature(
-        node.title, list(outcomes), course.level, course.language
-    )
+    signature = search_signature(db, node, course)
     cached = cached_search(db, signature, now)
     curation = Curation.from_dict(cached) if cached is not None else None
 
@@ -256,10 +257,7 @@ def resource_feedback(
     if not data.helpful:
         link.status = "replaced"
         course = db.get(Course, roadmap.course_id)
-        outcomes = _outcomes(db, course.id)
-        signature = node_signature(
-            node.title, list(outcomes), course.level, course.language
-        )
+        signature = search_signature(db, node, course)
         cached = cached_search(db, signature, now)
         if cached is not None:
             curation = Curation.from_dict(cached)

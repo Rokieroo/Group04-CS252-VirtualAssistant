@@ -1,6 +1,7 @@
 """Courses, page-level PDF/DOCX/PPTX/photo/text sources (UC-01, #13, #49, #114), concept proposals (UC-02, #9) and cited items (UC-03, #10)."""
 
 import json
+import math
 from typing import Annotated
 
 from fastapi import (
@@ -19,7 +20,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.concepts.extract import decode_concept, extract_concepts, save_concepts
 from app.concepts.normalize import pages_in
-from app.concepts.visual import read_visuals_with_status
+from app.concepts.visual import PAGES_PER_CALL, read_visuals_with_status
 from app.ingest import (
     MAX_UPLOAD_BYTES,
     InvalidDocument,
@@ -63,6 +64,7 @@ from .rate_limit import (
     SOURCE_VISION_PER_DAY,
     SOURCE_VISION_PER_MINUTE,
     enforce_rate_limit,
+    exceeds_rate_limit_window,
     rate_limit_response,
 )
 from .roadmap_repository import (
@@ -249,18 +251,30 @@ def upload_source(
     # PDFs and photos have page images for the vision model to read.
     pdf = as_pdf(data, media_type)
     if pdf is not None and can_invoke_llm(vision):
-        enforce_rate_limit(
-            db,
-            user.id,
+        vision_units = max(1, math.ceil(len(pages) / PAGES_PER_CALL))
+        if exceeds_rate_limit_window(
             "source_upload",
             per_minute=SOURCE_VISION_PER_MINUTE,
             per_day=SOURCE_VISION_PER_DAY,
-            detail="PDF vision upload rate limit reached",
-            now_fn=request.app.state.now,
-        )
-        notes, upload_provider, upload_fallback = read_visuals_with_status(
-            vision, pdf, len(pages), _previous_notes(db, course_id, name, len(pages))
-        )
+            units=vision_units,
+        ):
+            notes = _previous_notes(db, course_id, name, len(pages))
+            upload_provider = "offline"
+            upload_fallback = "vision_chunk_exceeds_quota"
+        else:
+            enforce_rate_limit(
+                db,
+                user.id,
+                "source_upload",
+                per_minute=SOURCE_VISION_PER_MINUTE,
+                per_day=SOURCE_VISION_PER_DAY,
+                detail="PDF vision upload rate limit reached",
+                now_fn=request.app.state.now,
+                units=vision_units,
+            )
+            notes, upload_provider, upload_fallback = read_visuals_with_status(
+                vision, pdf, len(pages), _previous_notes(db, course_id, name, len(pages))
+            )
     else:
         notes = _previous_notes(db, course_id, name, len(pages)) if pdf else [""] * len(pages)
         upload_provider = "offline"

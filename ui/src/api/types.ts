@@ -189,6 +189,7 @@ export type DailyCost = {
   searches: number;
   cost_usd: number; // that day's source searches
   llm_cost_usd?: number; // every LLM call that day, searches and other features (#433)
+  total_cost_usd?: number; // exact non-double-counted search_api + llm_cost_usd
 };
 
 /** LLM spend of one feature in the window (#433); "search" comes from the search log. */

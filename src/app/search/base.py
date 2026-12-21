@@ -36,6 +36,8 @@ class SearchProvider(ABC):
     # An encyclopedia matches words, not documents: it gets the node's main concept once,
     # not the format-word query templates (#254).
     concept_lookup = False
+    # A topic-suggestion provider gets the topic and course once, without format words (#600).
+    topic_lookup: bool = False
 
     @abstractmethod
     def search(

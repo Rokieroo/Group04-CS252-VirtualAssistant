@@ -90,8 +90,10 @@ def parse_judgement(answer: str, page_text: str) -> Judgement:
     return _decode_judgement(answer, page_text)[0]
 
 
-def _goal(title: str, outcomes: Sequence[str], level: str) -> str:
-    lines = [f"Stage: {title}"]
+def _goal(title: str, outcomes: Sequence[str], level: str, course: str = "") -> str:
+    # A stage title alone can mean another field: "Finger placement" of a guitar course.
+    lines = [f"Course: {course}"] if course else []
+    lines.append(f"Stage: {title}")
     lines += [f"CLO: {outcome}" for outcome in outcomes]
     if level:
         lines.append(f"Learner level: {level}")
@@ -105,10 +107,11 @@ def judge_outcome(
     title: str,
     outcomes: Sequence[str] = (),
     level: str = "",
+    course: str = "",
 ) -> tuple[Judgement, str | None]:
     """Score one page against one node and return ``(verdict, fallback_reason)``."""
     prompt = (
-        BLOCKS.wrap("learning_goal", _goal(title, outcomes, level))
+        BLOCKS.wrap("learning_goal", _goal(title, outcomes, level, course))
         + "\n"
         + BLOCKS.wrap("page_text", strip_commands(page_text)[:MAX_PAGE_CHARS])
     )
@@ -141,6 +144,7 @@ def judge(
     title: str,
     outcomes: Sequence[str] = (),
     level: str = "",
+    course: str = "",
 ) -> Judgement:
     """Score one page against one node; any LLM failure scores 0 rather than raising."""
     return judge_outcome(
@@ -149,4 +153,5 @@ def judge(
         title=title,
         outcomes=outcomes,
         level=level,
+        course=course,
     )[0]

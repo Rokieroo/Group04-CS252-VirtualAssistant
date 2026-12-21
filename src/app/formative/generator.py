@@ -1492,7 +1492,7 @@ def _call_llm_grounded(
             # The citation is ours, never the model's: the line of the outline naming the topic.
             if not isinstance(item, dict) or not str(item.get("explanation") or "").strip():
                 continue  # the quote cannot show why the answer is right, so this must
-            if str(item.get("kind") or "multiple_choice") not in CHOICE_KINDS:
+            if str(item.get("kind") or "multiple_choice").strip().lower() not in CHOICE_KINDS:
                 continue
             if is_syllabus_trivia(str(item.get("prompt") or "")):
                 continue
@@ -1556,6 +1556,7 @@ def generate_formative_questions(
     effective_mode = "mixed" if mode == "mixed" else "mcq"
     effective_language = _effective_language(passages, language)
     verified: list[FormativeQuestion] = []
+    err: str | None = None
     fallback_reason: str | None = "not_configured"
 
     if passages and can_invoke_llm(llm):
@@ -1587,7 +1588,9 @@ def generate_formative_questions(
             if len(verified) >= MIN_QUESTION_COUNT and retry_err in (None, "ungrounded_llm_output"):
                 err = None
         diverse_enough = (
-            effective_mode != "mixed" or len({q.kind for q in verified}) >= 2
+            effective_mode != "mixed"
+            or anchor is not None
+            or len({q.kind for q in verified}) >= 2
         )
         if len(verified) >= MIN_QUESTION_COUNT and err is None and diverse_enough:
             live = is_live_client(llm)
@@ -1600,6 +1603,15 @@ def generate_formative_questions(
             # Keep the first verified LLM item and top up remaining slots with other grounded kinds.
             verified = verified[:1]
         fallback_reason = err or ("mixed_diversity_fill" if not diverse_enough else "offline")
+
+    if anchor is not None and can_invoke_llm(llm) and len(verified) < MIN_QUESTION_COUNT:
+        # An outline cannot ground template-synthesized answers (ADR 004 Option B): fail empty
+        # rather than asking trivia built from syllabus lines when the LLM call failed.
+        return FormativeGenerationResult(
+            questions=[],
+            provider="offline",
+            fallback_reason=err or "insufficient_sources",
+        )
 
     # Templates top up a short set; questions the learner has seen come back only when
     # nothing else reaches the minimum. If the length-giveaway check alone would starve a

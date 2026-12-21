@@ -14,11 +14,11 @@ import { useApp, useT } from "../../../data/AppData";
 import { useLivingGraph } from "../../../graph/LivingGraph";
 import { navigate, ROUTES, type RouteId } from "../../../router";
 import { useMina, type MinaContext } from "../../../shell/mina";
-import { Alert, Button, Modal, Skeleton, useToast, Wiki } from "../../../ui/kit";
+import { Alert, Skeleton, useToast, Wiki } from "../../../ui/kit";
 import "../account.css";
+import { ConfirmAdultModal } from "../ConfirmAdultModal";
 import {
   activeModeOf,
-  adultConfirmCopy,
   girlfriendAccess,
   modeOptions,
   MOOD_EVENT,
@@ -975,8 +975,6 @@ export default function Mina() {
     </section>
   );
 
-  const adultCopy = adultConfirmCopy(vi);
-
   return (
     <>
       {!hidden && !open && (
@@ -984,31 +982,15 @@ export default function Mina() {
       )}
       {docked && mina.dock ? createPortal(panel, mina.dock) : panel}
       {confirmAdult && (
-        <Modal title={adultCopy.title} onClose={() => setConfirmAdult(false)}>
-          <div className="stack">
-            <div>
-              <h3>{adultCopy.title}</h3>
-              <p className="muted" style={{ fontSize: 13, margin: "4px 0 0" }}>
-                {adultCopy.body}
-              </p>
-            </div>
-            <div className="row" style={{ justifyContent: "flex-end" }}>
-              {/* Cancel comes first, so the dialog opens with focus on the safe choice. */}
-              <Button variant="ghost" onClick={() => setConfirmAdult(false)}>
-                {adultCopy.cancel}
-              </Button>
-              <Button
-                disabled={modeBusy || Boolean(outgoing)}
-                onClick={() => {
-                  setConfirmAdult(false);
-                  void switchMode("girlfriend", true);
-                }}
-              >
-                {adultCopy.confirm}
-              </Button>
-            </div>
-          </div>
-        </Modal>
+        <ConfirmAdultModal
+          vi={vi}
+          disabled={modeBusy || Boolean(outgoing)}
+          onCancel={() => setConfirmAdult(false)}
+          onConfirm={() => {
+            setConfirmAdult(false);
+            void switchMode("girlfriend", true);
+          }}
+        />
       )}
     </>
   );

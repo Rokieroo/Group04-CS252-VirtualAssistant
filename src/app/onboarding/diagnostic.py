@@ -306,9 +306,9 @@ def grade_diagnostic_session(
         status = (
             "verified_passed"
             if is_known
-            else "in_progress"
-            if tested
-            else ("locked" if prereqs_unsatisfied else "available")
+            else "locked"
+            if prereqs_unsatisfied
+            else ("in_progress" if tested else "available")
         )
         paced_course = pacing.courses[cid]
         courses.append(
@@ -355,7 +355,7 @@ def grade_diagnostic_session(
     )
 
     next_course = next(
-        (c for c in courses if c["status"] == "available"),
+        (c for c in courses if c["status"] in ("in_progress", "available")),
         next((c for c in courses if not c["known"]), None),
     )
     up_next = None

@@ -42,9 +42,10 @@ SYLLABUS_TEXT = (
 )
 
 
-def _tiny_pdf() -> bytes:
+def _tiny_pdf(pages: int = 1) -> bytes:
     writer = PdfWriter()
-    writer.add_blank_page(width=200, height=200)
+    for _ in range(pages):
+        writer.add_blank_page(width=200, height=200)
     buf = io.BytesIO()
     writer.write(buf)
     return buf.getvalue()
@@ -610,3 +611,201 @@ def test_naive_timestamp_is_normalized_and_partial_lock_failure_releases(
         finally:
             busy_lock.release()
     unit_engine.dispose()
+
+
+def test_enforce_rate_limit_multi_unit_admission(tmp_path: Path):
+    unit_engine = create_engine(f"sqlite:///{(tmp_path / 'multi.db').as_posix()}")
+    Base.metadata.create_all(unit_engine)
+    try:
+        with Session(unit_engine) as db:
+            db.add(
+                User(
+                    id="multi-u1",
+                    email="multi@example.com",
+                    password_hash="x",
+                    name="Multi",
+                    birth_year=2000,
+                    account_level="university",
+                )
+            )
+            db.commit()
+            t0 = datetime(2026, 12, 21, 12, 0, tzinfo=UTC)
+            enforce_rate_limit(
+                db,
+                "multi-u1",
+                "source_upload",
+                per_minute=5,
+                per_day=10,
+                detail="limit",
+                now=t0,
+                units=3,
+            )
+            assert len(list(db.scalars(select(RateLimitEvent)))) == 3
+
+            with pytest.raises(HTTPException) as exc:
+                enforce_rate_limit(
+                    db,
+                    "multi-u1",
+                    "source_upload",
+                    per_minute=5,
+                    per_day=10,
+                    detail="limit",
+                    now=t0,
+                    units=3,
+                )
+            assert exc.value.status_code == 429
+            assert exc.value.headers["Retry-After"] == "60"
+            assert len(list(db.scalars(select(RateLimitEvent)))) == 3
+
+            with pytest.raises(HTTPException) as exc_big:
+                enforce_rate_limit(
+                    db,
+                    "multi-u1",
+                    "source_upload",
+                    per_minute=5,
+                    per_day=10,
+                    detail="limit",
+                    now=t0,
+                    units=6,
+                )
+            assert exc_big.value.status_code == 429
+            assert exc_big.value.headers["Retry-After"] == "60"
+
+            with pytest.raises(HTTPException) as exc_day:
+                enforce_rate_limit(
+                    db,
+                    "multi-u1",
+                    "source_upload",
+                    per_minute=5,
+                    per_day=10,
+                    detail="limit",
+                    now=t0,
+                    units=11,
+                )
+            assert exc_day.value.status_code == 429
+            assert exc_day.value.headers["Retry-After"] == "86400"
+            assert "10 requests per day" in str(exc_day.value.detail)
+    finally:
+        unit_engine.dispose()
+
+
+def test_enforce_rate_limit_retry_after_with_staggered_timestamps(tmp_path: Path):
+    unit_engine = create_engine(f"sqlite:///{(tmp_path / 'stagger.db').as_posix()}")
+    Base.metadata.create_all(unit_engine)
+    try:
+        with Session(unit_engine) as db:
+            db.add(
+                User(
+                    id="stagger-u1",
+                    email="stagger@example.com",
+                    password_hash="x",
+                    name="Stagger",
+                    birth_year=2000,
+                    account_level="university",
+                )
+            )
+            t0 = datetime(2026, 12, 21, 12, 0, tzinfo=UTC)
+            for offset in (0, 10, 20, 30):
+                db.add(
+                    RateLimitEvent(
+                        user_id="stagger-u1",
+                        bucket="source_upload",
+                        created_at=t0 + timedelta(seconds=offset),
+                    )
+                )
+            db.commit()
+
+            with pytest.raises(HTTPException) as exc:
+                enforce_rate_limit(
+                    db,
+                    "stagger-u1",
+                    "source_upload",
+                    per_minute=5,
+                    per_day=10,
+                    detail="limit",
+                    now=t0 + timedelta(seconds=30),
+                    units=3,
+                )
+            assert exc.value.status_code == 429
+            assert exc.value.headers["Retry-After"] == "40"
+    finally:
+        unit_engine.dispose()
+
+
+def test_source_upload_charges_chunks_and_skips_oversized_vision(
+    app, client, clock, monkeypatch: pytest.MonkeyPatch
+):
+    vision = _CountingFakeLLM("No diagrams.")
+    app.dependency_overrides[get_vision_client] = lambda: vision
+    try:
+        headers, user_id = _register(client, "chunks@example.com")
+        course_id = _create_course(client, headers)
+
+        r20 = client.post(
+            f"/api/v1/courses/{course_id}/sources",
+            files={"file": ("p20.pdf", _tiny_pdf(20), "application/pdf")},
+            headers=headers,
+        )
+        assert r20.status_code == 201, r20.text
+        assert _event_count(app, user_id, "source_upload") == 1
+
+        r21 = client.post(
+            f"/api/v1/courses/{course_id}/sources",
+            files={"file": ("p21.pdf", _tiny_pdf(21), "application/pdf")},
+            headers=headers,
+        )
+        assert r21.status_code == 201, r21.text
+        assert _event_count(app, user_id, "source_upload") == 3
+
+        # Consume 6 more slots so only 1 slot remains in the 10/min window.
+        pdf_21 = _tiny_pdf(21)
+        for idx in range(3):
+            extra = client.post(
+                f"/api/v1/courses/{course_id}/sources",
+                files={"file": (f"fill-{idx}.pdf", pdf_21, "application/pdf")},
+                headers=headers,
+            )
+            assert extra.status_code == 201, extra.text
+        assert _event_count(app, user_id, "source_upload") == SOURCE_VISION_PER_MINUTE - 1
+
+        calls_before_block = vision.call_count
+        blocked = client.post(
+            f"/api/v1/courses/{course_id}/sources",
+            files={"file": ("blocked-21.pdf", pdf_21, "application/pdf")},
+            headers=headers,
+        )
+        assert blocked.status_code == 429
+        assert int(blocked.headers["Retry-After"]) >= 1
+        assert vision.call_count == calls_before_block
+        assert _event_count(app, user_id, "source_upload") == SOURCE_VISION_PER_MINUTE - 1
+
+        # A 201-page PDF needs 11 chunks (> 10/min): skip vision, still save text with 201.
+        r201 = client.post(
+            f"/api/v1/courses/{course_id}/sources",
+            files={"file": ("book-201.pdf", _tiny_pdf(201), "application/pdf")},
+            headers=headers,
+        )
+        assert r201.status_code == 201, r201.text
+        body = r201.json()
+        assert body["pages"] == 201
+        assert body["provider"] == "offline"
+        assert body["fallback_reason"] == "vision_chunk_exceeds_quota"
+        assert vision.call_count == calls_before_block
+        assert _event_count(app, user_id, "source_upload") == SOURCE_VISION_PER_MINUTE - 1
+        saved = client.get(f"/api/v1/courses/{course_id}/sources", headers=headers).json()
+        assert sum(1 for row in saved if row["file_name"] == "book-201.pdf") == 201
+
+        # Shared daily cap smaller than the upload's chunk count also skips vision cleanly.
+        clock[0] += timedelta(minutes=2)
+        monkeypatch.setenv(LLM_DAILY_QUOTA_ENV, "all=1")
+        r_global = client.post(
+            f"/api/v1/courses/{course_id}/sources",
+            files={"file": ("global-21.pdf", pdf_21, "application/pdf")},
+            headers=headers,
+        )
+        assert r_global.status_code == 201, r_global.text
+        assert r_global.json()["provider"] == "offline"
+        assert r_global.json()["fallback_reason"] == "vision_chunk_exceeds_quota"
+        assert vision.call_count == calls_before_block
+    finally:
+        app.dependency_overrides.pop(get_vision_client, None)

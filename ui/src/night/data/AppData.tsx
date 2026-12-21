@@ -41,6 +41,8 @@ export interface AppData {
   sessionExpired: boolean;
   /** Internal #hash route to return to after signing back in from an expired session. */
   returnTo: Route | null;
+  /** Account id that owned the expired session for `returnTo`. */
+  returnOwner: string | null;
   user: User | null;
   /** A K-12 account (safety rules and K-12 content). Not the language: use `vi` for that. */
   k12: boolean;
@@ -63,8 +65,9 @@ export interface AppData {
   graph: RoadmapGraphResponse | null;
   reloadRoadmap: () => Promise<void>;
   /** Reload the shared roadmap only if this course is still the selected one (never selects it).
+   *  Pass `{ reset: true }` for post-build reloads so `null` transitions to loading (`undefined`).
    *  Safe to call from a screen that has since unmounted. */
-  reloadRoadmapIfSelected: (courseId: string) => Promise<void>;
+  reloadRoadmapIfSelected: (courseId: string, opts?: { reset?: boolean }) => Promise<void>;
   /** Why the last roadmap load failed (null after a successful one); the last roadmap is kept. */
   roadmapError: string | null;
 }
@@ -124,6 +127,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [token, setTokenState] = useState<string | null>(() => session.get() || null);
   const [sessionExpired, setSessionExpired] = useState(false);
   const [returnTo, setReturnTo] = useState<Route | null>(null);
+  const [returnOwner, setReturnOwner] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [userError, setUserError] = useState<string | null>(null);
   const [userRun, setUserRun] = useState(0);
@@ -167,6 +171,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         session.set(t);
         setSessionExpired(false);
         setReturnTo(null);
+        setReturnOwner(null);
       } else {
         session.clear();
       }
@@ -186,6 +191,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     tokenRef.current = null;
     setSessionExpired(false);
     setReturnTo(null);
+    setReturnOwner(null);
     setTokenState(null);
     resetAccount();
   }, [token, mode, resetAccount]);
@@ -194,12 +200,16 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     const end = (expired: boolean) => {
       if (expired) {
         // Only the first report of an expiry still has the learner's work on screen.
-        if (tokenRef.current) suspendUnsaved(userRef.current?.id);
+        if (tokenRef.current) {
+          suspendUnsaved(userRef.current?.id);
+          setReturnOwner(userRef.current?.id ?? null);
+        }
         setReturnTo(safeInternalRoute(location.hash));
         setSessionExpired(true);
       } else {
         forgetUnsaved();
         setReturnTo(null);
+        setReturnOwner(null);
         setSessionExpired(false);
       }
       tokenRef.current = null;
@@ -215,6 +225,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         tokenRef.current = next;
         setSessionExpired(false);
         setReturnTo(null);
+        setReturnOwner(null);
         resetAccount();
         setTokenState(next);
       } else {
@@ -377,7 +388,11 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const reloadRef = useRef(reloadRoadmap);
   reloadRef.current = reloadRoadmap;
   const reloadRoadmapIfSelected = useCallback(
-    async (courseId: string) => (selectedRef.current === courseId ? reloadRef.current() : undefined),
+    async (courseId: string, opts?: { reset?: boolean }) => {
+      if (selectedRef.current !== courseId) return;
+      if (opts?.reset) setRoadmap((r) => (r === null ? undefined : r));
+      return reloadRef.current();
+    },
     [],
   );
   useEffect(() => {
@@ -400,6 +415,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       signOut,
       sessionExpired,
       returnTo,
+      returnOwner,
       user,
       k12: user?.account_level === "k12",
       vi: uiLanguage(user) === "vi",
@@ -418,7 +434,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       reloadRoadmapIfSelected,
       roadmapError,
     }),
-    [mode, token, gen, liveSession, setToken, signOut, sessionExpired, returnTo, user, userError, reloadUser, courses, coursesError, reloadCourses, course, setCourseId, roadmap, graph, reloadRoadmap, reloadRoadmapIfSelected, roadmapError],
+    [mode, token, gen, liveSession, setToken, signOut, sessionExpired, returnTo, returnOwner, user, userError, reloadUser, courses, coursesError, reloadCourses, course, setCourseId, roadmap, graph, reloadRoadmap, reloadRoadmapIfSelected, roadmapError],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -45,7 +45,7 @@ export default function Stage({ arg }: { arg?: string }) {
     );
   if (!roadmap) return <Empty title={L.noRoadmap} action={<Button variant="primary" href={href("roadmap")}>{L.backRoadmap}</Button>} />;
   if (!node) return <Empty title={L.notFoundStage} action={<Button variant="primary" href={href("roadmap")}>{L.backRoadmap}</Button>} />;
-  return <StageView key={node.id} node={node} all={roadmap.nodes} graph={graph} courseId={course?.id} preview={mode === "preview"} reloadRoadmap={reloadRoadmap} />;
+  return <StageView key={node.id} node={node} all={roadmap.nodes} graph={graph} courseId={course?.id} soft={course?.gating_mode === "soft"} preview={mode === "preview"} reloadRoadmap={reloadRoadmap} />;
 }
 
 function StageView({
@@ -53,6 +53,7 @@ function StageView({
   all,
   graph,
   courseId,
+  soft,
   preview,
   reloadRoadmap,
 }: {
@@ -60,6 +61,8 @@ function StageView({
   all: RoadmapNode[];
   graph: ReturnType<typeof useApp>["graph"];
   courseId?: string;
+  /** Soft gating: marking a stage as studied is enough to open the next one. */
+  soft: boolean;
   preview: boolean;
   reloadRoadmap: () => Promise<void>;
 }) {
@@ -210,13 +213,19 @@ function StageView({
         <Button variant="primary" onClick={testMe}>
           {L.testMe}
         </Button>
-        <Button disabled aria-describedby="st-gate" title={L.markGate(passPct)}>
-          <svg className="st-lock" viewBox="0 0 16 16" aria-hidden="true">
-            <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" />
-            <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
-          </svg>
-          {L.markStudied}
-        </Button>
+        {soft ? (
+          <Button disabled={busy} aria-describedby="st-gate" onClick={() => void mark("self_marked")}>
+            {L.markStudied}
+          </Button>
+        ) : (
+          <Button disabled aria-describedby="st-gate" title={L.markGate(passPct)}>
+            <svg className="st-lock" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" />
+              <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+            </svg>
+            {L.markStudied}
+          </Button>
+        )}
       </>
     );
   const gated = status !== "verified_passed" && !locked && !STUDIED.has(status ?? "") && !checkPassed;
@@ -243,7 +252,7 @@ function StageView({
           <div className="row">{action}</div>
           {gated && (
             <p id="st-gate" className="faint st-gate">
-              {L.markGate(passPct)}
+              {soft ? L.softMark : L.markGate(passPct)}
             </p>
           )}
         </div>

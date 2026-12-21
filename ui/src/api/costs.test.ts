@@ -45,6 +45,17 @@ describe("costTotals & dailyTotalUsd (Bug 10)", () => {
     // Search LLM + extra feature LLM > search cost_usd
     expect(dailyTotalUsd({ cost_usd: 0.75, llm_cost_usd: 1.0 }, { llm_cost_usd: 0.75 })).toBeCloseTo(1.0);
   });
+
+  it("uses backend total_cost_usd directly for mixed search and non-search LLM days (#17)", () => {
+    // search_api = 0.50, search_llm = 0.20, other_llm = 0.30
+    // => cost_usd = 0.70, llm_cost_usd = 0.50, total_cost_usd = 1.00
+    expect(
+      dailyTotalUsd(
+        { cost_usd: 0.7, llm_cost_usd: 0.5, total_cost_usd: 1.0 },
+        { llm_cost_usd: 0.5 },
+      ),
+    ).toBeCloseTo(1.0);
+  });
 });
 
 describe("Costs screen (Bug 10)", () => {

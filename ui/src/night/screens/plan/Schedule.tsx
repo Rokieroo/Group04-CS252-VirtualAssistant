@@ -535,8 +535,15 @@ function TodayStrip({
   const entryMinutes = (e: Entry) =>
     e.status === "completed" && e.actual_minutes > 0 ? e.actual_minutes : Math.max(0, minutesBetween(e.starts_at, e.ends_at));
   const extraMinutes = extraSessions.reduce((n, e) => n + entryMinutes(e), 0);
+  // Backend today_repository.py only subtracts planned non-study entries from free_minutes,
+  // so only those are added back here.
+  const extraFreeMinutes = extraSessions.reduce((n, e) => {
+    if (e.status !== "planned") return n;
+    const task = data?.tasks.find((t) => t.id === e.task_id) as TaskWithNode | undefined;
+    return task?.roadmap_node_id ? n : n + entryMinutes(e);
+  }, 0);
   const totalMinutes = d.total_minutes + extraMinutes;
-  const freeMinutes = d.free_minutes + extraMinutes;
+  const freeMinutes = d.free_minutes + extraFreeMinutes;
   const hasAny = d.items.length > 0 || extraSessions.length > 0;
   return (
     <div className="card tight today-strip" aria-label={L("Daily plan", "Kế hoạch hôm nay")}>

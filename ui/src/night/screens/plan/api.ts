@@ -123,16 +123,78 @@ export async function loadCourseBooks(id: string): Promise<{ books: Book[]; from
   } catch (error) {
     if (!(error instanceof BackendError && error.status === 404)) throw error;
   }
-  const syllabus = await fetchSavedSyllabus(id);
-  return { books: syllabus.textbooks.map((book, index) => ({
-      id: `${id}-${index}`,
-      title: book.title,
-      source_page: book.source_page,
-      authors: book.author || undefined,
-      required: book.required,
-    })),
-    fromSyllabus: true,
-  };
+  try {
+    const syllabus = await fetchSavedSyllabus(id);
+    return {
+      books: syllabus.textbooks.map((book, index) => ({
+        id: `${id}-${index}`,
+        title: book.title,
+        source_page: book.source_page,
+        authors: book.author || undefined,
+        required: book.required,
+      })),
+      fromSyllabus: true,
+    };
+  } catch (error) {
+    if (error instanceof BackendError && error.status === 404) return { books: [], fromSyllabus: true };
+    throw error;
+  }
+}
+
+export type OverviewCounts = { byCourse: Record<string, number>; failed: Record<string, boolean> };
+/** Batch material counts across courses via GET /library?kind=user_material, falling back per course only on 404. */
+export async function loadAllCourseMaterialCounts(courseIds: string[]): Promise<OverviewCounts> {
+  if (!courseIds.length) return { byCourse: {}, failed: {} };
+  const byCourse: Record<string, number> = {};
+  for (const id of courseIds) byCourse[id] = 0;
+  try {
+    const result = await call<{ items: { course_id: string; kind?: string }[] }>("/library?kind=user_material");
+    if (!Array.isArray(result.items)) throw new Error("Resource catalog unavailable.");
+    for (const item of result.items) {
+      if (item.kind !== undefined && item.kind !== "user_material") continue;
+      if (Object.prototype.hasOwnProperty.call(byCourse, item.course_id)) byCourse[item.course_id] += 1;
+    }
+    return { byCourse, failed: {} };
+  } catch (error) {
+    if (!(error instanceof BackendError && error.status === 404)) throw error;
+  }
+  const failed: Record<string, boolean> = {};
+  const results = await Promise.allSettled(courseIds.map((id) => countMaterials(id)));
+  results.forEach((res, i) => {
+    const id = courseIds[i];
+    if (res.status === "fulfilled") byCourse[id] = res.value;
+    else {
+      delete byCourse[id];
+      failed[id] = true;
+    }
+  });
+  return { byCourse, failed };
+}
+
+export type CourseBooksEntry = { books: Book[]; fromSyllabus: boolean; failed?: boolean };
+/** Batch textbooks across courses via GET /library?kind=textbook, falling back per course only on 404. */
+export async function loadAllCourseBooks(courseIds: string[]): Promise<Record<string, CourseBooksEntry>> {
+  if (!courseIds.length) return {};
+  const out: Record<string, CourseBooksEntry> = {};
+  for (const id of courseIds) out[id] = { books: [], fromSyllabus: false };
+  try {
+    const result = await call<{ items: (Book & { course_id?: string; kind?: string })[] }>("/library?kind=textbook");
+    if (!Array.isArray(result.items)) throw new Error("Resource catalog unavailable.");
+    for (const item of result.items) {
+      if (item.kind !== undefined && item.kind !== "textbook") continue;
+      if (item.course_id && Object.prototype.hasOwnProperty.call(out, item.course_id)) out[item.course_id].books.push(item);
+    }
+    return out;
+  } catch (error) {
+    if (!(error instanceof BackendError && error.status === 404)) throw error;
+  }
+  const results = await Promise.allSettled(courseIds.map((id) => loadCourseBooks(id)));
+  results.forEach((res, i) => {
+    const id = courseIds[i];
+    if (res.status === "fulfilled") out[id] = { books: res.value.books, fromSyllabus: res.value.fromSyllabus };
+    else out[id] = { books: [], fromSyllabus: false, failed: true };
+  });
+  return out;
 }
 
 /** The latest roadmap of each course, for stage status and for finding a stage's course. */
