@@ -2,9 +2,13 @@
 
 from app.formative.filters import (
     content_first,
+    has_duplicate_choices,
+    has_placeholder_choice,
+    has_position_dependent_choice,
     is_contents_line,
     is_meta_question,
     is_overview_page,
+    is_weak_prompt,
 )
 from app.formative.generator import (
     CHOICE_KINDS,
@@ -40,10 +44,14 @@ __all__ = [
     "content_first",
     "generate_formative_questions",
     "grade_formative_answer",
+    "has_duplicate_choices",
+    "has_placeholder_choice",
+    "has_position_dependent_choice",
     "is_contents_line",
     "is_meta_question",
     "is_overview_page",
     "is_quote_grounded",
+    "is_weak_prompt",
     "normalize_for_match",
     "verify_grounded_question",
 ]
