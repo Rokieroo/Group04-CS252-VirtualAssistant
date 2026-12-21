@@ -421,7 +421,14 @@ def _graded_prompts(db, existing: list[FormativeAssessment], node_id: str, user_
     )
     if not events:
         return []
-    parsed_events = [json.loads(raw or "{}") for raw in events]
+    parsed_events: list[dict] = []
+    for raw in events:
+        try:
+            payload = json.loads(raw or "{}")
+        except ValueError:
+            continue
+        if isinstance(payload, dict):
+            parsed_events.append(payload)
     current_ids = {row.id for row in existing}
     # Match any recent submit against the current set's UUIDs so same-timestamp submits
     # (e.g. frozen clock) never lose the match to UUID ordering.

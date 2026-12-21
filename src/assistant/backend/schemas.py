@@ -507,12 +507,9 @@ class CourseUpdate(Input):
     hidden: bool | None = None
     # The course is created before its syllabus is read, named after the file (#582).
     title: Title | None = None
-    code: str | None = Field(default=None, max_length=64)
-
-    @field_validator("code")
-    @classmethod
-    def strip_code(cls, value: str | None) -> str | None:
-        return value.strip() if value is not None else None
+    code: (
+        Annotated[str, StringConstraints(strip_whitespace=True, max_length=64)] | None
+    ) = None
 
     @field_validator("title", "code")
     @classmethod

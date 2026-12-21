@@ -672,3 +672,27 @@ def test_non_assessment_percentage_and_following_table_do_not_warn_invalid_weigh
     )
     preview = preview_syllabus([doc], None)
     assert not any(w.code == "invalid_weight_ignored" for w in preview.warnings), preview.warnings
+
+
+def test_markdown_table_divider_keeps_grading_column_and_resets_at_duration_table():
+    doc = (
+        "COURSE SYLLABUS\n"
+        "Course: Systems\n"
+        "Week 1: Scheduling\n"
+        "Week 2: Performance\n"
+        "| No. | Assessment | Weight (%) |\n"
+        "| --- | --- | --- |\n"
+        "| 1 | Midterm | 150% |\n"
+        "| 2 | Optional Lab | - |\n"
+        "| 3 | Final | 60% |\n"
+        "| Week | Topic | Duration |\n"
+        "| --- | --- | --- |\n"
+        "| 1 | Intro | 120 |\n"
+        "| 2 | Threads | 180 |\n"
+    )
+    preview = preview_syllabus([doc], None)
+    weight_warnings = [w for w in preview.warnings if w.code == "invalid_weight_ignored"]
+    assert len(weight_warnings) == 1, preview.warnings
+    assert "150%" in weight_warnings[0].message
+    assert "120" not in weight_warnings[0].message
+    assert "180" not in weight_warnings[0].message

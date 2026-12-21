@@ -1387,7 +1387,9 @@ def generate_formative_questions(
             if len(verified) >= MIN_QUESTION_COUNT and retry_err in (None, "ungrounded_llm_output"):
                 err = None
         diverse_enough = (
-            effective_mode != "mixed" or len({q.kind for q in verified}) >= 2
+            effective_mode != "mixed"
+            or anchor is not None
+            or len({q.kind for q in verified}) >= 2
         )
         if len(verified) >= MIN_QUESTION_COUNT and err is None and diverse_enough:
             live = is_live_client(llm)

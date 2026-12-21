@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 
 from app.syllabus.anchors import SYLLABUS_HEADING
 from app.syllabus.preview_models import (
@@ -479,6 +480,10 @@ _SIGNED_BARE_WEIGHT = re.compile(
 _SIGNED_CELL_WEIGHT = re.compile(rf"^({_SIGNED_NUMBER})\s*%?$")
 
 
+def _is_table_divider_row(cells: Sequence[str]) -> bool:
+    return all(re.fullmatch(r"[\s:\-=–—]*", c) for c in cells)
+
+
 def source_drop_warnings(
     pages: list[str], *, is_program_curriculum: bool = False
 ) -> list[Warning]:
@@ -553,9 +558,13 @@ def source_drop_warnings(
                 weight_col is not None
                 and len(cells) > 1
                 and header is None
+                and not _is_table_divider_row(cells)
                 and (
                     len(cells) <= max(weight_col, title_col)
-                    or not _SIGNED_CELL_WEIGHT.fullmatch(cells[weight_col])
+                    or (
+                        re.search(r"[^\W\d_]", cells[weight_col])
+                        and not _SIGNED_CELL_WEIGHT.fullmatch(cells[weight_col])
+                    )
                 )
             ):
                 # A new multi-column header (no weight cell) ends the previous grading table.

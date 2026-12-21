@@ -318,7 +318,6 @@ def main():
         b"RIFF" + struct.pack("<I", 36 + rate) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate, 1, 8) + b"data" + struct.pack("<I", rate) + bytes([128]) * rate
     )
     (junk / "C14_script.js").write_text("console.log('hello')\n", encoding="utf-8")
-    (junk / "C15_khong_duoi").write_text(VALID_EN, encoding="utf-8")
     # 4. Tài liệu học
     pdf(LECTURE, mat / "D01_lecture2_processes.pdf")
     p = Presentation()

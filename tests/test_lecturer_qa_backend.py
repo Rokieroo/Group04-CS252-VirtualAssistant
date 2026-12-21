@@ -434,6 +434,20 @@ def test_outline_anchor_normalizes_kind_whitespace_and_case():
     assert len(result.questions) == 3
 
 
+def test_outline_mixed_mode_accepts_three_mcq_only_llm_items():
+    mcq_only = [
+        _item("Which algorithm gives every ready process a fixed time slice?"),
+        _item("Which scheduling policy minimizes average waiting time for known burst lengths?", index=1),
+        _item("What does a larger time quantum make round robin behave like?", index=0),
+    ]
+    result = generate_formative_questions(
+        "CPU scheduling algorithms", [OUTLINE], llm=_QuizModel(mcq_only), language="en", mode="mixed"
+    )
+    assert result.provider == "llm"
+    assert [q.prompt for q in result.questions] == [item["prompt"] for item in mcq_only]
+    assert all(q.kind == "multiple_choice" for q in result.questions)
+
+
 def test_full_lecture_notes_under_syllabus_kind_are_not_marked_outline(app, client, headers):
     from assistant.backend.formative_repository import _node_passages
 

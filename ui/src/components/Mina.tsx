@@ -528,10 +528,13 @@ export function Mina({
     } else {
       window.addEventListener("scroll", scheduleCheck, { passive: true, capture: true });
       window.addEventListener("resize", scheduleCheck, { passive: true });
-      const view = document.getElementById("view");
-      if (view && typeof MutationObserver === "function") {
-        observer = new MutationObserver(scheduleCheck);
-        observer.observe(view, {
+      if (document.body && typeof MutationObserver === "function") {
+        observer = new MutationObserver((records) => {
+          const currentRail = path.current;
+          if (currentRail && records.every((r) => currentRail.contains(r.target))) return;
+          scheduleCheck();
+        });
+        observer.observe(document.body, {
           childList: true,
           subtree: true,
           attributes: true,
