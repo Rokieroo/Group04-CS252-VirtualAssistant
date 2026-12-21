@@ -1,12 +1,54 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactElement } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { installSampleTransport } from "../../../api/backend";
+import { AppDataProvider, useApp } from "../../data/AppData";
+import { LivingGraphProvider } from "../../graph/LivingGraph";
+import type { RouteId } from "../../router";
+import { MinaProvider } from "../../shell/mina";
+import { Shell } from "../../shell/Shell";
 import { renderNight } from "../../test/renderNight";
+import { ToastProvider } from "../../ui/kit";
 import Library from "./Library";
 import Recap from "./Recap";
 import Schedule from "./Schedule";
 import { formatTodayReason } from "./todayReason";
+
+/** Like renderNight, but passes pathname + search so tests can inspect query parameters. */
+function renderWithUrl(
+  ui: ReactElement,
+  {
+    api,
+    route = "library",
+  }: { api: (method: string, pathAndSearch: string, body: unknown) => unknown; route?: RouteId },
+) {
+  installSampleTransport(async (url, init = {}) => {
+    const parsed = new URL(url, "http://x");
+    const pathAndSearch = (parsed.pathname.split("/api/v1")[1] ?? "") + parsed.search;
+    const method = (init.method || "GET").toUpperCase();
+    const body = typeof init.body === "string" ? JSON.parse(init.body) : init.body ?? null;
+    const out = await api(method, pathAndSearch, body);
+    if (out instanceof Response) return out;
+    return out === undefined ? Response.json({ detail: "not_found" }, { status: 404 }) : Response.json(out);
+  }, true);
+  if (typeof window.matchMedia !== "function")
+    window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+  return render(
+    <AppDataProvider>
+      <LivingGraphProvider>
+        <MinaProvider>
+          <ToastProvider>
+            <Shell route={route} roadmapHref="#roadmap" exploreAllowed={false}>
+              {ui}
+            </Shell>
+          </ToastProvider>
+        </MinaProvider>
+      </LivingGraphProvider>
+    </AppDataProvider>,
+  );
+}
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -96,6 +138,27 @@ it("uploads a material from My materials", async () => {
   expect((post?.body as FormData).get("kind")).toBe("material");
 });
 
+it("opens My materials as an all-courses overview and shows a course's files only once it is opened", async () => {
+  const two = [...COURSES, { id: "c2", title: "Operating Systems", code: "CS333" }];
+  renderNight(<Library arg="mine" />, {
+    route: "library",
+    api: api([], (_m, p) => {
+      if (p === "/courses") return two;
+      if (p === "/courses/c1/sources") return [{ id: "p1", file_name: "notes.pdf", page: 1, kind: "material" }];
+      if (p === "/courses/c2/sources") return [];
+      return undefined;
+    }),
+  });
+  const list = await screen.findByLabelText("My materials", { selector: ".lib-grid" });
+  await waitFor(() => expect(within(list).getByText("1 file")).toBeTruthy());
+  expect(within(list).getByText("0 files")).toBeTruthy();
+  expect(screen.queryByText("notes.pdf")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Upload materials" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Open CS163 · Data Structures" }));
+  expect(await screen.findByText("notes.pdf")).toBeTruthy();
+  expect((screen.getByLabelText("Course") as HTMLSelectElement).value).toBe("c1");
+});
+
 it("keeps material uploads off until the file inventory has loaded", async () => {
   const calls: Call[] = [];
   renderNight(<Library arg="mine" />, {
@@ -153,24 +216,27 @@ it("shows the first-week empty state on the recap", async () => {
 });
 
 it("shows a count on every Library tab before it is opened", async () => {
-  renderNight(<Library />, {
+  renderWithUrl(<Library />, {
     route: "library",
     api: api([], (_m, p) => {
-      if (p === "/courses/c1/sources")
-        return [
-          { id: "p1", file_name: "Week06_Slides.pdf", page: 1, kind: "material" },
-          { id: "p2", file_name: "Week06_Slides.pdf", page: 2, kind: "material" },
-          { id: "p3", file_name: "Notes.docx", page: 1, kind: "material" },
-          { id: "p4", file_name: "syllabus.pdf", page: 1, kind: "syllabus" },
-        ];
+      if (p === "/library?kind=user_material")
+        return {
+          items: [
+            { id: "m1", course_id: "c1", kind: "user_material", title: "Week06_Slides.pdf", pages: 2 },
+            { id: "m2", course_id: "c1", kind: "user_material", title: "Notes.docx", pages: 1 },
+          ],
+        };
+      if (p === "/library?kind=textbook")
+        return {
+          items: [{ id: "tb1", course_id: "c1", kind: "textbook", title: "Introduction to Algorithms", source_page: 4 }],
+        };
       if (p === "/library") return { items: RESOURCES };
       return undefined;
     }),
   });
   const tabs = await screen.findByRole("tablist", { name: "Library sections" });
   await waitFor(() => expect(within(tabs).getByRole("tab", { name: /My materials/ }).textContent).toContain("2"));
-  // GET /library?kind=textbook answers the whole list here; every textbook-kind item counts.
-  await waitFor(() => expect(within(tabs).getByRole("tab", { name: /Textbooks/ }).textContent).toMatch(/\d/));
+  await waitFor(() => expect(within(tabs).getByRole("tab", { name: /Textbooks/ }).textContent).toContain("1"));
 });
 
 const hours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
@@ -257,15 +323,29 @@ it("shows only the picked course's textbooks and opens that course's syllabus", 
   let slow = false;
   let answer: (r: Response) => void = () => {};
   const two = [...COURSES, { id: "c2", title: "Operating Systems", code: "CS333" }];
-  renderNight(<Library arg="books" />, {
+  renderWithUrl(<Library arg="books" />, {
     route: "library",
     api: api([], (_m, p) => {
       if (p === "/courses") return two;
-      if (p === "/library") return slow ? new Promise<Response>((r) => (answer = r)) : { items: [{ id: "tb1", title: "Introduction to Algorithms", source_page: 4 }] };
+      if (p === "/library?kind=textbook")
+        return {
+          items: [
+            { id: "tb1", course_id: "c1", kind: "textbook", title: "Introduction to Algorithms", source_page: 4 },
+            { id: "tb2", course_id: "c2", kind: "textbook", title: "Introduction to Algorithms", source_page: 4 },
+          ],
+        };
+      if (p === "/library?course_id=c1&kind=textbook")
+        return { items: [{ id: "tb1", course_id: "c1", kind: "textbook", title: "Introduction to Algorithms", source_page: 4 }] };
+      if (p === "/library?course_id=c2&kind=textbook")
+        return slow ? new Promise<Response>((r) => (answer = r)) : { items: [{ id: "tb2", course_id: "c2", kind: "textbook", title: "Introduction to Algorithms", source_page: 4 }] };
       return undefined;
     }),
   });
-  expect(await screen.findByText("Introduction to Algorithms")).toBeTruthy();
+  // Several courses open as an overview: every course's textbooks, grouped by course.
+  expect(await screen.findByRole("region", { name: "CS333 · Operating Systems" })).toBeTruthy();
+  expect(screen.getAllByText("Introduction to Algorithms")).toHaveLength(2);
+  fireEvent.change(screen.getByLabelText("Course"), { target: { value: "c1" } });
+  await waitFor(() => expect(screen.getAllByText("Introduction to Algorithms")).toHaveLength(1));
   slow = true;
   fireEvent.change(screen.getByLabelText("Course"), { target: { value: "c2" } });
   expect(await screen.findByRole("status", { name: "Loading textbooks…" })).toBeTruthy();
@@ -712,4 +792,291 @@ it("uses /prepared-courses API for Leave/Enrol, handles errors, shows true toast
   const input = (await screen.findByLabelText("Upload materials", { selector: "input" })) as HTMLInputElement;
   expect(input.accept).not.toContain(".md");
   expect(input.accept).toBe(".pdf,.docx,.pptx,.txt");
+});
+
+it("keeps multi-course tab badges at the all-courses total across opening a course, uploading, and tab switches", async () => {
+  const calls: Call[] = [];
+  const two = [...COURSES, { id: "c2", title: "Operating Systems", code: "CS333" }];
+  let uploaded = false;
+  renderWithUrl(<Library arg="mine" />, {
+    route: "library",
+    api: api(calls, (m, p) => {
+      if (p === "/courses") return two;
+      if (p === "/library?kind=user_material")
+        return {
+          items: [
+            { id: "m1", course_id: "c1", kind: "user_material", title: "a.pdf", pages: 1 },
+            { id: "m2", course_id: "c2", kind: "user_material", title: "b.pdf", pages: 1 },
+            { id: "m3", course_id: "c2", kind: "user_material", title: "c.pdf", pages: 1 },
+          ],
+        };
+      if (p === "/library?kind=textbook")
+        return {
+          items: [
+            { id: "tb1", course_id: "c1", kind: "textbook", title: "CLRS", required: true },
+            { id: "tb2", course_id: "c2", kind: "textbook", title: "OSTEP", required: false },
+          ],
+        };
+      if (p === "/courses/c1/sources" && m === "POST") {
+        uploaded = true;
+        return { file_name: "new.pdf" };
+      }
+      if (p === "/courses/c1/sources")
+        return uploaded
+          ? [
+              { id: "p1", file_name: "a.pdf", page: 1, kind: "material" },
+              { id: "p2", file_name: "new.pdf", page: 1, kind: "material" },
+            ]
+          : [{ id: "p1", file_name: "a.pdf", page: 1, kind: "material" }];
+      return undefined;
+    }),
+  });
+  const tabs = await screen.findByRole("tablist", { name: "Library sections" });
+  await waitFor(() => expect(within(tabs).getByRole("tab", { name: /My materials/ }).textContent).toContain("3"));
+  await waitFor(() => expect(within(tabs).getByRole("tab", { name: /Textbooks/ }).textContent).toContain("2"));
+
+  // Open CS163 (1 file): badge must stay at 3 (not clobbered to 1).
+  fireEvent.click(screen.getByRole("button", { name: "Open CS163 · Data Structures" }));
+  expect(await screen.findByText("a.pdf")).toBeTruthy();
+  expect(within(tabs).getByRole("tab", { name: /My materials/ }).textContent).toContain("3");
+
+  // Upload a file to CS163: badge increments to 4 (2 + 2).
+  await userEvent.upload(screen.getByLabelText("Upload materials", { selector: "input" }), new File(["x"], "new.pdf", { type: "application/pdf" }));
+  expect(await screen.findByText("new.pdf")).toBeTruthy();
+  await waitFor(() => expect(within(tabs).getByRole("tab", { name: /My materials/ }).textContent).toContain("4"));
+
+  // Switching tabs keeps the updated all-courses total.
+  fireEvent.click(within(tabs).getByRole("tab", { name: /Textbooks/ }));
+  expect(await screen.findByRole("region", { name: "CS163 · Data Structures" })).toBeTruthy();
+  expect(within(tabs).getByRole("tab", { name: /My materials/ }).textContent).toContain("4");
+  expect(within(tabs).getByRole("tab", { name: /Textbooks/ }).textContent).toContain("2");
+
+  // Returning to My materials keeps 4 and reflects c1=2, c2=2 in the overview.
+  fireEvent.click(within(tabs).getByRole("tab", { name: /My materials/ }));
+  const grid = await screen.findByLabelText("My materials", { selector: ".lib-grid" });
+  expect(within(grid).getAllByText("2 files")).toHaveLength(2);
+});
+
+it("lets learners return to All courses via CoursePicker in both My materials and Textbooks", async () => {
+  const two = [...COURSES, { id: "c2", title: "Operating Systems", code: "CS333" }];
+  renderWithUrl(<Library arg="mine" />, {
+    route: "library",
+    api: api([], (_m, p) => {
+      if (p === "/courses") return two;
+      if (p === "/library?kind=user_material") return { items: [{ id: "m1", course_id: "c1", kind: "user_material", title: "a.pdf", pages: 1 }] };
+      if (p === "/library?kind=textbook")
+        return {
+          items: [
+            { id: "tb1", course_id: "c1", kind: "textbook", title: "CLRS", required: true },
+            { id: "tb2", course_id: "c2", kind: "textbook", title: "OSTEP", required: false },
+          ],
+        };
+      if (p === "/library?course_id=c1&kind=textbook")
+        return { items: [{ id: "tb1", course_id: "c1", kind: "textbook", title: "CLRS", required: true }] };
+      if (p === "/courses/c1/sources") return [{ id: "p1", file_name: "a.pdf", page: 1, kind: "material" }];
+      return undefined;
+    }),
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Open CS163 · Data Structures" }));
+  expect(await screen.findByText("a.pdf")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Course"), { target: { value: "" } });
+  expect(await screen.findByLabelText("My materials", { selector: ".lib-grid" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Upload materials" })).toBeNull();
+
+  fireEvent.click(screen.getByRole("tab", { name: /Textbooks/ }));
+  expect(await screen.findByRole("region", { name: "CS333 · Operating Systems" })).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Course"), { target: { value: "c1" } });
+  await waitFor(() => expect(screen.queryByRole("region", { name: "CS333 · Operating Systems" })).toBeNull());
+  fireEvent.change(screen.getByLabelText("Course"), { target: { value: "" } });
+  expect(await screen.findByRole("region", { name: "CS333 · Operating Systems" })).toBeTruthy();
+  expect(screen.getByText("OSTEP")).toBeTruthy();
+});
+
+it("batches Library overview fetches into single /library calls without hitting /courses/.../sources", async () => {
+  const calls: Call[] = [];
+  const two = [...COURSES, { id: "c2", title: "Operating Systems", code: "CS333" }];
+  renderWithUrl(<Library arg="mine" />, {
+    route: "library",
+    api: api(calls, (_m, p) => {
+      if (p === "/courses") return two;
+      if (p === "/library?kind=user_material")
+        return { items: [{ id: "m1", course_id: "c1", kind: "user_material", title: "notes.pdf", pages: 1 }] };
+      if (p === "/library?kind=textbook")
+        return { items: [{ id: "tb1", course_id: "c1", kind: "textbook", title: "CLRS", required: true }] };
+      return undefined;
+    }),
+  });
+  await screen.findByLabelText("My materials", { selector: ".lib-grid" });
+  await waitFor(() => expect(calls.some((c) => c.path === "/library?kind=textbook")).toBe(true));
+  fireEvent.click(screen.getByRole("tab", { name: /Textbooks/ }));
+  expect(await screen.findByRole("region", { name: "CS163 · Data Structures" })).toBeTruthy();
+
+  expect(calls.filter((c) => c.path === "/library?kind=user_material")).toHaveLength(1);
+  expect(calls.filter((c) => c.path === "/library?kind=textbook")).toHaveLength(1);
+  expect(calls.some((c) => /\/courses\/.+\/sources/.test(c.path))).toBe(false);
+  expect(calls.some((c) => c.path.includes("course_id="))).toBe(false);
+});
+
+it("handles partial failures, 404 syllabi, and Retry in MaterialsOverview and BooksOverview without hiding healthy courses", async () => {
+  const three = [
+    ...COURSES,
+    { id: "c2", title: "Operating Systems", code: "CS333" },
+    { id: "c3", title: "Databases", code: "CS204" },
+  ];
+  let matRecovered = false;
+  let bookRecovered = false;
+  renderWithUrl(<Library arg="mine" />, {
+    route: "library",
+    api: api([], (_m, p) => {
+      if (p === "/courses") return three;
+      // Return 404 on batch /library endpoints to exercise the per-course fallback.
+      if (p.startsWith("/library")) return new Response(JSON.stringify({ detail: "not_found" }), { status: 404 });
+      if (p === "/courses/c1/sources") return [{ id: "p1", file_name: "slides.pdf", page: 1, kind: "material" }];
+      if (p === "/courses/c2/sources")
+        return matRecovered
+          ? [
+              { id: "p2", file_name: "os1.pdf", page: 1, kind: "material" },
+              { id: "p3", file_name: "os2.pdf", page: 1, kind: "material" },
+            ]
+          : new Response("{}", { status: 500 });
+      if (p === "/courses/c3/sources") return [];
+      // c1 has no workspace and no saved syllabus (404 -> empty textbook list, no error alert).
+      if (p === "/courses/c2/syllabus")
+        return bookRecovered
+          ? {
+              id: "syl-c2",
+              course_id: "c2",
+              raw_text: JSON.stringify({
+                textbooks: [{ title: "Operating Systems: Three Easy Pieces", authors: "Arpaci-Dusseau", source_page: 2, required: true }],
+              }),
+              learning_outcomes: [],
+              assessments: [],
+            }
+          : new Response("{}", { status: 500 });
+      if (p === "/courses/c3/workspace")
+        return { textbooks: [{ id: "db1", title: "Database System Concepts", authors: "Silberschatz", required: true, source_page: 1 }] };
+      return undefined;
+    }),
+  });
+
+  // MaterialsOverview: c1 and c3 render normally; c2 shows degraded error + Retry.
+  const grid = await screen.findByLabelText("My materials", { selector: ".lib-grid" });
+  expect(await within(grid).findByText("1 file")).toBeTruthy();
+  expect(within(grid).getByText("0 files")).toBeTruthy();
+  expect(within(grid).getByText("Could not load file count.")).toBeTruthy();
+
+  matRecovered = true;
+  fireEvent.click(within(grid).getByRole("button", { name: "Retry" }));
+  expect(await within(grid).findByText("2 files")).toBeTruthy();
+  expect(within(grid).queryByText("Could not load file count.")).toBeNull();
+
+  // BooksOverview: c1 (404 syllabus) shows empty copy, c3 renders required book, c2 shows error + Retry.
+  fireEvent.click(screen.getByRole("tab", { name: /Textbooks/ }));
+  const c1Region = await screen.findByRole("region", { name: "CS163 · Data Structures" });
+  const c2Region = screen.getByRole("region", { name: "CS333 · Operating Systems" });
+  const c3Region = screen.getByRole("region", { name: "CS204 · Databases" });
+
+  expect(within(c1Region).getByText("No textbooks in this syllabus.")).toBeTruthy();
+  expect(within(c1Region).queryByRole("alert")).toBeNull();
+  expect(within(c3Region).getByText("Database System Concepts")).toBeTruthy();
+  expect(within(c3Region).getByText(/Required/)).toBeTruthy();
+  expect(within(c2Region).getByRole("alert")).toBeTruthy();
+
+  bookRecovered = true;
+  fireEvent.click(within(c2Region).getByRole("button", { name: "Retry" }));
+  await waitFor(() =>
+    expect(within(screen.getByRole("region", { name: "CS333 · Operating Systems" })).getByText("Operating Systems: Three Easy Pieces")).toBeTruthy(),
+  );
+  const c2Recovered = screen.getByRole("region", { name: "CS333 · Operating Systems" });
+  expect(within(c2Recovered).getByText(/Arpaci-Dusseau · Required/)).toBeTruthy();
+});
+
+it("handles dynamic courses growth while BooksOverview is mounted without crashing or misaligning rows", async () => {
+  let courseList = [...COURSES, { id: "c2", title: "Operating Systems", code: "CS333" }];
+  function TriggerReload() {
+    const { reloadCourses } = useApp();
+    return (
+      <button type="button" onClick={() => void reloadCourses()}>
+        Reload courses
+      </button>
+    );
+  }
+  renderWithUrl(
+    <>
+      <TriggerReload />
+      <Library arg="books" />
+    </>,
+    {
+      route: "library",
+      api: api([], (_m, p) => {
+        if (p === "/courses") return courseList;
+        if (p === "/library?kind=textbook")
+          return {
+            items: [
+              { id: "tb1", course_id: "c1", kind: "textbook", title: "CLRS", required: true },
+              { id: "tb2", course_id: "c2", kind: "textbook", title: "OSTEP", required: false },
+              ...(courseList.length > 2 ? [{ id: "tb3", course_id: "c3", kind: "textbook", title: "Designing Data-Intensive Applications", required: true }] : []),
+            ],
+          };
+        return undefined;
+      }),
+    },
+  );
+  expect(await screen.findByRole("region", { name: "CS163 · Data Structures" })).toBeTruthy();
+  expect(within(screen.getByRole("region", { name: "CS333 · Operating Systems" })).getByText("OSTEP")).toBeTruthy();
+
+  // Reorder and grow courses dynamically while BooksOverview remains mounted.
+  courseList = [
+    { id: "c3", title: "Databases", code: "CS204" },
+    { id: "c2", title: "Operating Systems", code: "CS333" },
+    { id: "c1", title: "Data Structures", code: "CS163" },
+  ];
+  fireEvent.click(screen.getByRole("button", { name: "Reload courses" }));
+
+  const c3Region = await screen.findByRole("region", { name: "CS204 · Databases" });
+  expect(within(c3Region).getByText("Designing Data-Intensive Applications")).toBeTruthy();
+  expect(within(screen.getByRole("region", { name: "CS333 · Operating Systems" })).getByText("OSTEP")).toBeTruthy();
+  expect(within(screen.getByRole("region", { name: "CS163 · Data Structures" })).getByText("CLRS")).toBeTruthy();
+});
+
+it("uses Vietnamese K-12 labels, distinct accessible Open button names, and h2 course headings in BooksOverview", async () => {
+  const two = [...COURSES, { id: "c2", title: "Operating Systems", code: "CS333" }];
+  renderWithUrl(<Library arg="books" />, {
+    route: "library",
+    api: api([], (_m, p) => {
+      if (p === "/me") return { ...ME, account_level: "k12" };
+      if (p === "/courses") return two;
+      if (p === "/library?kind=textbook")
+        return {
+          items: [
+            { id: "tb1", course_id: "c1", kind: "textbook", title: "CLRS", authors: "Cormen", required: true, source_page: 3 },
+            { id: "tb2", course_id: "c1", kind: "textbook", title: "Sedgewick", required: false },
+          ],
+        };
+      if (p === "/library?kind=user_material")
+        return { items: [{ id: "m1", course_id: "c1", kind: "user_material", title: "bai-tap.pdf", pages: 1 }] };
+      return undefined;
+    }),
+  });
+
+  const select = await screen.findByLabelText("Môn học");
+  expect(within(select).getByRole("option", { name: "Tất cả môn học" })).toBeTruthy();
+
+  const h1 = await screen.findByRole("heading", { level: 2, name: "CS163 · Data Structures" });
+  const h2 = screen.getByRole("heading", { level: 2, name: "CS333 · Operating Systems" });
+  expect(h1.tagName).toBe("H2");
+  expect(h2.tagName).toBe("H2");
+
+  const c1Region = screen.getByRole("region", { name: "CS163 · Data Structures" });
+  const c2Region = screen.getByRole("region", { name: "CS333 · Operating Systems" });
+  expect(within(c1Region).getByRole("button", { name: "Mở CS163 · Data Structures" })).toBeTruthy();
+  expect(within(c2Region).getByRole("button", { name: "Mở CS333 · Operating Systems" })).toBeTruthy();
+  expect(within(c1Region).getByText(/Cormen · Bắt buộc/)).toBeTruthy();
+  expect(within(c1Region).getByText("Tham khảo")).toBeTruthy();
+  expect(within(c2Region).getByText("Đề cương chưa có sách giáo khoa.")).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("tab", { name: /Tài liệu của tôi/ }));
+  const matGrid = await screen.findByLabelText("Tài liệu của tôi", { selector: ".lib-grid" });
+  expect(within(matGrid).getByText("1 tệp")).toBeTruthy();
+  expect(within(matGrid).getByText("0 tệp")).toBeTruthy();
 });

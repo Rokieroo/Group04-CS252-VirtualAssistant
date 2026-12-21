@@ -1,6 +1,6 @@
 import "./preview";
 import "./plan.css";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { errorMessage } from "../../../api/backend";
 import { fileInventory, jobStatuses, rememberJob, type Inventory } from "../../../api/courseFiles";
 import { useApp } from "../../data/AppData";
@@ -8,39 +8,243 @@ import { useAsync } from "../../data/useAsync";
 import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Button, Chip, Empty, Head, Modal, Skeleton, Tabs, useToast } from "../../ui/kit";
-import { BUILTIN_PREPARED_ID, countMaterials, enrollPreparedCourse, fetchPreparedCourses, leavePreparedCourse, loadCourseBooks, uploadMaterial, type PreparedCourse } from "./api";
-import { SourceReader, useL } from "./common";
+import { BUILTIN_PREPARED_ID, enrollPreparedCourse, fetchPreparedCourses, leavePreparedCourse, loadAllCourseBooks, loadAllCourseMaterialCounts, loadCourseBooks, uploadMaterial, type Book, type CourseBooksEntry, type PreparedCourse } from "./api";
+import { ResourceLink, SourceReader, useL } from "./common";
 import { LibrarySaved } from "./LibrarySaved";
 import { guessKind, toApiMaterialKind, type ApiMaterialKind } from "../program/model";
 
 type Tab = "saved" | "mine" | "books" | "prepared";
 const TABS: Tab[] = ["saved", "mine", "books", "prepared"];
+const hasOwn = (obj: object, key: string) => Object.prototype.hasOwnProperty.call(obj, key);
+
+type OverviewMaterialsState = {
+  ids: string;
+  byCourse: Record<string, number>;
+  failed: Record<string, boolean>;
+  loading: boolean;
+  error: string | null;
+};
+
+type OverviewBooksState = {
+  ids: string;
+  byCourse: Record<string, CourseBooksEntry>;
+  loading: boolean;
+  error: string | null;
+};
+
+function sumKnown(map: Record<string, number>, courses: { id: string }[]): number | undefined {
+  let seen = false;
+  let total = 0;
+  for (const c of courses) {
+    if (hasOwn(map, c.id)) {
+      total += map[c.id];
+      seen = true;
+    }
+  }
+  return seen ? total : undefined;
+}
 
 /** Library (#340): saved sources, the learner's uploads, syllabus textbooks and prepared courses. */
 export default function Library({ arg }: { arg?: string }) {
   const L = useL();
+  const LRef = useRef(L);
+  LRef.current = L;
   useCrumb([L("Library", "Thư viện")]);
   const [tab, setTab] = useState<Tab>(TABS.includes(arg as Tab) ? (arg as Tab) : "saved");
-  const [counts, setCounts] = useState<Partial<Record<Tab, number>>>({ prepared: 1 });
-  const count = useCallback((t: Tab) => (n: number) => setCounts((c) => (c[t] === n ? c : { ...c, [t]: n })), []);
-  const onSaved = useCallback((n: number) => count("saved")(n), [count]);
-  const onMine = useCallback((n: number) => count("mine")(n), [count]);
-  const onBooks = useCallback((n: number) => count("books")(n), [count]);
-  const onPrepared = useCallback((n: number) => count("prepared")(n), [count]);
-  // Every tab shows its count from the start, as in the design: the course in focus is counted
-  // up front; a tab that loads its own list then keeps its count current.
-  const { courses, course } = useApp();
-  const first = course?.id || courses?.[0]?.id || "";
+  const [counts, setCounts] = useState<Partial<Record<"saved" | "prepared", number>>>({ prepared: 1 });
+  const onSaved = useCallback((n: number) => setCounts((c) => (c.saved === n ? c : { ...c, saved: n })), []);
+  const onPrepared = useCallback((n: number) => setCounts((c) => (c.prepared === n ? c : { ...c, prepared: n })), []);
+
+  // Every tab shows its count from the start, as in the design: all courses are counted up front
+  // via batch GET /library calls; single-course views update only their own course's slot.
+  const { courses } = useApp();
+  const courseList = courses ?? [];
+  const ids = courseList.map((c) => c.id).join("|");
+  const idsRef = useRef(ids);
+  idsRef.current = ids;
+
+  const [materialsState, setMaterialsState] = useState<OverviewMaterialsState>({
+    ids: "",
+    byCourse: {},
+    failed: {},
+    loading: false,
+    error: null,
+  });
+  const [booksState, setBooksState] = useState<OverviewBooksState>({
+    ids: "",
+    byCourse: {},
+    loading: false,
+    error: null,
+  });
+
+  const matReqRef = useRef(0);
+  const bookReqRef = useRef(0);
+  const editedMineRef = useRef(new Set<string>());
+  const editedBooksRef = useRef(new Set<string>());
+
+  const loadOverviewMaterials = useCallback((targetIds: string, replace = false) => {
+    const req = ++matReqRef.current;
+    if (replace) editedMineRef.current.clear();
+    if (!targetIds) {
+      editedMineRef.current.clear();
+      setMaterialsState({ ids: "", byCourse: {}, failed: {}, loading: false, error: null });
+      return;
+    }
+    const each = targetIds.split("|");
+    const valid = new Set(each);
+    setMaterialsState((prev) => {
+      if (replace) return { ids: targetIds, byCourse: {}, failed: {}, loading: true, error: null };
+      const byCourse: Record<string, number> = {};
+      for (const [k, v] of Object.entries(prev.byCourse)) if (valid.has(k)) byCourse[k] = v;
+      return { ids: targetIds, byCourse, failed: {}, loading: true, error: null };
+    });
+    loadAllCourseMaterialCounts(each).then(
+      (res) => {
+        if (req !== matReqRef.current || targetIds !== idsRef.current) return;
+        setMaterialsState((prev) => {
+          const byCourse: Record<string, number> = {};
+          const failed: Record<string, boolean> = {};
+          for (const id of each) {
+            if (!replace && editedMineRef.current.has(id) && hasOwn(prev.byCourse, id)) {
+              byCourse[id] = prev.byCourse[id];
+              continue;
+            }
+            if (hasOwn(res.byCourse, id)) byCourse[id] = res.byCourse[id];
+            if (res.failed[id]) failed[id] = true;
+          }
+          return { ids: targetIds, byCourse, failed, loading: false, error: null };
+        });
+      },
+      (e: unknown) => {
+        if (req !== matReqRef.current || targetIds !== idsRef.current) return;
+        setMaterialsState((prev) => {
+          const byCourse: Record<string, number> = {};
+          if (!replace) {
+            for (const id of each) {
+              if (editedMineRef.current.has(id) && hasOwn(prev.byCourse, id)) byCourse[id] = prev.byCourse[id];
+            }
+          }
+          return {
+            ids: targetIds,
+            byCourse,
+            failed: {},
+            loading: false,
+            error: errorMessage(e, LRef.current("Could not load your files.", "Không tải được tệp của bạn.")),
+          };
+        });
+      },
+    );
+  }, []);
+
+  const loadOverviewBooks = useCallback((targetIds: string, replace = false) => {
+    const req = ++bookReqRef.current;
+    if (replace) editedBooksRef.current.clear();
+    if (!targetIds) {
+      editedBooksRef.current.clear();
+      setBooksState({ ids: "", byCourse: {}, loading: false, error: null });
+      return;
+    }
+    const each = targetIds.split("|");
+    const valid = new Set(each);
+    setBooksState((prev) => {
+      if (replace) return { ids: targetIds, byCourse: {}, loading: true, error: null };
+      const byCourse: Record<string, CourseBooksEntry> = {};
+      for (const [k, v] of Object.entries(prev.byCourse)) if (valid.has(k)) byCourse[k] = v;
+      return { ids: targetIds, byCourse, loading: true, error: null };
+    });
+    loadAllCourseBooks(each).then(
+      (res) => {
+        if (req !== bookReqRef.current || targetIds !== idsRef.current) return;
+        setBooksState((prev) => {
+          const byCourse: Record<string, CourseBooksEntry> = {};
+          for (const id of each) {
+            if (!replace && editedBooksRef.current.has(id) && hasOwn(prev.byCourse, id)) {
+              byCourse[id] = prev.byCourse[id];
+              continue;
+            }
+            if (hasOwn(res, id)) byCourse[id] = res[id];
+          }
+          return { ids: targetIds, byCourse, loading: false, error: null };
+        });
+      },
+      (e: unknown) => {
+        if (req !== bookReqRef.current || targetIds !== idsRef.current) return;
+        setBooksState((prev) => {
+          const byCourse: Record<string, CourseBooksEntry> = {};
+          if (!replace) {
+            for (const id of each) {
+              if (editedBooksRef.current.has(id) && hasOwn(prev.byCourse, id)) byCourse[id] = prev.byCourse[id];
+            }
+          }
+          return {
+            ids: targetIds,
+            byCourse,
+            loading: false,
+            error: errorMessage(e, LRef.current("Could not load textbooks.", "Không tải được sách giáo khoa.")),
+          };
+        });
+      },
+    );
+  }, []);
+
   useEffect(() => {
-    if (!first) return;
-    let live = true;
-    const keep = (t: Tab) => (n: number) => live && setCounts((c) => (c[t] === undefined ? { ...c, [t]: n } : c));
-    countMaterials(first).then(keep("mine"), () => undefined);
-    loadCourseBooks(first).then((r) => keep("books")(r.books.length), () => undefined);
-    return () => {
-      live = false;
-    };
-  }, [first]);
+    const valid = new Set(ids ? ids.split("|") : []);
+    for (const k of [...editedMineRef.current]) if (!valid.has(k)) editedMineRef.current.delete(k);
+    for (const k of [...editedBooksRef.current]) if (!valid.has(k)) editedBooksRef.current.delete(k);
+    loadOverviewMaterials(ids, false);
+    loadOverviewBooks(ids, false);
+  }, [ids, loadOverviewMaterials, loadOverviewBooks]);
+
+  const onMineCourseCount = useCallback((courseId: string, n: number) => {
+    const currentIds = idsRef.current;
+    if (!currentIds || !currentIds.split("|").includes(courseId)) return;
+    editedMineRef.current.add(courseId);
+    setMaterialsState((prev) => {
+      if (prev.ids !== currentIds) return prev;
+      if (prev.byCourse[courseId] === n && !prev.failed[courseId]) return prev;
+      const failed = { ...prev.failed };
+      delete failed[courseId];
+      return { ...prev, byCourse: { ...prev.byCourse, [courseId]: n }, failed };
+    });
+  }, []);
+
+  const onBooksCourseCount = useCallback((courseId: string, n: number, books?: Book[], fromSyllabus?: boolean) => {
+    const currentIds = idsRef.current;
+    if (!currentIds || !currentIds.split("|").includes(courseId)) return;
+    editedBooksRef.current.add(courseId);
+    setBooksState((prev) => {
+      if (prev.ids !== currentIds) return prev;
+      const existing = prev.byCourse[courseId];
+      if (!books && existing && existing.books.length === n && !existing.failed) return prev;
+      return {
+        ...prev,
+        byCourse: {
+          ...prev.byCourse,
+          [courseId]: {
+            books: books ?? existing?.books ?? [],
+            fromSyllabus: fromSyllabus ?? existing?.fromSyllabus ?? false,
+          },
+        },
+      };
+    });
+  }, []);
+
+  const reloadMaterials = useCallback(() => loadOverviewMaterials(idsRef.current, true), [loadOverviewMaterials]);
+  const reloadBooks = useCallback(() => loadOverviewBooks(idsRef.current, true), [loadOverviewBooks]);
+
+  const mineCount = ids && materialsState.ids === ids ? sumKnown(materialsState.byCourse, courseList) : undefined;
+  const booksCount =
+    ids && booksState.ids === ids
+      ? sumKnown(
+          Object.fromEntries(
+            Object.entries(booksState.byCourse)
+              .filter(([, entry]) => !entry.failed)
+              .map(([cid, entry]) => [cid, entry.books.length]),
+          ),
+          courseList,
+        )
+      : undefined;
+
   return (
     <>
       <Head title={L("Library", "Thư viện")} sub={L("Everything you saved, uploaded or enrolled in.", "Mọi tài liệu bạn đã lưu, tải lên hoặc đăng ký.")} />
@@ -50,40 +254,196 @@ export default function Library({ arg }: { arg?: string }) {
         onChange={setTab}
         tabs={[
           ["saved", L("Saved", "Đã lưu"), counts.saved],
-          ["mine", L("My materials", "Tài liệu của tôi"), counts.mine],
-          ["books", L("Textbooks", "Sách giáo khoa"), counts.books],
+          ["mine", L("My materials", "Tài liệu của tôi"), mineCount],
+          ["books", L("Textbooks", "Sách giáo khoa"), booksCount],
           ["prepared", L("Prepared courses", "Khoá học có sẵn"), counts.prepared],
         ]}
       />
       <div role="tabpanel">
         {tab === "saved" && <LibrarySaved onCount={onSaved} />}
-        {tab === "mine" && <MyMaterials onCount={onMine} />}
-        {tab === "books" && <Textbooks onCount={onBooks} />}
+        {tab === "mine" && <MyMaterials overview={materialsState} onReloadOverview={reloadMaterials} onCourseCount={onMineCourseCount} />}
+        {tab === "books" && <Textbooks overview={booksState} onReloadOverview={reloadBooks} onCourseCount={onBooksCourseCount} />}
         {tab === "prepared" && <Prepared onCount={onPrepared} />}
       </div>
     </>
   );
 }
 
-/** Pick one course; defaults to the course in focus. */
-function useCoursePick() {
-  const { courses, course } = useApp();
-  const [picked, setPicked] = useState("");
-  const id = picked || course?.id || courses?.[0]?.id || "";
-  return { id, setPicked, courses: courses ?? [] };
+type PickCourse = { id: string; title: string; code?: string | null };
+const courseName = (c: PickCourse) => (c.code && !c.title.includes(c.code) ? `${c.code} · ${c.title}` : c.title);
+
+function BookRow({ book, fromSyllabus, courseLabel }: { book: Book; fromSyllabus: boolean; courseLabel?: string | null }) {
+  const L = useL();
+  const meta = [
+    courseLabel,
+    book.authors,
+    book.required === true ? L("Required", "Bắt buộc") : book.required === false ? L("Recommended", "Tham khảo") : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <div className="lib-row">
+      <div style={{ minWidth: 0 }}>
+        <b>
+          <ResourceLink item={book} track={!fromSyllabus} />
+        </b>
+        {meta && <div className="faint pl-meta">{meta}</div>}
+      </div>
+      {book.source_page != null && <Chip tone="cite">{L(`Syllabus p.${book.source_page}`, `Đề cương tr.${book.source_page}`)}</Chip>}
+    </div>
+  );
 }
 
-function CoursePicker({ id, onChange, courses }: { id: string; onChange: (id: string) => void; courses: { id: string; title: string; code?: string | null }[] }) {
+/** Pick one course; with several, "" (the default) is the all-courses overview. */
+function useCoursePick() {
+  const { courses } = useApp();
+  const [picked, setPicked] = useState("");
+  const list = courses ?? [];
+  const id = list.some((c) => c.id === picked) ? picked : list.length === 1 ? list[0].id : "";
+  return { id, all: !id && list.length > 1, setPicked, courses: list };
+}
+
+function CoursePicker({ id, onChange, courses }: { id: string; onChange: (id: string) => void; courses: PickCourse[] }) {
   const L = useL();
   if (courses.length < 2) return null;
   return (
     <select value={id} onChange={(e) => onChange(e.target.value)} aria-label={L("Course", "Môn học")}>
+      <option value="">{L("All courses", "Tất cả môn học")}</option>
       {courses.map((c) => (
         <option key={c.id} value={c.id}>
-          {c.code && !c.title.includes(c.code) ? `${c.code} · ${c.title}` : c.title}
+          {courseName(c)}
         </option>
       ))}
     </select>
+  );
+}
+
+/** My materials across all courses: one row per course; opening one shows its files and uploads. */
+function MaterialsOverview({
+  courses,
+  overview,
+  onReload,
+  onPick,
+}: {
+  courses: PickCourse[];
+  overview: OverviewMaterialsState;
+  onReload: () => void;
+  onPick: (id: string) => void;
+}) {
+  const L = useL();
+  const ids = courses.map((c) => c.id).join("|");
+  const current = overview.ids === ids ? overview : undefined;
+  return (
+    <>
+      <div className="row between pl-bar">
+        <CoursePicker id="" onChange={onPick} courses={courses} />
+        <span className="faint" style={{ fontSize: 12.5 }}>
+          {L("Open a course to see or upload its files.", "Mở một môn học để xem hoặc tải tệp lên.")}
+        </span>
+      </div>
+      {current?.error && (
+        <Alert tone="red" action={<Button sm onClick={onReload}>{L("Retry", "Thử lại")}</Button>}>
+          {current.error}
+        </Alert>
+      )}
+      <div className="lib-grid" aria-label={L("My materials", "Tài liệu của tôi")}>
+        {courses.map((c) => {
+          const failed = Boolean(current?.failed[c.id]);
+          const n = current && hasOwn(current.byCourse, c.id) ? current.byCourse[c.id] : undefined;
+          return (
+            <div className="lib-row" key={c.id}>
+              <div style={{ minWidth: 0 }}>
+                <b>{courseName(c)}</b>
+                {failed ? (
+                  <div className="pl-err">{L("Could not load file count.", "Không tải được số tệp.")}</div>
+                ) : (
+                  <div className="faint pl-meta">{n === undefined ? "…" : `${n} ${L(n === 1 ? "file" : "files", "tệp")}`}</div>
+                )}
+              </div>
+              <div className="row lib-actions">
+                {failed && (
+                  <Button sm onClick={onReload}>
+                    {L("Retry", "Thử lại")}
+                  </Button>
+                )}
+                <Button sm variant="ghost" onClick={() => onPick(c.id)} aria-label={L(`Open ${courseName(c)}`, `Mở ${courseName(c)}`)}>
+                  {L("Open", "Mở")}
+                </Button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+/** Textbooks of every course, grouped by course. */
+function BooksOverview({
+  courses,
+  overview,
+  onReload,
+  onPick,
+}: {
+  courses: PickCourse[];
+  overview: OverviewBooksState;
+  onReload: () => void;
+  onPick: (id: string) => void;
+}) {
+  const L = useL();
+  const idPrefix = useId();
+  const ids = courses.map((c) => c.id).join("|");
+  const current = overview.ids === ids ? overview : undefined;
+  const anyLoaded = current ? courses.some((c) => hasOwn(current.byCourse, c.id)) : false;
+  return (
+    <>
+      <div className="row pl-bar">
+        <CoursePicker id="" onChange={onPick} courses={courses} />
+      </div>
+      {current?.error ? (
+        <Alert tone="red" action={<Button sm onClick={onReload}>{L("Retry", "Thử lại")}</Button>}>
+          {current.error}
+        </Alert>
+      ) : !current || (current.loading && !anyLoaded) ? (
+        <div role="status" aria-label={L("Loading textbooks…", "Đang tải sách…")}>
+          <Skeleton height={120} />
+        </div>
+      ) : (
+        courses.map((c, idx) => {
+          const headingId = `${idPrefix}-books-${idx}`;
+          const entry = hasOwn(current.byCourse, c.id) ? current.byCourse[c.id] : undefined;
+          return (
+            <section key={c.id} className="pl-book-section" aria-labelledby={headingId}>
+              <div className="row between pl-bar">
+                <h2 id={headingId} className="pl-book-heading">
+                  {courseName(c)}
+                </h2>
+                <Button sm variant="ghost" onClick={() => onPick(c.id)} aria-label={L(`Open ${courseName(c)}`, `Mở ${courseName(c)}`)}>
+                  {L("Open", "Mở")}
+                </Button>
+              </div>
+              {!entry ? (
+                <div role="status" aria-label={L("Loading textbooks…", "Đang tải sách…")}>
+                  <Skeleton height={64} />
+                </div>
+              ) : entry.failed ? (
+                <Alert tone="red" action={<Button sm onClick={onReload}>{L("Retry", "Thử lại")}</Button>}>
+                  {L("Could not load textbooks for this course.", "Không tải được sách giáo khoa của môn này.")}
+                </Alert>
+              ) : entry.books.length ? (
+                <div className="lib-grid">
+                  {entry.books.map((b) => (
+                    <BookRow key={b.id} book={b} fromSyllabus={entry.fromSyllabus} />
+                  ))}
+                </div>
+              ) : (
+                <p className="faint pl-meta">{L("No textbooks in this syllabus.", "Đề cương chưa có sách giáo khoa.")}</p>
+              )}
+            </section>
+          );
+        })
+      )}
+    </>
   );
 }
 
@@ -114,10 +474,18 @@ const STATUS: Record<string, [string, string, "teal" | "amber" | "red" | undefin
   awaiting_roadmap: ["Waiting for a roadmap", "Chờ lộ trình", "amber"],
 };
 
-function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
+function MyMaterials({
+  overview,
+  onReloadOverview,
+  onCourseCount,
+}: {
+  overview: OverviewMaterialsState;
+  onReloadOverview: () => void;
+  onCourseCount: (courseId: string, n: number) => void;
+}) {
   const L = useL();
   const toast = useToast();
-  const { id, setPicked, courses } = useCoursePick();
+  const { id, all, setPicked, courses } = useCoursePick();
   const path = "/courses/" + encodeURIComponent(id);
   // The inventory is tagged with its course so a stale one never vouches for another course's filenames.
   const [loaded, setLoaded] = useState<{ path: string; data: Inventory }>();
@@ -156,7 +524,7 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
       .then((data) => {
         if (!active || load !== loads.current) return;
         setLoaded({ path, data });
-        onCount(data.files.length);
+        onCourseCount(id, data.files.length);
         // While a file is processing, poll only its job; re-read the whole list once it ends.
         const busy = data.files.filter((f) => pending(f.status)).map((f) => f.name);
         const poll = () => {
@@ -231,6 +599,7 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
         {L("Upload a syllabus first, then add your slides and notes here.", "Hãy tải đề cương lên trước, rồi thêm slide và ghi chú ở đây.")}
       </Empty>
     );
+  if (all) return <MaterialsOverview courses={courses} overview={overview} onReload={onReloadOverview} onPick={setPicked} />;
   const title = (nodeId: string) => inv?.nodes.find((n) => n.id === nodeId)?.title;
   return (
     <>
@@ -332,17 +701,26 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
   );
 }
 
-function Textbooks({ onCount }: { onCount: (n: number) => void }) {
+function Textbooks({
+  overview,
+  onReloadOverview,
+  onCourseCount,
+}: {
+  overview: OverviewBooksState;
+  onReloadOverview: () => void;
+  onCourseCount: (courseId: string, n: number, books?: Book[], fromSyllabus?: boolean) => void;
+}) {
   const L = useL();
-  const { id, setPicked, courses } = useCoursePick();
+  const { id, all, setPicked, courses } = useCoursePick();
   // Tagged with its course: useAsync keeps the previous course's books while the next one loads.
   const books = useAsync(id ? () => loadCourseBooks(id).then((r) => ({ id, ...r })) : null, [id]);
   const data = books.data?.id === id ? books.data : undefined;
   useEffect(() => {
-    if (data) onCount(data.books.length);
-  }, [data, onCount]);
+    if (data) onCourseCount(data.id, data.books.length, data.books, data.fromSyllabus);
+  }, [data, onCourseCount]);
   const course = courses.find((c) => c.id === id);
   if (!courses.length) return <Empty title={L("No courses yet", "Chưa có môn học")}>{L("Textbooks come from your syllabus.", "Sách giáo khoa lấy từ đề cương của bạn.")}</Empty>;
+  if (all) return <BooksOverview courses={courses} overview={overview} onReload={onReloadOverview} onPick={setPicked} />;
   return (
     <>
       <div className="row pl-bar">
@@ -363,17 +741,7 @@ function Textbooks({ onCount }: { onCount: (n: number) => void }) {
       ) : (
         <div className="lib-grid" aria-label={L("Textbooks", "Sách giáo khoa")}>
           {data.books.map((b) => (
-            <div className="lib-row" key={b.id}>
-              <div style={{ minWidth: 0 }}>
-                <b>{b.title}</b>
-                <div className="faint pl-meta">
-                  {[course?.code || course?.title, b.authors, b.required === true ? L("Required", "Bắt buộc") : b.required === false ? L("Recommended", "Tham khảo") : null]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </div>
-              </div>
-              {b.source_page != null && <Chip tone="cite">{L(`Syllabus p.${b.source_page}`, `Đề cương tr.${b.source_page}`)}</Chip>}
-            </div>
+            <BookRow key={b.id} book={b} fromSyllabus={data.fromSyllabus} courseLabel={course?.code || course?.title} />
           ))}
         </div>
       )}

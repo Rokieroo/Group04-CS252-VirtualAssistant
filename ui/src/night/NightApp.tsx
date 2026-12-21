@@ -205,8 +205,8 @@ function Router() {
     <Shell
       route={id}
       bare={BARE.includes(id)}
-      // Several courses: the tab opens the programme map (Level 1), not whichever course is in focus.
-      roadmapHref={href(graph.mode === "curriculum" || (app.courses?.length ?? 0) > 1 ? "program" : "roadmap")}
+      // The tab is the overview (programme map, Level 1); a course's roadmap opens only from its card.
+      roadmapHref={href("program")}
       exploreAllowed={exploreAllowed}
       // Keyed by session: an account switch in another tab must not keep the last learner's chat or drafts.
       overlays={signedIn && !BARE.includes(id) && app.companionMode !== "off" ? <Mina key={app.session} /> : null}

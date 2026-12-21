@@ -653,7 +653,7 @@ it("classic Workspace 401 for a stale token leaves a newer shared sign-in intact
   }
 });
 
-it("the Roadmap tab opens the programme map when the learner has several courses (#505)", async () => {
+it("the Roadmap tab opens the programme overview, even with a single course (#505)", async () => {
   window.location.hash = "#courses";
   const two = [
     { id: "a", title: "NMLT", code: "CSC10001" },
@@ -661,8 +661,8 @@ it("the Roadmap tab opens the programme map when the learner has several courses
   ];
   let list = two.slice(0, 1);
   const { unmount } = app((p) => (p === "/me" ? { name: "A", account_level: "university" } : p === "/courses" ? list : undefined));
-  const tab = () => document.querySelector('a[data-nav="roadmap"]')!.getAttribute("href");
-  await waitFor(() => expect(tab()).toBe("#roadmap"));
+  const tab = () => document.querySelector('a[data-nav="roadmap"]')?.getAttribute("href");
+  await waitFor(() => expect(tab()).toBe("#program"));
   unmount();
   list = two;
   app((p) => (p === "/me" ? { name: "A", account_level: "university" } : p === "/courses" ? list : undefined));
