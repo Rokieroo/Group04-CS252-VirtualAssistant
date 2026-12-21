@@ -30,6 +30,7 @@ OUTPUT = ROOT / "ui/src/demo-data/course.json"
 
 
 def capture():
+    global sequence
     random.seed(0)
     records = {}
     with TemporaryDirectory() as folder:
@@ -65,6 +66,8 @@ def capture():
             with app.state.database.sessions() as db:
                 load_snapshot(db, read_snapshot(SAMPLE), NOW, restamp_by="seed:sample")
                 db.commit()
+            # Catalog rows take ids too; restart past them so a catalog edit leaves the course alone.
+            sequence = count(1 << 32)
             course = call(
                 "POST", "/courses", json={"title": "CSC10014 · Problem framing"}
             )["id"]
