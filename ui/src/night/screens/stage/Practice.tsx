@@ -172,7 +172,14 @@ function AiPractice({ nodeId, onOpenSource }: { nodeId: string; onOpenSource: (s
     setBusy(true);
     setError(null);
     try {
-      const { questions } = await generatePractice(nodeId, seen.slice(-25));
+      const avoid: string[] = [];
+      let chars = 0;
+      for (const prompt of [...seen].reverse()) {
+        if (avoid.length >= 25 || chars + prompt.length > 4000) continue;
+        avoid.unshift(prompt);
+        chars += prompt.length;
+      }
+      const { questions } = await generatePractice(nodeId, avoid);
       setSet(questions);
       setPicked({});
       setSeen((s) => [...s, ...questions.map((q) => q.prompt.slice(0, 300))].slice(-25));

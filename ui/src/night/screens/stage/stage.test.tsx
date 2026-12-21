@@ -725,6 +725,23 @@ it("keeps Create practice questions label when an empty set returns", async () =
   expect(screen.getByRole("button", { name: "Create practice questions" })).toBeTruthy();
 });
 
+it("caps accumulated long practice prompts before sending avoid", async () => {
+  let n = 0;
+  const calls = setup((m, p) => (m === "POST" && p === "/roadmap-nodes/n1/practice:generate"
+    ? { questions: [{ prompt: `${String(++n).padStart(2, "0")}${"x".repeat(208)}`, choices: ["a", "b"], correct_index: 0, explanation: "e", source_id: "p1", source_ref: "source", source_page: 1, quote: "quote" }] }
+    : undefined));
+  fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Create practice questions" }));
+  for (let i = 0; i < 20; i++) {
+    fireEvent.click(await screen.findByRole("button", { name: "New set" }));
+    await screen.findByText(new RegExp(`${String(i + 2).padStart(2, "0")}${"x".repeat(20)}`));
+  }
+  const bodies = calls.filter((c) => c.path.endsWith("practice:generate")).map((c) => c.body as { avoid: string[] });
+  const last = bodies.at(-1)!.avoid;
+  expect(last.length).toBeLessThanOrEqual(25);
+  expect(last.reduce((total, prompt) => total + prompt.length, 0)).toBeLessThanOrEqual(4000);
+});
+
 it("returns cited Practice.txt items from preview /practice:generate and honors avoid", async () => {
   installPreview();
   const first = await call<{ node_id: string; provider: string; questions: { prompt: string; source_ref: string; source_page: number; origin: string; location: string; quote: string }[] }>(
