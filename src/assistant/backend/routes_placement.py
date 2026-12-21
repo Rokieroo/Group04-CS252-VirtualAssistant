@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.llm import get_client
+from app.onboarding.goal_mapper import GoalNotCoveredError
 
 from .catalog_models import Placement
 from .dependencies import DB, CurrentUser
@@ -146,17 +147,20 @@ def onboarding_diagnostic_start(data: DiagnosticStartIn, db: DB, user: CurrentUs
     _ = (user.id, user.account_level, user.weekly_hours)
     db.expunge(user)
     db.close()
-    return start_onboarding_diagnostic(
-        user,
-        track=data.track,
-        goal_text=data.goal_text,
-        self_level=data.self_level,
-        weekly_hours=effective_weekly_hours,
-        target_deadline=data.target_deadline,
-        save_weekly_hours=should_save_weekly_hours,
-        llm=get_client(),
-        db=db,
-    )
+    try:
+        return start_onboarding_diagnostic(
+            user,
+            track=data.track,
+            goal_text=data.goal_text,
+            self_level=data.self_level,
+            weekly_hours=effective_weekly_hours,
+            target_deadline=data.target_deadline,
+            save_weekly_hours=should_save_weekly_hours,
+            llm=get_client(),
+            db=db,
+        )
+    except GoalNotCoveredError:
+        raise HTTPException(422, "goal_not_covered") from None
 
 
 @router.post(

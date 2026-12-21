@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+import pytest
 from alembic.config import Config
 from conftest import availability, plan, task
 from sqlalchemy import create_engine, select, text
@@ -15,6 +16,8 @@ from app.formative import SourcePassage, generate_formative_questions
 from app.formative.filters import is_syllabus_trivia
 from app.formative.generator import outline_anchor
 from app.llm import LLMResult
+from app.onboarding import map_goal_to_courses
+from app.onboarding.goal_mapper import GoalNotCoveredError
 from assistant.backend.models import FormativeAssessment
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -285,3 +288,29 @@ def test_migration_0052_names_old_courses_after_their_syllabus(tmp_path):
         }
     finally:
         engine.dispose()
+
+
+class _GoalModel:
+    def __init__(self, answer):
+        self.answer = answer
+
+    def complete(self, prompt, **kwargs):
+        return LLMResult(json.dumps(self.answer), 1, 1, 0.0)
+
+
+@pytest.mark.parametrize("goal", ["grandmaster chess", "asdf qwer zxcv", "learn to cook pho", "học nấu ăn", "how to be happy"])
+def test_a_goal_outside_the_track_gets_no_computer_science_quiz(client, headers, goal):
+    body = {"track": "it_cs", "goal_text": goal, "self_level": "basic"}
+    res = client.post("/api/v1/onboarding/diagnostic:start", headers=headers, json=body)
+    assert (res.status_code, res.json()["detail"]) == (422, "goal_not_covered")
+    # The model's refusal counts even when it names a course anyway.
+    with pytest.raises(GoalNotCoveredError):
+        map_goal_to_courses(
+            "it_cs", goal, "basic", llm=_GoalModel({"in_scope": False, "course_ids": ["nmlt"]}))
+
+
+@pytest.mark.parametrize(("track", "goal"), [
+    ("it_cs", "I want to learn coding"), ("it_cs", "Tôi muốn học công nghệ thông tin"),
+    ("k12_vn", "Ôn thi học kỳ lớp 11")])
+def test_a_broad_goal_in_the_field_still_starts_from_the_core_courses(track, goal):
+    assert map_goal_to_courses(track, goal, "basic")[0]
