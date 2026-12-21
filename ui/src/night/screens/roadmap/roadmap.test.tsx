@@ -1227,3 +1227,72 @@ it("validates manually typed term dates and keeps DateField controls accessible 
   expect(endInput.value).toBe("2026-12-31");
   await waitFor(() => expect(confirmBtn.disabled).toBe(false));
 });
+
+it("plays the genesis construction animation when building a roadmap with topics from #syllabus", async () => {
+  const populatedRoadmap = {
+    ...roadmap,
+    nodes: [
+      { id: "n1", type: "topic", title: "Arrays", week: 1, status: "available" },
+      { id: "n2", type: "topic", title: "Trees", week: 2, status: "locked" },
+    ],
+  };
+  let built = false;
+  const api = base((m, p) => {
+    if (m === "GET" && p === "/courses/c1/syllabus") return savedSyllabus;
+    if (p === "/courses/c1/roadmaps") return built ? [populatedRoadmap] : [];
+    if (m === "POST" && p === "/courses/c1/roadmap:generate") {
+      built = true;
+      return populatedRoadmap;
+    }
+    if (p === "/roadmaps/r1/edges") return [{ parent_id: "n1", child_id: "n2", kind: "strict" }];
+    if (p === "/roadmaps/r1/graph") return { nodes: populatedRoadmap.nodes, edges: [{ parent_id: "n1", child_id: "n2", kind: "strict" }] };
+    return undefined;
+  });
+  location.hash = "#syllabus/c1";
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api });
+  fireEvent.click(await screen.findByRole("button", { name: "Build roadmap" }));
+  const skip = await screen.findByRole("button", { name: "Skip animation" }, { timeout: 3000 });
+  expect(document.body.classList.contains("building")).toBe(true);
+  act(() => fireEvent.click(skip));
+  await waitFor(() => expect(location.hash).toBe("#roadmap/c1"), { timeout: 3000 });
+  expect(document.body.classList.contains("building")).toBe(false);
+  expect(document.getElementById("backdrop")?.textContent).toContain("Arrays");
+});
+
+it("cancels genesis cleanly without navigating when leaving #syllabus mid-animation", async () => {
+  const populatedRoadmap = {
+    ...roadmap,
+    nodes: [{ id: "n1", type: "topic", title: "Graphs", week: 1, status: "available" }],
+  };
+  let built = false;
+  const api = base((m, p) => {
+    if (m === "GET" && p === "/courses/c1/syllabus") return savedSyllabus;
+    if (p === "/courses/c1/roadmaps") return built ? [populatedRoadmap] : [];
+    if (m === "POST" && p === "/courses/c1/roadmap:generate") {
+      built = true;
+      return populatedRoadmap;
+    }
+    if (p === "/roadmaps/r1/edges") return [];
+    return undefined;
+  });
+  function Leave() {
+    const [on, setOn] = useState(true);
+    return (
+      <>
+        <button type="button" onClick={() => setOn(false)}>
+          leave
+        </button>
+        {on && <Syllabus arg="c1" />}
+      </>
+    );
+  }
+  location.hash = "#syllabus/c1";
+  renderNight(<Leave />, { route: "syllabus", api });
+  fireEvent.click(await screen.findByRole("button", { name: "Build roadmap" }));
+  await screen.findByRole("button", { name: "Skip animation" }, { timeout: 3000 });
+  location.hash = "#library";
+  fireEvent.click(screen.getByRole("button", { name: "leave" }));
+  await new Promise((r) => setTimeout(r, 30));
+  expect(document.body.classList.contains("building")).toBe(false);
+  expect(location.hash).toBe("#library");
+});

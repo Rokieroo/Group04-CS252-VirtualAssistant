@@ -284,9 +284,30 @@ export class GraphEngine {
     const existing = this.by.get(o.id);
     if (existing) return existing;
     const p = near ? this.by.get(near) : undefined;
-    const a = Math.random() * Math.PI * 2;
+    const idx = this.nodes.length;
+    const golden = idx * 2.399963;
+    let startX: number;
+    let startY: number;
+    if (p) {
+      const dx = p.x - W / 2;
+      const dy = p.y - H / 2;
+      const nearCenter = Math.hypot(dx, dy) < 20;
+      const base = nearCenter ? golden : Math.atan2(dy, dx);
+      const spread = p.kind === "hub" ? golden : base + ((idx % 7) - 3) * 0.42;
+      const dist = p.kind === "hub" ? 72 : 58;
+      const clamped = this.clamp({ x: p.x + Math.cos(spread) * dist, y: p.y + Math.sin(spread) * dist });
+      startX = clamped.x;
+      startY = clamped.y;
+    } else if (o.kind === "hub") {
+      startX = W / 2;
+      startY = H / 2;
+    } else {
+      startX = W / 2 + Math.cos(golden) * 16;
+      startY = H / 2 + Math.sin(golden) * 16;
+    }
     const r = o.r ?? 4.5;
     const g = document.createElementNS(NS, "g") as SVGGElement;
+    const tf = `translate(${startX.toFixed(1)} ${startY.toFixed(1)})`;
     // Every node gets the same properties in the same order (no spread of the input, no
     // `delete` later): one hidden class keeps the O(n²) force loop monomorphic, which measured
     // several times faster than nodes shaped by whichever optional fields their input had.
@@ -296,8 +317,8 @@ export class GraphEngine {
       sub: o.sub,
       kind: o.kind,
       status: o.status,
-      x: p ? p.x + Math.cos(a) * 26 : W / 2 + (Math.random() - 0.5) * 40,
-      y: p ? p.y + Math.sin(a) * 26 : H / 2 + (Math.random() - 0.5) * 40,
+      x: startX,
+      y: startY,
       vx: 0,
       vy: 0,
       r,
@@ -305,9 +326,10 @@ export class GraphEngine {
       g,
       pin: undefined,
       drag: undefined,
-      tf: undefined,
+      tf,
     };
     g.setAttribute("class", `gx ${o.kind ?? "concept"}${o.status ? " s-" + o.status : ""}`);
+    g.setAttribute("transform", tf);
     g.dataset.id = o.id;
     g.innerHTML =
       (o.kind === "hub" ? `<circle class="glow" r="70" fill="url(#hubG)"/>` : `<circle class="halo" r="${r * 3}"/>`) +
@@ -319,7 +341,12 @@ export class GraphEngine {
     this.enter(g);
     this.nodes.push(n);
     this.by.set(n.id, n);
+    if (this.focusId) this.hover = undefined as unknown as null;
     this.changed();
+    if (this.svg) {
+      this.lastActive = now();
+      this.wake();
+    }
     return n;
   }
 
@@ -330,11 +357,20 @@ export class GraphEngine {
     if (!a || !b || this.linkSet.has(key)) return;
     const el = document.createElementNS(NS, "line") as SVGLineElement;
     el.setAttribute("class", "gl " + cls);
+    const x1 = a.x.toFixed(1);
+    const y1 = a.y.toFixed(1);
+    const x2 = b.x.toFixed(1);
+    const y2 = b.y.toFixed(1);
+    el.setAttribute("x1", x1);
+    el.setAttribute("y1", y1);
+    el.setAttribute("x2", x2);
+    el.setAttribute("y2", y2);
     this.linksEl?.appendChild(el);
     this.enter(el);
     const len = b.kind === "course" ? 250 : cls.includes("spoke") ? 170 : cls.includes("pre") ? 230 : 100;
-    this.links.push({ a, b, len, cls, el });
+    this.links.push({ a, b, len, cls, el, at: x1 + " " + y1 + " " + x2 + " " + y2 });
     this.linkSet.add(key);
+    if (this.focusId) this.hover = undefined as unknown as null;
   }
 
   status(id: string, s: GStatus) {
@@ -469,7 +505,7 @@ export class GraphEngine {
     this.alpha = 1;
     let left = this.settleFor(steps);
     if (!left || !this.reduced) {
-      this.render();
+      this.render(true);
       this.heat(0.1);
       return;
     }
@@ -479,7 +515,7 @@ export class GraphEngine {
       left = this.settleFor(left);
       if (left) this.settleTimer = window.setTimeout(more, 0);
       else {
-        this.render();
+        this.render(true);
         this.heat(0.1);
       }
     };
@@ -515,7 +551,7 @@ export class GraphEngine {
   private syncViewBox(force = false) {
     if (!this.svg) return;
     const defaultKey = `0 0 ${W} ${H}`;
-    if (!this.fit || !this.nodes.length) {
+    if (!this.fit || this.nodes.length <= 1) {
       if (this.vbKey !== defaultKey) {
         this.vb = { x: 0, y: 0, w: W, h: H };
         this.vbKey = defaultKey;
@@ -535,19 +571,32 @@ export class GraphEngine {
       if (n.y < minY) minY = n.y;
       if (n.y > maxY) maxY = n.y;
     }
+    const padBottom = this.live && !document.body.classList.contains("exploring") ? 184 : 96;
     minX -= 110;
     maxX += 110;
-    minY -= 92;
-    maxY += 96;
+    minY -= 96;
+    maxY += padBottom;
     const nw = Math.max(W, Math.round(maxX - minX));
     const nh = Math.max(H, Math.round(maxY - minY));
     const nx = Math.round((minX + maxX) / 2 - nw / 2);
     const ny = Math.round((minY + maxY) / 2 - nh / 2);
     const cur = this.vb;
-    if (!force && this.vbKey !== defaultKey && Math.abs(nx - cur.x) <= 8 && Math.abs(ny - cur.y) <= 8 && Math.abs(nw - cur.w) <= 8 && Math.abs(nh - cur.h) <= 8) return;
-    this.vb = { x: nx, y: ny, w: nw, h: nh };
-    this.vbKey = `${nx} ${ny} ${nw} ${nh}`;
-    this.svg.setAttribute("viewBox", this.vbKey);
+    if (force || this.reduced || this.vbKey === defaultKey) {
+      if (!force && this.vbKey !== defaultKey && Math.abs(nx - cur.x) <= 8 && Math.abs(ny - cur.y) <= 8 && Math.abs(nw - cur.w) <= 8 && Math.abs(nh - cur.h) <= 8) return;
+      this.vb = { x: nx, y: ny, w: nw, h: nh };
+    } else {
+      const k = 0.12;
+      const ease = (a: number, b: number) => (Math.abs(b - a) <= 1.5 ? b : a + (b - a) * k);
+      this.vb = { x: ease(cur.x, nx), y: ease(cur.y, ny), w: ease(cur.w, nw), h: ease(cur.h, nh) };
+    }
+    const rx = Math.round(this.vb.x);
+    const ry = Math.round(this.vb.y);
+    const rw = Math.round(this.vb.w);
+    const rh = Math.round(this.vb.h);
+    const nextKey = `${rx} ${ry} ${rw} ${rh}`;
+    if (nextKey === this.vbKey) return;
+    this.vbKey = nextKey;
+    this.svg.setAttribute("viewBox", nextKey);
     this.rect = null;
   }
 
@@ -575,7 +624,7 @@ export class GraphEngine {
     this.fit = on;
     this.svg?.setAttribute("preserveAspectRatio", on ? "xMidYMid meet" : "xMidYMid slice");
     this.syncViewBox(true);
-    this.render();
+    this.render(true);
     this.frameListeners.forEach((fn) => fn());
   }
   fromClient(x: number, y: number) {
@@ -599,7 +648,7 @@ export class GraphEngine {
     return best as GNode | null;
   }
 
-  private step() {
+  private step(smooth = false) {
     const N = this.nodes;
     const cx = W / 2;
     const cy = H / 2;
@@ -608,6 +657,7 @@ export class GraphEngine {
     const scale = N.length > 24 ? Math.min(2.4, Math.sqrt(N.length / 24)) : 1;
     const gScale = 1 / scale;
     const cutoff = N.length > 24 ? 520000 : 260000;
+    const damp = smooth ? 0.85 : 0.82;
     this.t++;
     for (let i = 0; i < N.length; i++)
       for (let j = i + 1; j < N.length; j++) {
@@ -623,7 +673,7 @@ export class GraphEngine {
           a.vy -= sy * lf;
           b.vy += sy * lf;
         }
-        const f = Math.min(9000 / d2, 8) * this.alpha;
+        const f = (smooth ? Math.min(7000 / d2, 4.5) : Math.min(9000 / d2, 8)) * this.alpha;
         const d = Math.sqrt(d2);
         dx /= d;
         dy /= d;
@@ -664,16 +714,24 @@ export class GraphEngine {
         n.vx += Math.sin(this.t * 0.006 + n.ph) * 0.02;
         n.vy += Math.cos(this.t * 0.0045 + n.ph * 1.7) * 0.02;
       }
-      n.vx *= 0.82;
-      n.vy *= 0.82;
+      n.vx *= damp;
+      n.vy *= damp;
+      if (smooth) {
+        const v2 = n.vx * n.vx + n.vy * n.vy;
+        if (v2 > 49) {
+          const s = 7 / Math.sqrt(v2);
+          n.vx *= s;
+          n.vy *= s;
+        }
+      }
       n.x = Math.max(lim.minX, Math.min(lim.maxX, n.x + n.vx));
       n.y = Math.max(lim.minY, Math.min(lim.maxY, n.y + n.vy));
     });
   }
 
   /** Writes positions; attributes whose rounded value did not change are left alone. */
-  private render() {
-    this.syncViewBox();
+  private render(snapViewBox = false) {
+    this.syncViewBox(snapViewBox);
     for (const n of this.nodes) {
       const tf = `translate(${n.x.toFixed(1)} ${n.y.toFixed(1)})`;
       if (tf !== n.tf) {
@@ -749,9 +807,9 @@ export class GraphEngine {
       document.body.classList.toggle("g-hover", !!focus);
     }
     // The cursor only lights nodes up; it no longer pulls them, so a moving cursor leaves the layout still.
-    const steps = active ? (live ? 2 : 1) : this.idleEvery();
-    for (let i = 0; i < steps; i++) this.step();
-    this.render();
+    const steps = active ? 1 : this.idleEvery();
+    for (let i = 0; i < steps; i++) this.step(live);
+    this.render(false);
     this.frameListeners.forEach((fn) => fn());
     this.alpha = Math.max(this.alpha * Math.pow(0.992, active ? dt / 16.7 : 1), 0.04);
     if (active) this.lastActive = t;

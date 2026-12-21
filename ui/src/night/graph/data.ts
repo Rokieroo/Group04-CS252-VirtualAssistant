@@ -135,3 +135,24 @@ export function buildSteps(engine: GraphEngine, nodes: GNodeInput[], links: GLin
     own.forEach((l) => engine.link(l.source, l.target, l.cls ?? ""));
   });
 }
+
+/**
+ * Reset the background engine to the course's hub node and prepare the genesis steps/status
+ * illuminations so upload and syllabus-build play the exact same construction sequence.
+ */
+export function prepareCourseGenesis(
+  engine: GraphEngine,
+  course: CourseLike,
+  topics: TopicLike[],
+  edges: EdgeLike[],
+  { vi = false }: { vi?: boolean } = {},
+) {
+  const { nodes, links } = courseGraph(course, topics, edges, { vi, fresh: true });
+  engine.clear();
+  engine.mode = "subject";
+  engine.node(nodes[0]);
+  return {
+    steps: buildSteps(engine, nodes.slice(1), links),
+    after: topics.map((n) => () => engine.status(n.id, conceptStatus(n))),
+  };
+}

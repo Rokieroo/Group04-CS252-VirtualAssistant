@@ -96,10 +96,12 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
     };
   }, [engine]);
 
-  useEffect(() => {
-    document.body.classList.toggle("building", building || exploring);
+  useLayoutEffect(() => {
+    const active = building || exploring;
+    document.body.classList.toggle("building", active);
     document.body.classList.toggle("exploring", exploring);
-    engine.heat(0.3);
+    engine.setFit(active);
+    engine.heat(active ? 0.35 : 0.25);
   }, [building, exploring, engine]);
 
   // One genesis owns the overlay, the timers and `building` at a time. A second call while one
@@ -115,51 +117,79 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
     };
     const queue: Job[] = [];
     let active: Job | null = null;
+    let outTimer = 0;
+    const clearOut = () => {
+      if (outTimer) {
+        clearTimeout(outTimer);
+        outTimer = 0;
+      }
+    };
     const complete = (o: GenesisOptions) => {
       o.steps.forEach((f) => f());
       (o.after ?? []).forEach((f) => f());
     };
     const start = (job: Job) => {
       const { o } = job;
+      clearOut();
       job.state = "running";
       active = job;
       engine.focusId = job.focus;
       const T: number[] = [];
       job.timers = T;
       const sp = reduce() ? 0.25 : 1;
-      let t = 500 * sp;
+      let t = 240 * sp;
       const at = (dt: number, fn: () => void) => {
         t += dt * sp;
         T.push(window.setTimeout(fn, t));
       };
-      const say = (i: number) =>
-        setGn((g) => g && { ...g, line: o.lines[Math.min(i, o.lines.length - 1)], pct: Math.min(100, ((i + 1) / o.lines.length) * 100) });
+      const setLine = (i: number, pct?: number) =>
+        setGn((g) => g && { ...g, line: o.lines[Math.min(i, o.lines.length - 1)] ?? g.line, pct: pct ?? g.pct });
+      const setPct = (pct: number) =>
+        setGn((g) => g && { ...g, pct: Math.min(100, Math.max(g.pct, pct)) });
       setExploringState(false);
-      setGn({ kicker: o.kicker, title: o.title, line: viRef.current ? "Đang đọc tệp của bạn…" : "Reading your file…", pct: 0, done: false, out: false });
+      setGn({
+        kicker: o.kicker,
+        title: o.title,
+        line: o.lines[0] ?? (viRef.current ? "Đang dựng bản đồ kiến thức…" : "Building your knowledge graph…"),
+        pct: 8,
+        done: false,
+        out: false,
+      });
       setBuilding(true);
       at(0, () => {
-        say(0);
-        engine.heat(1);
+        setLine(0, 12);
+        engine.heat(0.52);
       });
-      const gap = o.gap ?? 240;
+      const stepCount = o.steps.length;
+      const gap = o.gap ?? Math.max(55, Math.min(160, Math.round(2400 / Math.max(1, stepCount))));
+      const firstStep = stepCount > 0 ? Math.min(280, gap + 120) : 0;
       o.steps.forEach((f, i) =>
-        at(i ? gap : 700, () => {
+        at(i ? gap : firstStep, () => {
           f();
-          engine.heat(0.9);
-          if (i === Math.floor(o.steps.length * 0.15)) say(1);
-          if (i === Math.floor(o.steps.length * 0.6)) say(2);
+          engine.heat(0.42);
+          const pct = Math.round(12 + ((i + 1) / Math.max(1, stepCount)) * 70);
+          if (i === Math.floor(stepCount * 0.15)) setLine(1, pct);
+          else if (i === Math.floor(stepCount * 0.58)) setLine(2, pct);
+          else setPct(pct);
         }),
       );
-      at(500, () => say(o.lines.length - 2));
-      (o.after ?? []).forEach((f, i) => at(i ? 70 : 300, f));
-      at(400, () => say(o.lines.length - 1));
-      at(1200, () => setGn((g) => g && { ...g, title: o.doneTitle, line: o.doneLine, done: true }));
+      at(480, () => setLine(o.lines.length - 2, 85));
+      const afterList = o.after ?? [];
+      const afterGap = Math.max(20, Math.min(55, Math.round(650 / Math.max(1, afterList.length))));
+      afterList.forEach((f, i) =>
+        at(i ? afterGap : 180, () => {
+          f();
+          setPct(Math.round(85 + ((i + 1) / afterList.length) * 10));
+        }),
+      );
+      at(420, () => setLine(o.lines.length - 1, 96));
+      at(1120, () => setGn((g) => g && { ...g, title: o.doneTitle, line: o.doneLine, pct: 100, done: true }));
       const finish = (cancel: boolean) => {
         if (job.state !== "running") return;
         job.state = "done";
         T.forEach(clearTimeout);
         complete(o);
-        engine.heat(0.6);
+        engine.heat(0.32);
         engine.focusId = null;
         active = null;
         const next = queue.shift();
@@ -167,13 +197,17 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
         else {
           setBuilding(false);
           setGn((g) => g && { ...g, out: true });
-          window.setTimeout(() => setGn((g) => (g?.out ? null : g)), 700);
+          clearOut();
+          outTimer = window.setTimeout(() => {
+            outTimer = 0;
+            setGn((g) => (g?.out ? null : g));
+          }, 500);
         }
         if (!cancel) o.onDone?.();
       };
       job.finish = finish;
       skipRef.current = () => finish(false);
-      at(1300, () => finish(false));
+      at(1140, () => finish(false));
     };
     /**
      * Drop every build at once (sign-out or an expired session): clear the running job's timers,
@@ -181,6 +215,7 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
      * nothing of the previous learner's graph comes back after the engine is cleared.
      */
     const abort = () => {
+      clearOut();
       queue.splice(0).forEach((j) => (j.state = "done"));
       if (active) {
         active.state = "done";
@@ -207,8 +242,10 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
         },
       };
     };
-    return { run, abort };
+    return { run, abort, clearOut };
   }, [engine]);
+
+  useEffect(() => () => genesis.clearOut(), [genesis]);
 
   const focus = useCallback(
     (id: string | null) => {
@@ -323,8 +360,6 @@ function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null>
     const back = document.activeElement as HTMLElement | null;
     const page = document.getElementById("app");
     page?.setAttribute("inert", "");
-    // Every node within reach, also on a phone: drawing and hit testing switch to fit-to-view.
-    engine.setFit(true);
     // Done takes focus unless the learner already moved it to a node or a card in that time.
     const t = window.setTimeout(() => {
       const now = document.activeElement;
@@ -390,7 +425,6 @@ function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null>
       bd.removeEventListener("pointermove", move);
       bd.removeEventListener("pointerup", up);
       bd.removeEventListener("pointercancel", cancel);
-      engine.setFit(false);
       // Closed mid-drag (G, Esc): pointerup will never reach `up`, so end the drag here. The node
       // returns to the simulation unpinned (only a completed drag pins) and the engine can idle.
       if (drag) {

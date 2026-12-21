@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppDataProvider, useApp } from "./data/AppData";
 import { useEndSessionWork } from "./data/endSession";
-import { conceptStatus, courseGraph } from "./graph/data";
+import { conceptStatus, courseGraph, courseHubId } from "./graph/data";
 import { LivingGraphProvider, useLivingGraph } from "./graph/LivingGraph";
 import { href, navigate, useRoute, type Route, type RouteId } from "./router";
 import { SCREENS } from "./screens";
@@ -74,9 +74,13 @@ function Router() {
       if (noCourses) engine.clear();
       return;
     }
+    // While the selected course's roadmap or graph is still loading (e.g. right after genesis
+    // hands off to #roadmap), keep the nodes already built for this course instead of wiping them.
+    if (app.roadmap === undefined) return;
+    if (app.roadmap && !g && engine.has(courseHubId(course.id)) && engine.nodes.length > 1) return;
     const { nodes, links } = courseGraph(course, g?.nodes ?? [], g?.edges ?? [], { vi: app.vi });
     engine.sync(nodes, links, "subject");
-  }, [signedIn, id, course, g, engine, building, noCourses, app.vi]);
+  }, [signedIn, id, course, app.roadmap, g, engine, building, noCourses, app.vi]);
 
   // Explore mode: what a background node is and where it leads.
   const nodesById = useMemo(() => new Map((g?.nodes ?? []).map((n) => [n.id, n])), [g]);

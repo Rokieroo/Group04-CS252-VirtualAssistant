@@ -172,4 +172,27 @@ describe("programme map → living graph", () => {
     engine.unmount();
     host.remove();
   });
+
+  it("writes initial SVG coordinates on node() and link() immediately and invalidates focus", () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const engine = new GraphEngine();
+    engine.mount(host);
+    engine.focusId = "hub";
+    const hub = engine.node({ id: "hub", kind: "hub", label: "CS163", r: 7 });
+    expect(hub.g.getAttribute("transform")).toBe(`translate(${hub.x.toFixed(1)} ${hub.y.toFixed(1)})`);
+    const child = engine.node({ id: "t1", label: "Arrays" }, "hub");
+    expect(child.g.getAttribute("transform")).toBe(`translate(${child.x.toFixed(1)} ${child.y.toFixed(1)})`);
+    expect(Math.hypot(child.x - hub.x, child.y - hub.y)).toBeGreaterThan(50);
+    engine.link("hub", "t1", "spoke");
+    const line = host.querySelector("#gLinks line")!;
+    expect(line.getAttribute("x1")).toBe(hub.x.toFixed(1));
+    expect(line.getAttribute("y1")).toBe(hub.y.toFixed(1));
+    expect(line.getAttribute("x2")).toBe(child.x.toFixed(1));
+    expect(line.getAttribute("y2")).toBe(child.y.toFixed(1));
+    // Focus invalidation ensures newly sprouted nodes highlight on the next rendered frame.
+    expect((engine as unknown as { hover: unknown }).hover).toBeUndefined();
+    engine.unmount();
+    host.remove();
+  });
 });

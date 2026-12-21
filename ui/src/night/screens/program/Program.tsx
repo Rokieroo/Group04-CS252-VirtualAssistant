@@ -41,7 +41,7 @@ import {
   type ProgramCourse,
   type Sprout,
 } from "./programApi";
-import { courseNodeId, sproutSteps, useProgramGraph } from "./useProgramGraph";
+import { courseNodeId, programGraph, sproutSteps, useProgramGraph } from "./useProgramGraph";
 
 // Material kind is kept per browser until the upload API takes it (backend gap #429).
 const HINTS_KEY = "pathly.night.program.kinds";
@@ -312,6 +312,10 @@ export default function Program() {
         confirmedFor.current.delete(c.id);
         setBuilt((b) => ({ ...b, [c.id]: res.roadmapId }));
         const id = courseNodeId(c.id);
+        if (!engine.has(id) && map) {
+          const { nodes, links } = programGraph(map, states, sprouts, vi ? "Chương trình của bạn" : "Your programme", vi);
+          engine.sync(nodes, links, "curriculum");
+        }
         engine.focusId = id;
         animating = true;
         genesis({
@@ -375,7 +379,7 @@ export default function Program() {
         }
       }
     },
-    [drafts, mats, engine, genesis, vi, reload, reloadCourses, toast, bindRun],
+    [drafts, mats, engine, genesis, vi, reload, reloadCourses, toast, bindRun, map, states, sprouts],
   );
 
   const edgeError = (e: unknown) =>

@@ -201,6 +201,44 @@ it("aborting genesis (session ended) stops its timers, hides the overlay and run
   expect(screen.getByTestId("building").textContent).toBe("false");
 });
 
+it("genesis switches the SVG to fit-to-view while building, advances progress smoothly, and restores slice afterwards", async () => {
+  vi.useFakeTimers();
+  const onDone = vi.fn();
+  function ProbeFit() {
+    const g = useLivingGraph();
+    return (
+      <button
+        onClick={() =>
+          g.genesis({
+            kicker: "CS163",
+            title: "Algorithms",
+            lines: ["Step 1", "Step 2", "Step 3", "Done"],
+            steps: [() => {}, () => {}, () => {}],
+            doneTitle: "Ready",
+            doneLine: "Opening",
+            onDone,
+          })
+        }
+      >
+        start fit
+      </button>
+    );
+  }
+  renderNight(<ProbeFit />);
+  const svg = document.querySelector("#backdrop svg")!;
+  expect(svg.getAttribute("preserveAspectRatio")).toBe("xMidYMid slice");
+  fireEvent.click(screen.getByText("start fit"));
+  expect(svg.getAttribute("preserveAspectRatio")).toBe("xMidYMid meet");
+  const bar = () => parseFloat((document.querySelector(".genesis .bar > i") as HTMLElement)?.style.width || "0");
+  const p0 = bar();
+  act(() => void vi.advanceTimersByTime(600));
+  const p1 = bar();
+  expect(p1).toBeGreaterThan(p0);
+  act(() => void vi.advanceTimersByTime(6000));
+  expect(onDone).toHaveBeenCalledTimes(1);
+  expect(svg.getAttribute("preserveAspectRatio")).toBe("xMidYMid slice");
+});
+
 it("a reloadRoadmap bound to the previous course neither publishes it nor cancels the new course's load", async () => {
   let seen: ReturnType<typeof useApp> | null = null;
   function Hold() {

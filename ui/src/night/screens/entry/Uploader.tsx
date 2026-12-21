@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import type { Level } from "../../../auth";
 import { useApp, type Course } from "../../data/AppData";
-import { buildSteps, conceptStatus, courseGraph } from "../../graph/data";
+import { prepareCourseGenesis } from "../../graph/data";
 import { useLivingGraph } from "../../graph/LivingGraph";
 import { navigate } from "../../router";
 import { Alert, Button, Seg, useToast } from "../../ui/kit";
@@ -171,12 +171,7 @@ export function useLaunch() {
       const topics = out.roadmap.nodes.filter((n) => n.type === "topic");
       // The same nodes the background syncs afterwards, built in prerequisite order:
       // course hub → week (when a week has several concepts) → concept.
-      const { nodes, links: glinks } = courseGraph(c, topics, out.roadmap.edges, { vi, fresh: true });
-      engine.clear();
-      engine.mode = "subject";
-      engine.node(nodes[0]);
-      const steps = buildSteps(engine, nodes.slice(1), glinks);
-      const after = topics.map((n) => () => engine.status(n.id, conceptStatus(n)));
+      const { steps, after } = prepareCourseGenesis(engine, c, topics, out.roadmap.edges, { vi });
       const d = out.draft;
       const links = out.roadmap.edges.length;
       const lines = vi

@@ -12,10 +12,12 @@ import { liveCoreService, type SyllabusDraft } from "../../../api/core";
 import { setNodeKnown } from "../../../api/placement";
 import { fetchSavedSyllabus, syllabusError, validateDraft } from "../../../api/syllabus";
 import type { Roadmap } from "../../../api/types";
-import { useApp } from "../../data/AppData";
+import { latestRoadmap, useApp } from "../../data/AppData";
 import { DateField } from "../../../components/DateField";
 import { generateRoadmap } from "../../data/generate";
 import { useAsync } from "../../data/useAsync";
+import { prepareCourseGenesis } from "../../graph/data";
+import { useLivingGraph } from "../../graph/LivingGraph";
 import { href, navigate } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Button, Chip, Empty, Head, Skeleton, Tabs, useToast } from "../../ui/kit";
@@ -42,7 +44,8 @@ const Page = ({ n, S }: { n?: number | null; S: SyLabels }) =>
 
 export default function Syllabus({ arg }: { arg?: string }) {
   const fieldPrefix = useId();
-  const { course, courses, roadmap, graph, reloadRoadmap, setCourseId, liveSession, k12 } = useApp();
+  const { course, courses, roadmap, graph, reloadRoadmap, setCourseId, liveSession, k12, vi } = useApp();
+  const lg = useLivingGraph();
   const S = useSyLabels();
   const toast = useToast();
   const courseId = arg || course?.id || "";
@@ -89,10 +92,13 @@ export default function Syllabus({ arg }: { arg?: string }) {
   const roadmaps = useAsync(courseId ? () => call<Roadmap[]>(roadmapsPath) : null, [courseId, roadmap?.id]);
   // A build outlives the screen: once the learner left it (or this course), it must not navigate.
   const mounted = useRef(false);
+  const cancelGenesisRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
+      cancelGenesisRef.current?.();
+      cancelGenesisRef.current = null;
     };
   }, []);
   const activeCourse = useRef(courseId);
@@ -234,11 +240,16 @@ export default function Syllabus({ arg }: { arg?: string }) {
     setError("");
     const task = (async () => {
       let committed = false;
+      let builtRoadmap: { nodes: Roadmap["nodes"]; edges: { parent_id: string; child_id: string; kind?: string | null }[] } | null = null;
       try {
         const { roadmap: generated, edgesRead } = await generateRoadmap(draft.id, courseId);
         committed = true;
+        builtRoadmap = generated;
         // save() deletes every stored edge missing from its list: only with the edges actually read.
-        if (edgesRead) await liveCoreService.save(generated);
+        if (edgesRead) {
+          const savedRm = await liveCoreService.save(generated);
+          builtRoadmap = savedRm;
+        }
       } catch (e) {
         // Once committed, the roadmap exists: a failed edge re-sync is not a failed build. A failed
         // POST may still have committed (a lost reply): ask the server before offering Build again,
@@ -255,9 +266,71 @@ export default function Syllabus({ arg }: { arg?: string }) {
             else roadmaps.reload();
             return;
           }
+          const latest = list ? latestRoadmap(list) : null;
+          if (latest) {
+            const edges = await call<{ parent_id: string; child_id: string; kind?: string | null }[]>(
+              `/roadmaps/${encodeURIComponent(latest.id)}/edges`,
+            ).catch(() => []);
+            if (liveSession() !== g) return;
+            builtRoadmap = { nodes: latest.nodes, edges };
+          }
         }
       }
       if (liveSession() !== g) return;
+      const topics = (builtRoadmap?.nodes ?? []).filter((n) => n.type === "topic");
+      if (topics.length > 0 && owns()) {
+        const targetCourse = courseLabel ?? {
+          id: courseId,
+          title: courseField("title") || courseId,
+          code: courseField("code") || null,
+        };
+        const { steps, after } = prepareCourseGenesis(lg.engine, targetCourse, topics, builtRoadmap!.edges, { vi });
+        // Refresh the shared roadmap while the animation plays so #roadmap lands with fresh data.
+        if (course?.id === courseId) void reloadRoadmap();
+        const links = builtRoadmap!.edges.length;
+        const lines = vi
+          ? [
+              `Tìm thấy ${draft.weeks.length} tuần · ${draft.outcomes.length} mục tiêu · ${draft.assessments.length} bài kiểm tra`,
+              `Dựng ${topics.length} chặng`,
+              `Nối ${links} điều kiện tiên quyết`,
+              "Xếp các chặng vào thời gian rảnh",
+            ]
+          : [
+              `Found ${draft.weeks.length} weeks · ${draft.outcomes.length} outcomes · ${draft.assessments.length} assessments`,
+              `Mapping ${topics.length} stages`,
+              `Linking ${links} prerequisites`,
+              "Placing stages into your free time",
+            ];
+        await new Promise<void>((resolve) => {
+          let settled = false;
+          const done = () => {
+            if (settled) return;
+            settled = true;
+            cancelGenesisRef.current = null;
+            resolve();
+          };
+          const anim = lg.genesis({
+            kicker: draft.file_name || targetCourse.code || S.title,
+            title: targetCourse.title,
+            lines,
+            steps,
+            after,
+            doneTitle: vi ? "Bản đồ môn học đã sẵn sàng" : "Your course map is ready",
+            doneLine: vi ? "Đang mở lộ trình" : "Opening your roadmap",
+            onDone: () => {
+              done();
+              if (!owns()) return;
+              if (course?.id !== courseId) setCourseId(courseId);
+              navigate("roadmap", courseId);
+            },
+          });
+          cancelGenesisRef.current = () => {
+            anim.cancel();
+            done();
+          };
+        });
+        return;
+      }
       // AppData refuses this refresh once another course is selected, so it is safe after leaving.
       if (course?.id === courseId) await reloadRoadmap();
       if (!owns()) return;
