@@ -6,6 +6,7 @@ No web or ORM types: callers pass plain values and store the returned specs.
 from __future__ import annotations
 
 import json
+import math
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
@@ -277,18 +278,29 @@ def task_due_at(
     return now + WEEK * effective_week
 
 
+def lead_weeks(node: Any, weekly_hours: int | None) -> int:
+    """How many weeks before its deadline a node opens: its own class week, except for a
+    self-paced topic (one with its own ``due_at``, from a goal roadmap), which also gets
+    the whole weeks its study time needs (#557)."""
+    if node.type != "topic" or not (node.due_at and node.duration_minutes and weekly_hours):
+        return 1
+    return 1 + math.ceil(node.duration_minutes / (weekly_hours * 60))
+
+
 def task_release_at(
     week: int | None,
     due_at: datetime | None,
     *,
     resolved_week: int | None = None,
+    lead_weeks: int = 1,
 ) -> datetime | None:
     """A node with a week opens at the start of that week, one week before its
-    deadline (spec 10.3.1); a node without a week can start at once."""
+    deadline (spec 10.3.1), or ``lead_weeks`` before it; a node without a week can
+    start at once."""
     if due_at is None:
         return None
     effective_week = week if week is not None and week >= 1 else resolved_week
-    return due_at - WEEK if effective_week else None
+    return due_at - WEEK * lead_weeks if effective_week else None
 
 
 def prerequisites(nodes: list[Any]) -> dict[str, list[str]]:

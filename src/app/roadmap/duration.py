@@ -10,6 +10,7 @@ more than the normal weekly budget.
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable
 from dataclasses import replace
 from typing import Any
@@ -69,8 +70,9 @@ def _bloom(node: Any) -> str:
 
 
 def weekly_minutes(credits: float) -> int:
-    """The standard weekly self-study budget for a course."""
-    return max(0, round(float(credits) * MINUTES_PER_CREDIT))
+    """The standard weekly self-study budget for a course; 0 when credits are not a number."""
+    minutes = float(credits) * MINUTES_PER_CREDIT
+    return max(0, round(minutes)) if math.isfinite(minutes) else 0
 
 
 def node_weight(node: Any) -> float:
@@ -88,26 +90,32 @@ def review_weeks(milestones: Iterable[Any]) -> set[int]:
     return weeks
 
 
-def _split_pool(nodes: list[Any], pool: int) -> list[int]:
-    """Split ``pool`` by node weight, preserving the exact total with largest remainders."""
-    weights = [node_weight(node) for node in nodes]
-    total_weight = sum(weights) or float(len(nodes) or 1)
-    if not weights:
-        return []
-    if not sum(weights):
-        weights = [1.0] * len(nodes)
-        total_weight = float(len(nodes))
+def _split_pool(weights: list[float], pool: int) -> list[int]:
+    """Split ``pool`` by weight, preserving the exact total with largest remainders."""
+    total_weight = sum(weights)
     raw = [pool * weight / total_weight for weight in weights]
     shares = [int(value) for value in raw]
     remainder = pool - sum(shares)
     order = sorted(
-        range(len(nodes)),
+        range(len(weights)),
         key=lambda index: (raw[index] - shares[index], -index),
         reverse=True,
     )
     for index in order[:remainder]:
         shares[index] += 1
     return shares
+
+
+def within_term(durations: dict[str, int], credits: float | None) -> dict[str, int]:
+    """``durations`` scaled down to one term of self-study (4 credits: 120 h, #557).
+
+    Review weeks, exam weeks and spare learner hours can add up to more than that.
+    Without known credits there is no term total to keep to.
+    """
+    term_minutes = weekly_minutes(credits or 0) * TERM_WEEKS
+    if not 0 < term_minutes < sum(durations.values()):
+        return durations
+    return dict(zip(durations, _split_pool(list(durations.values()), term_minutes), strict=True))
 
 
 def allocate_durations(
@@ -143,7 +151,9 @@ def allocate_durations(
 
     for week in sorted(topics):
         group = topics[week]
-        for node, minutes in zip(group, _split_pool(group, pool), strict=True):
+        for node, minutes in zip(
+            group, _split_pool([node_weight(node) for node in group], pool), strict=True
+        ):
             result[node_key(node)] = minutes
 
     bonus_weeks = review_weeks(milestones or [])

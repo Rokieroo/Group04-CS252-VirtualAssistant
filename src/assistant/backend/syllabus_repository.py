@@ -443,6 +443,8 @@ def apply_changes(
             if node.origin != "user_custom"
         ]
         outcomes = syllabus_children(db, syllabus.id)[0] if syllabus is not None else []
+        # Only the new topics are timed: the learner may have planned the others already, so an
+        # update can take a full course past its term total. A regenerated roadmap fits again.
         minutes = {
             spec.id: spec.duration_minutes
             for spec in allocate_study_minutes(db, user, roadmap.course_id, specs, outcomes, now)

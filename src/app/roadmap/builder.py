@@ -25,9 +25,9 @@ from app.llm import LLMClient, RetryableError
 from app.llm.blocks import BLOCKS
 from app.roadmap.duration import (
     BLOOM_WEIGHT,
-    TERM_WEEKS,
     allocate_durations,
     weekly_minutes,
+    within_term,
 )
 from app.roadmap.graph import Edge, find_cycles, node_key, topological_sort
 from app.roadmap.nodes import NodeSpec, decode_covers, link_outcomes, resolve_week
@@ -817,10 +817,9 @@ def allocate_linked_durations(
     outcome_bloom_by_title: dict[str, str] | None = None,
     review_bonus: float = 0.20,
 ) -> list[NodeSpec]:
-    """Allocate weekly study durations to linked topic specs while preserving explicit values.
+    """Allocate weekly study durations to linked topic specs, within one term of self-study.
 
-    Review weeks, exam weeks and spare learner hours never push a course with known credits
-    past one term of self-study (4 credits: 120 h, #557).
+    Minutes the caller set (``explicit_indices``) are kept as they are, whatever the total.
     """
     if not linked_specs:
         return []
@@ -856,10 +855,7 @@ def allocate_linked_durations(
         milestones=milestone_specs,
         review_bonus=review_bonus,
     )
-    term_minutes = weekly_minutes(credits or 0) * TERM_WEEKS
-    total = sum(durations.values())
-    if 0 < term_minutes < total:
-        durations = {key: value * term_minutes // total for key, value in durations.items()}
+    durations = within_term(durations, credits)
     updated: list[NodeSpec] = []
     for idx, spec in enumerate(linked_specs):
         if spec.kind == "topic" and idx not in explicit_indices:
@@ -1048,6 +1044,7 @@ def build_roadmap(
         ],
         review_bonus=review_bonus,
     )
+    durations = within_term(durations, credits)
     topic_nodes = [
         replace(node, duration_minutes=durations.get(node.id, 0)) for node in topic_nodes
     ]

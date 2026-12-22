@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from itertools import pairwise
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,6 +15,10 @@ from app.onboarding.diagnostic import (
     _DIAGNOSTIC_BANK_EN,
     _map_goal_to_courses_with_details,
 )
+from app.onboarding.goal_mapper import GoalNotCoveredError
+from app.roadmap.builder import build_roadmap
+from app.roadmap.duration import within_term
+from app.roadmap.nodes import WEEK, lead_weeks, task_release_at
 from app.roadmap.personalize import ProgramCoursePlanInput, pace_program_courses
 from assistant.backend.models import Course, CourseInfo, Roadmap, RoadmapNode, User
 
@@ -1097,35 +1102,112 @@ def test_a_four_credit_syllabus_stays_between_40_and_120_hours(app, weekly_hours
     assert 60 not in minutes
 
 
-def test_a_topic_added_by_a_syllabus_update_gets_real_minutes(app):
+@pytest.mark.parametrize(
+    ("weeks", "added", "low", "high"),
+    [
+        (10, "\nWeek 11: New a, New b", 240, 240),  # 4 credits x 120 min, split over two topics
+        (15, "\nWeek 16: New a, New b", 200, 240),  # a full course may pass its term total
+        (15, ", New a", 150, 170),  # a third topic in the last week gets a third of it
+    ],
+)
+def test_a_syllabus_update_times_only_the_new_topics(app, weeks, added, low, high):
     with TestClient(app) as client:
         token, _ = _register(client, "update_minutes@example.com")
-        course, body, roadmap = _four_credit_roadmap(client, token, 10)
-        body["raw_text"] += "\nWeek 11: Topic 11a, Topic 11b"
+        course, body, roadmap = _four_credit_roadmap(client, token, weeks)
+        body["raw_text"] += added
         assert client.put(f"/api/v1/courses/{course}/syllabus", headers=_auth(token), json=body).is_success
         url = f"/api/v1/roadmaps/{roadmap['id']}/syllabus-changes"
         changes = client.get(url, headers=_auth(token)).json()["changes"]
         applied = client.post(f"{url}:apply", headers=_auth(token), json={"accept": [c["key"] for c in changes]})
         assert applied.status_code == 200, applied.text
     minutes = {n["title"]: n["duration_minutes"] for n in applied.json()["nodes"]}
-    # 4 credits x 120 min, split over the week's two topics.
-    assert minutes["Topic 11a"] == minutes["Topic 11b"] == 240
     before = {n["title"]: n["duration_minutes"] for n in roadmap["nodes"]}
+    new = {title: value for title, value in minutes.items() if title not in before}
+    assert new and all(low <= value <= high for value in new.values()), new
     assert {title: minutes[title] for title in before} == before
 
 
-def test_a_topic_longer_than_the_weekly_budget_takes_several_weeks():
+def test_the_term_cap_is_exact_and_ignores_unusable_credits():
+    course = {str(i): 500 + i for i in range(17)}
+    assert sum(within_term(course, 4).values()) == 4 * 120 * 15
+    for credits in (None, 0, float("nan"), float("inf")):
+        assert within_term(course, credits) == course
+    roadmap = build_roadmap([{"title": f"T{w}", "week": w} for w in range(1, 21)], credits=4)
+    assert sum(node.duration_minutes for node in roadmap.nodes if node.kind == "topic") == 7200
+
+
+@pytest.mark.parametrize("weekly_hours", [2, 3, 4, 6, 10, 20])
+def test_a_topic_never_starts_in_a_week_after_it_is_due(weekly_hours):
+    topics = tuple(f"T{i}" for i in range(12))
     course = ProgramCoursePlanInput(
-        course_id="c", title="C", tier=1, topics=("A", "B", "C"), known=False,
-        topic_base_minutes={"A": 300, "B": 60, "C": 60},
+        course_id="c", title="C", tier=1, topics=topics, known=False,
+        topic_base_minutes=dict.fromkeys(topics, 310),
     )
-    paced = pace_program_courses([course], weekly_hours=3).courses["c"]
-    assert [topic.week for topic in paced.topics] == [1, 3, 3]
+    paced = pace_program_courses([course], weekly_hours=weekly_hours).courses["c"].topics
+    assert paced[0].week == 1
+    assert all(topic.week <= topic.program_week for topic in paced)
+    # Each topic starts in the week the one before it ends, or the week after.
+    assert all(0 <= after.week - before.program_week <= 1 for before, after in pairwise(paced))
 
 
 @pytest.mark.parametrize(
     ("goal", "course_id"),
-    [("Học làm website bán hàng", "web_dev"), ("Ethical hacking and penetration testing", "info_security")],
+    [
+        ("Học làm website bán hàng", "web_dev"),
+        ("Tạo website cá nhân", "web_dev"),
+        ("Ethical hacking and penetration testing", "info_security"),
+        ("Trở thành hacker mũ trắng", "info_security"),
+    ],
 )
 def test_offline_mapping_understands_everyday_wording(goal, course_id):
     assert course_id in _map_goal_to_courses_with_details("it_cs", goal, "intermediate")[1]
+
+
+def test_offline_mapping_ignores_the_same_words_in_other_goals():
+    with pytest.raises(GoalNotCoveredError):
+        _map_goal_to_courses_with_details("it_cs", "Growth hacking cho startup", "intermediate")
+    for goal in ("Đọc website tài liệu để học SQL", "Tôi không muốn học website, chỉ muốn học máy học"):
+        assert "web_dev" not in _map_goal_to_courses_with_details("it_cs", goal, "intermediate")[0]
+
+
+def test_only_a_self_paced_topic_opens_earlier_than_its_week():
+    due = datetime(2030, 3, 1, tzinfo=UTC)
+    goal_topic = RoadmapNode(type="topic", week=1, due_at=due, duration_minutes=480)
+    assert lead_weeks(goal_topic, 3) == 4  # 8 hours at 3 h/week: three weeks and one spare
+    assert lead_weeks(goal_topic, 10) == 2
+    assert lead_weeks(goal_topic, None) == 1
+    assert lead_weeks(RoadmapNode(type="topic", week=1, duration_minutes=480), 3) == 1
+    assert lead_weeks(RoadmapNode(type="milestone", due_at=due, duration_minutes=480), 3) == 1
+    assert task_release_at(1, due, lead_weeks=4) == due - 4 * WEEK
+    assert task_release_at(1, due) == due - WEEK
+
+
+def test_a_goal_roadmap_fits_the_hours_the_learner_asked_for(app):
+    with TestClient(app) as client:
+        token, _ = _register(client, "fits557@example.com")
+        evenings = [datetime(2030, 1, 7, 18) + timedelta(days=day) for day in range(84)]
+        windows = [
+            {"starts_at": f"{start.isoformat()}+07:00",
+             "ends_at": f"{(start + timedelta(minutes=90)).isoformat()}+07:00"}
+            for start in evenings if start.weekday() < 4
+        ]
+        saved = client.put("/api/v1/availability", headers=_auth(token), json={"windows": windows})
+        assert saved.is_success, saved.text
+        started = client.post(
+            "/api/v1/onboarding/diagnostic:start", headers=_auth(token),
+            json={"track": "it_cs", "goal_text": "Học cấu trúc dữ liệu và giải thuật",
+                  "self_level": "intermediate", "weekly_hours": 6},
+        ).json()
+        program = client.post(
+            f"/api/v1/onboarding/diagnostic/{started['diagnostic_id']}:submit",
+            headers=_auth(token),
+            json={"answers": [{"question_id": question["id"], "selected_index": 0, "unsure": True}
+                              for question in started["questions"]]},
+        ).json()["program_map"]
+        roadmap_id = program["courses"][0]["roadmap_id"]
+        plan = client.post(
+            f"/api/v1/roadmaps/{roadmap_id}:schedule",
+            headers=_auth(token), json={"max_daily_minutes": 180},
+        )
+        assert plan.is_success, plan.text
+        assert plan.json()["unscheduled"] == []
