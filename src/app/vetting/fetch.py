@@ -132,13 +132,14 @@ def send_pinned(
     The request is built by hand, so the client's cookie jar is never sent.
     """
     address = address or public_address(url)
+    clean_url = url.copy_with(userinfo=b"")
     request = httpx.Request(
         method,
-        url.copy_with(host=address, userinfo=b""),
-        headers={"Host": url.netloc.decode("ascii"), "User-Agent": user_agent},
+        clean_url.copy_with(host=address),
+        headers={"Host": clean_url.netloc.decode("ascii"), "User-Agent": user_agent},
         extensions={
             "timeout": httpx.Timeout(timeout).as_dict(),
-            "sni_hostname": url.raw_host.decode("ascii"),
+            "sni_hostname": clean_url.raw_host.decode("ascii"),
         },
     )
     return client.send(request, stream=True)
@@ -189,10 +190,17 @@ class DomainThrottle:
     def interval(self, host: str) -> float:
         return 1.0 / self.rates.get(self._domain(host), self.default)
 
-    def wait(self, host: str) -> None:
+    def wait(self, host: str, *, deadline: float | None = None) -> None:
         host_key = host.lower().rstrip(".")
         with self._lock:
             now = self.clock()
+            if len(self._next) > 4096:
+                self._next = {k: v for k, v in self._next.items() if v > now}
+            if len(self._sent) > 4096:
+                cutoff = now - 3600
+                self._sent = {
+                    k: dq for k, dq in self._sent.items() if dq and dq[-1] > cutoff
+                }
             if self.per_hour is not None:
                 domain = self._domain(host_key)
                 sent = self._sent.setdefault(domain, deque())
@@ -202,6 +210,8 @@ class DomainThrottle:
                     raise RateBudgetExceeded(domain)
                 sent.append(now)
             start = max(now, self._next.get(host_key, now))
+            if deadline is not None and start > deadline:
+                raise FetchError("timeout")
             self._next[host_key] = start + self.interval(host_key)
         if start > now:
             self.sleep(start - now)
@@ -362,7 +372,8 @@ class SafeFetcher:
         return b"".join(chunks)
 
     def _robots_allow(self, target: httpx.URL, deadline: float) -> bool:
-        origin = f"{target.scheme}://{target.netloc.decode('ascii')}"
+        clean = target.copy_with(userinfo=b"")
+        origin = f"{clean.scheme}://{clean.netloc.decode('ascii')}"
         now = time.monotonic()
         with self._robots_lock:
             cached = self._robots.get(origin)
@@ -392,7 +403,7 @@ class SafeFetcher:
         except FetchError:
             rules.disallow_all = True
             return rules, False
-        if response.status_code >= 500:
+        if response.status_code == 429 or response.status_code >= 500:
             rules.disallow_all = True
             return rules, False
         if response.status_code >= 400:
