@@ -253,6 +253,8 @@ subjects:
   - Huffman coding
   - string matching
   - Master theorem
+  - độ phức tạp thời gian
+  - chia để trị
 - id: os
   parent_id: computing
   name: Operating systems
@@ -412,6 +414,7 @@ subjects:
   - BDD
   - mocking
   - fault-based
+  - kiểm thử chương trình
 - id: se.process
   parent_id: se
   name: Software process
@@ -515,6 +518,9 @@ subjects:
   - TypeScript
   - DOM events
   - async/await
+  - ngôn ngữ HTML
+  - trang web HTML
+  - đệ quy
 - id: prog.oop
   parent_id: prog
   name: Object-oriented programming
@@ -839,6 +845,8 @@ subjects:
   - line integral
   - surface integral
   - vector calculus
+  - nguyên hàm
+  - khối tròn xoay
 - id: math.limits
   parent_id: math.analysis
   name: Limits and continuity
@@ -1024,6 +1032,9 @@ subjects:
   - electromagnetic waves
   - cảm ứng điện từ
   - từ trường
+  - dòng điện xoay chiều
+  - máy biến áp
+  - khuếch đại thuật toán
 - id: k12
   parent_id: null
   name: General education
@@ -1067,6 +1078,17 @@ subjects:
   - hàm số mũ
   - lôgarit
   - đạo hàm cấp hai
+  - khảo sát hàm số
+  - đồ thị hàm số
+  - tương giao đồ thị
+  - hàm phân thức
+  - tính đơn điệu
+  - nguyên hàm và tích phân
+  - định nghĩa đạo hàm
+  - quy tắc tính đạo hàm
+  - đạo hàm của hàm số hợp
+  - ý nghĩa vật lí của đạo hàm
+  - phương trình tiếp tuyến
 - id: k12.trigonometry
   parent_id: k12.math
   name: Trigonometry
@@ -1099,6 +1121,11 @@ subjects:
   - tam giác
   - đường tròn
   - phép biến hình
+  - tọa độ trong không gian
+  - tích vô hướng
+  - tích có hướng
+  - phương trình mặt phẳng
+  - mặt cầu
 - id: k12.probability
   parent_id: k12.math
   name: High school probability and statistics
@@ -1123,6 +1150,13 @@ subjects:
   - vật lý lớp 11
   - vật lý lớp 12
   - vật lý THPT
+  - vật lí 10
+  - vật lí 11
+  - vật lí 12
+  - vật lý 10
+  - vật lý 11
+  - vật lý 12
+  - đối tượng vật lí
 - id: k12.oscillations
   parent_id: k12.physics
   name: High school oscillations and waves
@@ -1160,6 +1194,10 @@ subjects:
   - tin học lớp 10
   - tin học lớp 11
   - tin học lớp 12
+  - tin học 10
+  - tin học 11
+  - tin học 12
+  - quản trị CNTT
 - id: k12.digital
   parent_id: k12.it
   name: Digital literacy and media
@@ -1172,3 +1210,71 @@ subjects:
   - chỉnh sửa ảnh
   - làm video
   - phần mềm ứng dụng
+  - tìm kiếm thông tin
+  - không gian mạng
+- id: k12.chemistry
+  parent_id: k12
+  name: High school chemistry
+  name_vi: Hóa học THPT
+  depth: 2
+  aliases:
+  - hóa học lớp 10
+  - hóa học lớp 11
+  - hóa học lớp 12
+  - hóa học 10
+  - hóa học 11
+  - hóa học 12
+  - nitric acid
+  - sulfuric acid
+- id: k12.atoms
+  parent_id: k12.chemistry
+  name: Atoms and chemical bonds
+  name_vi: Nguyên tử và liên kết hóa học
+  depth: 3
+  aliases:
+  - nguyên tử
+  - bảng tuần hoàn
+  - quy tắc octet
+  - liên kết ion
+  - liên kết cộng hóa trị
+- id: k12.reactions
+  parent_id: k12.chemistry
+  name: Chemical reactions
+  name_vi: Phản ứng hóa học
+  depth: 3
+  aliases:
+  - phản ứng oxi hóa
+  - phản ứng thuận nghịch
+  - acid-base
+  - pin điện hóa
+  - điện phân
+- id: k12.organic
+  parent_id: k12.chemistry
+  name: High school organic chemistry
+  name_vi: Hóa học hữu cơ
+  depth: 3
+  aliases:
+  - hydrocarbon
+  - alcohol
+  - carbonyl
+  - carboxylic acid
+  - ester
+  - carbohydrate
+  - amine
+  - amino acid
+  - polymer
+- id: k12.english
+  parent_id: k12
+  name: High school English
+  name_vi: Tiếng Anh THPT
+  depth: 2
+  aliases:
+  - tiếng Anh lớp 10
+  - tiếng Anh lớp 11
+  - tiếng Anh lớp 12
+  - tiếng Anh 10
+  - tiếng Anh 11
+  - tiếng Anh 12
+  - linking verbs
+  - linking words
+  - passive causatives
