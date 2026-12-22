@@ -125,7 +125,7 @@ class YouTubeSearch(SearchProvider):
         ids = [candidate.url.rsplit("v=", 1)[-1] for candidate in found]
         try:
             payload = self._request(
-                {"part": "snippet,contentDetails,contentRating", "id": ",".join(ids)},
+                {"part": "snippet,contentDetails", "id": ",".join(ids)},
                 YOUTUBE_VIDEOS_URL,
                 api_key=api_key,
             )
