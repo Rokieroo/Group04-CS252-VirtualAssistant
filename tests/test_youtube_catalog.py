@@ -638,8 +638,9 @@ def test_live_search_reads_full_descriptions_and_drops_shorts():
     assert [(c.title, c.snippet) for c in found] == [
         ("Heaps vidLong001", "Insert and extract-min step by step.")
     ]
-    # Details only improve a result: without them the search still answers.
-    found = YouTubeSearch("k", client=Client(RuntimeError("down"))).search("heaps")
+    # Safe/K-12 searches fail closed when videos.list fails; non-safe keeps search results.
+    assert YouTubeSearch("k", client=Client(RuntimeError("down"))).search("heaps", safe=True) == []
+    found = YouTubeSearch("k", client=Client(RuntimeError("down"))).search("heaps", safe=False)
     assert [c.snippet for c in found] == ["Cut ...", "Cut ..."]
 
 

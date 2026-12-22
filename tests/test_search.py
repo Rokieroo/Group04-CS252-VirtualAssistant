@@ -170,7 +170,23 @@ def test_youtube_parses_a_video_search_response():
             }
         ]
     }
-    transport = httpx.MockTransport(lambda request: httpx.Response(200, json=payload))
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "/videos" in str(request.url):
+            return httpx.Response(
+                200,
+                json={
+                    "items": [
+                        {
+                            "id": "abc123",
+                            "snippet": {"description": "A lecture about framing problems."},
+                            "contentDetails": {"duration": "PT20M"},
+                        }
+                    ]
+                },
+            )
+        return httpx.Response(200, json=payload)
+
+    transport = httpx.MockTransport(handler)
     with httpx.Client(transport=transport) as client:
         results = YouTubeSearch(api_key="test-key", client=client).search(
             "problem framing", lang="en"
@@ -197,7 +213,23 @@ def test_web_parses_serper_response():
             }
         ]
     }
-    transport = httpx.MockTransport(lambda request: httpx.Response(200, json=payload))
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "/videos" in str(request.url):
+            return httpx.Response(
+                200,
+                json={
+                    "items": [
+                        {
+                            "id": "abc123",
+                            "snippet": {"description": "A lecture about framing problems."},
+                            "contentDetails": {"duration": "PT20M"},
+                        }
+                    ]
+                },
+            )
+        return httpx.Response(200, json=payload)
+
+    transport = httpx.MockTransport(handler)
     with httpx.Client(transport=transport) as client:
         results = WebSearch(api_key="test-key", client=client).search(
             "problem framing", lang="en"
@@ -525,6 +557,18 @@ def test_youtube_search_error_fallback_and_payload_shapes(monkeypatch):
         def get(self, url, params, headers=None):
             if isinstance(self.resp, Exception):
                 raise self.resp
+            if "/videos" in url:
+                return FakeResp(
+                    {
+                        "items": [
+                            {
+                                "id": "vid002",
+                                "snippet": {"description": "MIT"},
+                                "contentDetails": {"duration": "PT20M"},
+                            }
+                        ]
+                    }
+                )
             return self.resp
 
     yt = YouTubeSearch(
@@ -617,6 +661,19 @@ def test_youtube_search_ignores_google_api_key_and_strips_filetype(monkeypatch):
     def handler(request: httpx.Request) -> httpx.Response:
         captured_params.append(dict(request.url.params))
         captured_headers.append(dict(request.headers))
+        if "/videos" in str(request.url):
+            return httpx.Response(
+                200,
+                json={
+                    "items": [
+                        {
+                            "id": "vid12345",
+                            "snippet": {"description": "Binary Trees"},
+                            "contentDetails": {"duration": "PT20M"},
+                        }
+                    ]
+                },
+            )
         return httpx.Response(
             200,
             json={"items": [{"id": {"videoId": "vid12345"}, "snippet": {"title": "Binary Trees"}}]},
@@ -788,7 +845,7 @@ def test_youtube_drops_missing_videos_and_fails_closed_when_safe():
         if "/search" in str(request.url):
             return httpx.Response(
                 200,
-                json={"items": [{"id": {"videoId": "vid01"}, "snippet": {"title": "Unchecked"}}]},
+                json={"items": [{"id": {"videoId": "vidKeep01"}, "snippet": {"title": "Unchecked"}}]},
             )
         return httpx.Response(500, json={"error": {"message": "boom"}})
 
