@@ -24,6 +24,8 @@ FEATURES = (
     "exercise_gen",
     "practice_gen",
     "roadmap_generate",
+    "concepts_propose",
+    "diagnostic_start",
 )
 
 
