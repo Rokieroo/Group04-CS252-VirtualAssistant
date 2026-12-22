@@ -32,8 +32,8 @@ __all__ = [
 
 WORDS_PER_MINUTE = 200
 _SPACE = re.compile(r"\s+")
-_HTML_LANG = re.compile(r"<html\b[^>]*\blang\s*=\s*[\"']?([a-z]{2,3})", re.IGNORECASE)
-_META = re.compile(r"<meta\b[^>]*>", re.IGNORECASE)
+_HTML_LANG = re.compile(r"<html\b[^<>]{0,2000}\blang\s*=\s*[\"']?([a-z]{2,3})", re.IGNORECASE)
+_META = re.compile(r"<meta\b[^<>]{0,2000}>", re.IGNORECASE)
 _RATING_NAME = re.compile(r"\bname\s*=\s*[\"']?rating\b")
 _ADULT_VALUE = re.compile(r"\b(?:adult|mature|rta-5042)")
 # Title or URL words naming an adult topic, matched on folded ASCII text: an
