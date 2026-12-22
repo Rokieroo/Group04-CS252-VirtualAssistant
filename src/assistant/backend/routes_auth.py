@@ -192,7 +192,8 @@ def issue_session(db, user, request):
 @router.post("/auth/register", response_model=TokenOut, status_code=201)
 async def register(data: Register, request: Request):
     now = request.app.state.now()
-    is_under_18 = now.year - data.birth_year < 18
+    # We store only birth_year, so anyone turning 18 this calendar year may still be 17 (#628).
+    is_under_18 = now.year - data.birth_year <= 18
     if is_under_18 and not data.parental_consent:
         raise HTTPException(422, "Parental consent is required for learners under 18")
 

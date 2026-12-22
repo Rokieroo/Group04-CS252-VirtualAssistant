@@ -18,7 +18,7 @@ function validBirthYear(year: number, currentYear: number) {
 export function isMinor(birthYear: string, now = new Date()) {
   const year = Number(birthYear);
   const currentYear = now.getUTCFullYear();
-  return validBirthYear(year, currentYear) && currentYear - year < 18;
+  return validBirthYear(year, currentYear) && currentYear - year <= 18;
 }
 
 /** Client-side checks for spec S1. Login only needs email + password. */
