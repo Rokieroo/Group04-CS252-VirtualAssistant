@@ -28,9 +28,9 @@ if config.config_file_name is not None and _given_connection is None:
 
 
 
-from app.db import psycopg_url
+from app.db import psycopg_url as _psycopg_url
 
-DATABASE_URL = psycopg_url(os.getenv("DATABASE_URL", "sqlite:///./local.db"))
+DATABASE_URL = _psycopg_url(os.getenv("DATABASE_URL", "sqlite:///./local.db"))
 
 # Migrations are hand-written to mirror db/schema.sql. The backend ORM maps only
 # some tables, so autogenerate would propose dropping the rest; drift is checked
