@@ -31,6 +31,8 @@ from .program_repository import (
     will_invoke_program_import_llm,
 )
 from .rate_limit import (
+    ASSESSMENT_GEN_PER_DAY,
+    ASSESSMENT_GEN_PER_MINUTE,
     PRACTICE_PER_DAY,
     PRACTICE_PER_MINUTE,
     PROGRAM_IMPORT_PER_DAY,
@@ -179,8 +181,22 @@ def get_stage_assessment(
 ):
     """Return 3-5 citation-grounded formative questions for a stage (never leaks answers)."""
     node, roadmap, course = _owned_node_context(db, node_id, user.id)
+    now = request.app.state.now()
+
+    def _limit_generation() -> None:
+        if can_invoke_llm(llm):
+            enforce_rate_limit(
+                db,
+                user.id,
+                "assessment_gen",
+                per_minute=ASSESSMENT_GEN_PER_MINUTE,
+                per_day=ASSESSMENT_GEN_PER_DAY,
+                detail="Assessment generation rate limit reached",
+                now=now,
+            )
+
     # Most reads serve the stored set, so only a read that generated is logged (#433).
-    with track_llm_usage(db, "exercise_gen", request.app.state.now(), keep_empty=False):
+    with track_llm_usage(db, "exercise_gen", now, keep_empty=False):
         assessment = get_or_create_stage_assessment(
             db,
             node,
@@ -189,7 +205,8 @@ def get_stage_assessment(
             user,
             llm=llm,
             mode=mode,
-            now=request.app.state.now(),
+            now=now,
+            before_generate=_limit_generation,
         )
     assessment["last_attempt"] = latest_stage_assessment_summary(db, node, user.id)
     return assessment

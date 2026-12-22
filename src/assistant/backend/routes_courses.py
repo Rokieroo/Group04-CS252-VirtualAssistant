@@ -60,7 +60,10 @@ from .models import (
     Source,
     Task,
 )
+from .llm_usage import track_llm_usage
 from .rate_limit import (
+    CONCEPTS_PROPOSE_PER_DAY,
+    CONCEPTS_PROPOSE_PER_MINUTE,
     SOURCE_VISION_PER_DAY,
     SOURCE_VISION_PER_MINUTE,
     enforce_rate_limit,
@@ -346,6 +349,7 @@ def _previous_notes(db, course_id: str, name: str, page_count: int) -> list[str]
 @router.post("/courses/{course_id}/concepts:propose", response_model=ConceptGraphOut)
 def propose_concepts(
     course_id: str,
+    request: Request,
     db: DB,
     user: CurrentUser,
     llm: Annotated[LLMClient, Depends(get_client)],
@@ -356,6 +360,17 @@ def propose_concepts(
     Proposals never touch roadmap nodes, so ``origin = "syllabus"`` topics stay as imported (#321).
     """
     owned_course(db, course_id, user.id)
+    now = request.app.state.now()
+    if can_invoke_llm(llm):
+        enforce_rate_limit(
+            db,
+            user.id,
+            "concepts_propose",
+            per_minute=CONCEPTS_PROPOSE_PER_MINUTE,
+            per_day=CONCEPTS_PROPOSE_PER_DAY,
+            detail="Concept proposal rate limit reached",
+            now=now,
+        )
     query = select(Source.file_name, Source.text, Source.visual_notes).where(
         Source.course_id == course_id)
     if file_name is not None:
@@ -375,7 +390,8 @@ def propose_concepts(
         # Each deck revises only what it cites; other decks' concepts stay known by name.
         deck_previous = [{**c, "source_pages": pages_in(c, name)} for c in previous]
         failed: list[list[int]] = []
-        concepts = extract_concepts(llm, pages, notes, deck_previous, failed)
+        with track_llm_usage(db, "concepts_propose", now):
+            concepts = extract_concepts(llm, pages, notes, deck_previous, failed)
         # A syllabus or agenda legitimately holds no concept and must not stop the other
         # files; an empty result after a failed LLM call (quota, network, bad JSON) is
         # reported rather than shown as an empty deck.

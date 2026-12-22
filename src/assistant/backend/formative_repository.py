@@ -573,6 +573,7 @@ def get_or_create_stage_assessment(
     llm: LLMClient | None,
     mode: str = "mcq",
     now: datetime | None = None,
+    before_generate=None,
 ) -> dict:
     """Return existing or newly generated cited questions for a stage (never exposes keys).
 
@@ -593,6 +594,8 @@ def get_or_create_stage_assessment(
         and not _graded_prompts(db, existing, node_id, user_id)
     ):
         return _cached_payload(node_id, title, existing, llm)
+    if before_generate is not None:
+        before_generate()
     # Release the connection before waiting: requests queued on the lock must not hold
     # pool connections the generating request needs to store its set.
     db.rollback()

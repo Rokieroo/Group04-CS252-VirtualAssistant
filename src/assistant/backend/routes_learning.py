@@ -42,6 +42,7 @@ from .models import (
     Source,
 )
 from .pointer_repository import pointers_for_node, review_pointer
+from .rate_limit import ASK_PER_DAY, ASK_PER_MINUTE, enforce_rate_limit
 from .roadmap_repository import (
     owned_node,
 )
@@ -560,10 +561,20 @@ class HintOut(BaseModel):
 def ask(node_id: str, body: AskIn, db: DB, user: CurrentUser, request: Request):
     """Answer from the learner's own pages, every claim quoted verbatim (issue #163)."""
     node, roadmap, course = _node(db, node_id, user.id)
+    now = request.app.state.now()
+    enforce_rate_limit(
+        db,
+        user.id,
+        "ask",
+        per_minute=ASK_PER_MINUTE,
+        per_day=ASK_PER_DAY,
+        detail="Ask rate limit reached",
+        now=now,
+    )
     # shortcut: BM25 is rebuilt from every page of the course per question; index
     # the pages once per upload if courses grow past a few thousand pages.
     pages = db.scalars(select(Source).where(Source.course_id == course.id)).all()
-    with track_llm_usage(db, "ask", request.app.state.now()):
+    with track_llm_usage(db, "ask", now):
         answer = answer_question(body.question, pages)
     reading = (
         []

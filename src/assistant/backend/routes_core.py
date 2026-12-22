@@ -67,6 +67,11 @@ from .personalize_repository import (
     get_course_proposal,
     propose_course_roadmap,
 )
+from .rate_limit import (
+    ROADMAP_GENERATE_PER_DAY,
+    ROADMAP_GENERATE_PER_MINUTE,
+    enforce_rate_limit,
+)
 from .roadmap_repository import (
     fallback_task_week,
     node_resolved_weeks,
@@ -292,11 +297,32 @@ def generate_roadmap(
     """
     if idempotency_key is None:
         course = owned_course(db, course_id, user.id)
+        if can_invoke_llm(llm):
+            enforce_rate_limit(
+                db,
+                user.id,
+                "roadmap_generate",
+                per_minute=ROADMAP_GENERATE_PER_MINUTE,
+                per_day=ROADMAP_GENERATE_PER_DAY,
+                detail="Roadmap generation rate limit reached",
+                now=request.app.state.now(),
+            )
         return _generate_roadmap(course, request, db, user, llm, data, None)
     key = idempotency_key.strip()
     if not key:
         raise HTTPException(422, "Idempotency-Key must not be blank")
     course = owned_course(db, course_id, user.id)
+    # Check before taking the PostgreSQL advisory lock because enforce_rate_limit commits (#625).
+    if can_invoke_llm(llm):
+        enforce_rate_limit(
+            db,
+            user.id,
+            "roadmap_generate",
+            per_minute=ROADMAP_GENERATE_PER_MINUTE,
+            per_day=ROADMAP_GENERATE_PER_DAY,
+            detail="Roadmap generation rate limit reached",
+            now=request.app.state.now(),
+        )
     with _generate_lock(user.id, key):
         if db.get_bind().dialect.name == "postgresql":
             db.execute(
