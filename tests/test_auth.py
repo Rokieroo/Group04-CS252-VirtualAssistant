@@ -203,6 +203,19 @@ def test_girlfriend_mode_needs_a_verified_adult_university_account(client, app, 
         client.get("/api/v1/me", headers=headers).json()["girlfriend_access"]
         == "available"
     )
+    accepted = client.patch("/api/v1/me", headers=headers, json=choose)
+    assert accepted.json()["companion_mode"] == "girlfriend"
+    with app.state.database.sessions() as db:
+        db.get(User, account["user"]["id"]).account_level = "k12"
+        db.commit()
+    assert (
+        client.get("/api/v1/me", headers=headers).json()["girlfriend_access"]
+        == "hidden"
+    )
+    assert client.post("/api/v1/me/confirm-adult", headers=headers).status_code == 403
+    # A stored mode is re-checked at chat time, so the persona falls back to buddy.
+    reply = client.post("/api/v1/ai/chat", headers=headers, json={"message": "hi"})
+    assert reply.status_code == 200
 
 
 def test_register_requires_consent_when_turning_18_this_year(client, clock):
@@ -224,19 +237,6 @@ def test_register_requires_consent_when_turning_18_this_year(client, clock):
         json=body(email="adult19@example.com", birth_year=year - 19, parental_consent=False),
     )
     assert allowed_adult.status_code == 201
-    accepted = client.patch("/api/v1/me", headers=headers, json=choose)
-    assert accepted.json()["companion_mode"] == "girlfriend"
-    with app.state.database.sessions() as db:
-        db.get(User, account["user"]["id"]).account_level = "k12"
-        db.commit()
-    assert (
-        client.get("/api/v1/me", headers=headers).json()["girlfriend_access"]
-        == "hidden"
-    )
-    assert client.post("/api/v1/me/confirm-adult", headers=headers).status_code == 403
-    # A stored mode is re-checked at chat time, so the persona falls back to buddy.
-    reply = client.post("/api/v1/ai/chat", headers=headers, json={"message": "hi"})
-    assert reply.status_code == 200
 
 
 def test_companion_off_and_chat_rate_limit(client, clock):
