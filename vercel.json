@@ -7,7 +7,7 @@
       "command": ["python", "-m", "assistant.backend.worker"],
       "instances": { "iad1": 1 },
       "resources": { "requests": { "memory": "1Gi" } },
-      "terminationGracePeriodSeconds": 120
+      "terminationGracePeriodSeconds": 600
     }
   }
 }

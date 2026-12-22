@@ -152,9 +152,12 @@ Slow work (syllabus parsing, resource search) and the daily link check run in th
 
 ### Step 2c: Run the Background Worker on Vercel (alternative to 2b)
 
-When the API runs on Vercel, `vercel.json` runs the same worker as a [Vercel Daemon](https://vercel.com/docs/daemons) (public beta) built from the root `Dockerfile`, in `iad1` next to the API and the database. It starts with each production deployment, never with a preview, and gets the production environment variables. Set `YOUTUBE_API_KEY` and `WEB_SEARCH_API_KEY` there, or searches only use the catalog.
+When the API runs on Vercel, `vercel.json` runs the same worker as a [Vercel Daemon](https://vercel.com/docs/daemons) (public beta) built from the root `Dockerfile`, in `iad1` next to the API and the database. It starts with each production deployment, never with a preview, and gets the production environment variables. On a redeploy or stop it has 10 minutes (the job lease) to finish its current job. This is a bridge for tests and demos on the free plan, not an always-on setup.
 
-- **Free (Hobby) quota**: 420 GB-hours a month, counted while idle too. One 1 GiB instance uses it up in about 17 days; Vercel then stops the worker until the 1st of the next month (UTC). The worker also polls the database every 2 seconds, which can keep a Neon database from suspending.
+- **Free (Hobby) quota**: 420 GB-hours a month, counted while idle too. One 1 GiB instance uses it up in about 17 days; Vercel then stops the worker until the 1st of the next month (UTC), and queued searches and material matching wait with no warning in the app. Keep it at `0` outside test windows. The worker also polls the database every 2 seconds, which can keep a Neon database from suspending.
+- **Search keys**: without `YOUTUBE_API_KEY` and `WEB_SEARCH_API_KEY` only YouTube and Google web search stay off; the catalog, Wikipedia, Wikibooks, OpenStax, OpenAlex and AI-suggested pages still run.
+- **LLM quota**: while it runs, the upkeep (nightly search refresh, catalog rematching) can spend the `LLM_API_KEY` quota even when no learner is active.
+- **After merging a migration**: the API migrates on its first request, not at deploy, and the worker never migrates. Open `/api/v1/health` once after the deployment, or worker jobs can fail until someone uses the API.
 - **Stop it between tests, start it again, check it** (an override stays in force across deployments until `--reset`):
 
   ```bash

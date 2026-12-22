@@ -11,6 +11,7 @@ from sqlalchemy import create_engine, inspect
 
 from assistant.backend import database as backend_database
 from assistant.backend.config import Settings
+from assistant.backend.jobs import LEASE
 from assistant.backend.main import create_app
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -66,6 +67,8 @@ def test_vercel_daemon_runs_the_compose_worker(compose):
     daemon = json.loads((ROOT / "vercel.json").read_text(encoding="utf-8"))["daemons"]["worker"]
     assert daemon["command"] == compose["services"]["worker"]["command"]
     assert (ROOT / daemon["root"] / daemon["entrypoint"]).is_file()
+    # A redeploy must not kill a job that is still within its lease.
+    assert daemon["terminationGracePeriodSeconds"] >= LEASE.total_seconds()
 
 
 def test_database_is_never_published(compose):
