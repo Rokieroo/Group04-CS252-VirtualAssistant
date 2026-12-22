@@ -28,6 +28,7 @@ TIER_BASE_TOPIC_MINUTES: dict[int, int] = {
 KNOWN_TESTED_SCALE = 0.4
 KNOWN_INFERRED_SCALE = 0.5
 WEAK_TOPIC_SCALE = 1.4
+MAX_TOPIC_MINUTES = 480  # a week of a 4-credit course
 
 
 @dataclass(frozen=True)
@@ -78,7 +79,7 @@ class ProgramPacingResult:
     pacing_warning: str | None
 
 
-def _round_minutes(value: float, *, minimum: int = 15, maximum: int = 240) -> int:
+def _round_minutes(value: float, *, minimum: int, maximum: int) -> int:
     rounded = int(round(value / 5.0) * 5)
     return max(minimum, min(maximum, rounded))
 
@@ -175,14 +176,14 @@ def _topic_plan_entries(
             entries.append(
                 (
                     title,
-                    _round_minutes(base * WEAK_TOPIC_SCALE, minimum=30, maximum=240),
+                    _round_minutes(base * WEAK_TOPIC_SCALE, minimum=30, maximum=MAX_TOPIC_MINUTES),
                     None,
                     True,
                 )
             )
         else:
             entries.append(
-                (title, _round_minutes(base, minimum=25, maximum=180), None, False)
+                (title, _round_minutes(base, minimum=25, maximum=MAX_TOPIC_MINUTES), None, False)
             )
     return entries
 
@@ -329,7 +330,8 @@ def pace_program_courses(
 
         for title, dur, known, needs_review in entries:
             if local_week_used > 0 and local_week_used + dur > weekly_budget:
-                local_week += 1
+                # A topic longer than the weekly budget takes several weeks.
+                local_week += math.ceil(local_week_used / weekly_budget)
                 local_week_used = 0
             local_week_used += dur
 

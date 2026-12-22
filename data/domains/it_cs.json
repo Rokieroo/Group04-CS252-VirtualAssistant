@@ -10,6 +10,7 @@
       "name": "Introduction to Programming (NMLT)",
       "name_vi": "Nhập môn Lập trình (NMLT)",
       "tier": 1,
+      "credits": 4,
       "syllabus_id": "SYL-16",
       "source": {
         "reference": "HCMUS FIT CSC10001 / APCS CS160 & HUS MAT2316 (SYL-16)",
@@ -59,61 +60,61 @@
             "id": "nmlt_01_overview",
             "title": "Computing model, compilation, and standard I/O",
             "title_vi": "Mô hình máy tính, biên dịch và nhập/xuất chuẩn",
-            "est_minutes": 60
+            "est_minutes": 230
           },
           {
             "id": "nmlt_02_vars",
             "title": "Variables and data types",
             "title_vi": "Biến và kiểu dữ liệu",
-            "est_minutes": 75
+            "est_minutes": 290
           },
           {
             "id": "nmlt_03_expr",
             "title": "Operators, expressions, and type casting",
             "title_vi": "Toán tử, biểu thức và ép kiểu",
-            "est_minutes": 75
+            "est_minutes": 290
           },
           {
             "id": "nmlt_04_control",
             "title": "Conditionals and loops",
             "title_vi": "Rẽ nhánh và vòng lặp",
-            "est_minutes": 90
+            "est_minutes": 350
           },
           {
             "id": "nmlt_05_nested_loops",
             "title": "Nested loops and iterative problem solving",
             "title_vi": "Vòng lặp lồng nhau và giải toán bằng lặp",
-            "est_minutes": 90
+            "est_minutes": 350
           },
           {
             "id": "nmlt_06_functions",
             "title": "Functions",
             "title_vi": "Hàm",
-            "est_minutes": 90
+            "est_minutes": 350
           },
           {
             "id": "nmlt_07_scope",
             "title": "Parameter passing, variable scope, and modular decomposition",
             "title_vi": "Truyền tham số, phạm vi biến và chia nhỏ bài toán",
-            "est_minutes": 75
+            "est_minutes": 290
           },
           {
             "id": "nmlt_08_arrays_1d",
             "title": "One-dimensional arrays",
             "title_vi": "Mảng một chiều",
-            "est_minutes": 90
+            "est_minutes": 350
           },
           {
             "id": "nmlt_09_arrays_2d",
             "title": "Two-dimensional arrays and matrices",
             "title_vi": "Mảng hai chiều và ma trận",
-            "est_minutes": 90
+            "est_minutes": 350
           },
           {
             "id": "nmlt_10_strings_debug",
             "title": "Basic character strings and structured debugging",
             "title_vi": "Chuỗi ký tự cơ bản và kỹ năng gỡ lỗi",
-            "est_minutes": 75
+            "est_minutes": 290
           }
         ],
         "edges": [
@@ -176,6 +177,7 @@
       "name": "Programming Techniques (KTLT)",
       "name_vi": "Kỹ thuật Lập trình (KTLT)",
       "tier": 1,
+      "credits": 4,
       "syllabus_id": null,
       "source": {
         "reference": "HCMUS FIT CSC10002 (Kỹ thuật Lập trình) & APCS CS162 Foundations",
@@ -225,61 +227,61 @@
             "id": "ktlt_01_multi_file",
             "title": "Multi-file organization, headers, and build workflow",
             "title_vi": "Tổ chức đa tệp, header và quy trình biên dịch",
-            "est_minutes": 60
+            "est_minutes": 200
           },
           {
             "id": "ktlt_02_structs",
             "title": "Strings and structs",
             "title_vi": "Chuỗi và cấu trúc",
-            "est_minutes": 90
+            "est_minutes": 310
           },
           {
             "id": "ktlt_03_pointers",
             "title": "Pointers and dynamic allocation",
             "title_vi": "Con trỏ và cấp phát động",
-            "est_minutes": 120
+            "est_minutes": 410
           },
           {
             "id": "ktlt_04_ptr_arrays",
             "title": "Pointer arithmetic, dynamic 2D arrays, and memory safety",
             "title_vi": "Số học con trỏ, mảng 2 chiều động và an toàn bộ nhớ",
-            "est_minutes": 105
+            "est_minutes": 360
           },
           {
             "id": "ktlt_05_func_ptrs",
             "title": "Function pointers and callback patterns",
             "title_vi": "Con trỏ hàm và mẫu callback",
-            "est_minutes": 75
+            "est_minutes": 260
           },
           {
             "id": "ktlt_06_recursion",
             "title": "Recursion",
             "title_vi": "Đệ quy",
-            "est_minutes": 90
+            "est_minutes": 310
           },
           {
             "id": "ktlt_07_backtracking",
             "title": "Recursive backtracking and search-space pruning",
             "title_vi": "Đệ quy quay lui và cắt tỉa không gian tìm kiếm",
-            "est_minutes": 105
+            "est_minutes": 360
           },
           {
             "id": "ktlt_08_linked_list",
             "title": "Singly and doubly linked lists with pointers",
             "title_vi": "Danh sách liên kết đơn và đôi bằng con trỏ",
-            "est_minutes": 105
+            "est_minutes": 360
           },
           {
             "id": "ktlt_09_file_io",
             "title": "File I/O",
             "title_vi": "Xử lý tệp",
-            "est_minutes": 90
+            "est_minutes": 310
           },
           {
             "id": "ktlt_10_binary_files",
             "title": "Binary file serialization and error handling",
             "title_vi": "Tuần tự hóa tệp nhị phân và xử lý lỗi",
-            "est_minutes": 75
+            "est_minutes": 260
           }
         ],
         "edges": [
@@ -337,6 +339,7 @@
       "name": "Calculus",
       "name_vi": "Giải tích / Vi tích phân",
       "tier": 1,
+      "credits": 4,
       "syllabus_id": "SYL-14",
       "source": {
         "reference": "HCMUS APCS MTH251/MTH252 & HUST MI1122 Calculus II (SYL-14)",
@@ -386,61 +389,61 @@
             "id": "calculus_01_limits",
             "title": "Limits and continuity",
             "title_vi": "Giới hạn và tính liên tục",
-            "est_minutes": 90
+            "est_minutes": 280
           },
           {
             "id": "calculus_02_derivatives",
             "title": "Derivatives and chain rule",
             "title_vi": "Đạo hàm và quy tắc dây chuyền",
-            "est_minutes": 90
+            "est_minutes": 280
           },
           {
             "id": "calculus_03_diff_apps",
             "title": "Mean value theorem, extrema, and curve analysis",
             "title_vi": "Định lý giá trị trung bình, cực trị và khảo sát hàm",
-            "est_minutes": 90
+            "est_minutes": 280
           },
           {
             "id": "calculus_04_taylor",
             "title": "Taylor polynomials and infinite series",
             "title_vi": "Đa thức Taylor và chuỗi số vô hạn",
-            "est_minutes": 105
+            "est_minutes": 330
           },
           {
             "id": "calculus_05_riemann",
             "title": "Definite and improper integrals",
             "title_vi": "Tích phân xác định và tích phân suy rộng",
-            "est_minutes": 105
+            "est_minutes": 330
           },
           {
             "id": "calculus_06_multivar",
             "title": "Multivariable functions and level surfaces",
             "title_vi": "Hàm nhiều biến và mặt mức",
-            "est_minutes": 90
+            "est_minutes": 280
           },
           {
             "id": "calculus_07_partials",
             "title": "Partial derivatives and gradients",
             "title_vi": "Đạo hàm riêng và gradient",
-            "est_minutes": 105
+            "est_minutes": 330
           },
           {
             "id": "calculus_08_jacobian",
             "title": "Directional derivatives, Jacobians, and Hessians",
             "title_vi": "Đạo hàm theo hướng, ma trận Jacobian và Hessian",
-            "est_minutes": 105
+            "est_minutes": 330
           },
           {
             "id": "calculus_09_multi_int",
             "title": "Multiple integrals and change of variables",
             "title_vi": "Tích phân bội và phép đổi biến",
-            "est_minutes": 105
+            "est_minutes": 330
           },
           {
             "id": "calculus_10_opt",
             "title": "Integration and optimization",
             "title_vi": "Tích phân và tối ưu hóa",
-            "est_minutes": 120
+            "est_minutes": 370
           }
         ],
         "edges": [
@@ -508,6 +511,7 @@
       "name": "Linear Algebra",
       "name_vi": "Đại số tuyến tính",
       "tier": 1,
+      "credits": 4,
       "syllabus_id": "SYL-17",
       "source": {
         "reference": "HCMUS APCS MTH261, HUS MAT2400 (SYL-17), MIT 18.06SC (SYL-19)",
@@ -558,61 +562,61 @@
             "id": "linear_algebra_01_vectors",
             "title": "Vectors and linear systems",
             "title_vi": "Vectơ và hệ phương trình tuyến tính",
-            "est_minutes": 90
+            "est_minutes": 290
           },
           {
             "id": "linear_algebra_02_gauss",
             "title": "Gaussian elimination, echelon form, and LU factorization",
             "title_vi": "Khử Gauss, dạng bậc thang và phân rã LU",
-            "est_minutes": 90
+            "est_minutes": 290
           },
           {
             "id": "linear_algebra_03_matrices",
             "title": "Matrix operations and rank",
             "title_vi": "Phép toán ma trận và hạng ma trận",
-            "est_minutes": 90
+            "est_minutes": 290
           },
           {
             "id": "linear_algebra_04_spaces",
             "title": "Vector spaces, subspaces, basis, and dimension",
             "title_vi": "Không gian vectơ, không gian con, cơ sở và số chiều",
-            "est_minutes": 105
+            "est_minutes": 340
           },
           {
             "id": "linear_algebra_05_lin_maps",
             "title": "Linear transformations and kernel/image",
             "title_vi": "Ánh xạ tuyến tính, hạt nhân và ảnh",
-            "est_minutes": 90
+            "est_minutes": 290
           },
           {
             "id": "linear_algebra_06_det",
             "title": "Determinants and invertibility criteria",
             "title_vi": "Định thức và điều kiện khả nghịch",
-            "est_minutes": 75
+            "est_minutes": 240
           },
           {
             "id": "linear_algebra_07_ortho",
             "title": "Inner products, orthogonality, and Gram-Schmidt",
             "title_vi": "Tích vô hướng, trực giao và trực giao hóa Gram-Schmidt",
-            "est_minutes": 105
+            "est_minutes": 340
           },
           {
             "id": "linear_algebra_08_least_sq",
             "title": "Orthogonal projections and least-squares approximation",
             "title_vi": "Phép chiếu trực giao và xấp xỉ bình phương tối thiểu",
-            "est_minutes": 105
+            "est_minutes": 340
           },
           {
             "id": "linear_algebra_09_eigen",
             "title": "Eigenvalues and eigenvectors",
             "title_vi": "Trị riêng và vectơ riêng",
-            "est_minutes": 105
+            "est_minutes": 340
           },
           {
             "id": "linear_algebra_10_svd_pca",
             "title": "Matrix decompositions (SVD, PCA)",
             "title_vi": "Phân rã ma trận (SVD, PCA)",
-            "est_minutes": 120
+            "est_minutes": 380
           }
         ],
         "edges": [
@@ -675,6 +679,7 @@
       "name": "Discrete Mathematics",
       "name_vi": "Toán rời rạc / Cấu trúc rời rạc",
       "tier": 1,
+      "credits": 4,
       "syllabus_id": "SYL-22",
       "source": {
         "reference": "HCMUS APCS CS250 Discrete Structures I (SYL-22) & CS251 Logic",
@@ -724,61 +729,61 @@
             "id": "discrete_math_01_prop_logic",
             "title": "Propositional logic and logical equivalences",
             "title_vi": "Logic mệnh đề và tương đương logic",
-            "est_minutes": 90
+            "est_minutes": 290
           },
           {
             "id": "discrete_math_02_pred_logic",
             "title": "Predicates, quantifiers, and nested logical forms",
             "title_vi": "Vị từ, lượng từ và biểu thức lượng từ lồng nhau",
-            "est_minutes": 90
+            "est_minutes": 290
           },
           {
             "id": "discrete_math_03_proofs",
             "title": "Rules of inference and proof techniques",
             "title_vi": "Quy tắc suy diễn và các phương pháp chứng minh",
-            "est_minutes": 105
+            "est_minutes": 340
           },
           {
             "id": "discrete_math_04_sets_funcs",
             "title": "Sets, functions, cardinality, and bijections",
             "title_vi": "Tập hợp, ánh xạ, lực lượng và song ánh",
-            "est_minutes": 90
+            "est_minutes": 290
           },
           {
             "id": "discrete_math_05_number_theory",
             "title": "Divisibility, modular arithmetic, and prime numbers",
             "title_vi": "Tính chia hết, số học mô-đun và số nguyên tố",
-            "est_minutes": 105
+            "est_minutes": 340
           },
           {
             "id": "discrete_math_06_induction",
             "title": "Mathematical induction, strong induction, and recursion",
             "title_vi": "Quy nạp toán học, quy nạp mạnh và định nghĩa đệ quy",
-            "est_minutes": 105
+            "est_minutes": 340
           },
           {
             "id": "discrete_math_07_counting",
             "title": "Counting principles, permutations, and combinations",
             "title_vi": "Nguyên lý đếm, chỉnh hợp, hoán vị và tổ hợp",
-            "est_minutes": 90
+            "est_minutes": 290
           },
           {
             "id": "discrete_math_08_recurrences",
             "title": "Recurrence relations and generating functions",
             "title_vi": "Hệ thức truy hồi và hàm sinh",
-            "est_minutes": 105
+            "est_minutes": 340
           },
           {
             "id": "discrete_math_09_relations",
             "title": "Relations, equivalence relations, and partial orderings",
             "title_vi": "Quan hệ, quan hệ tương đương và thứ tự bộ phận",
-            "est_minutes": 90
+            "est_minutes": 290
           },
           {
             "id": "discrete_math_10_graphs_trees",
             "title": "Graph theory fundamentals, paths, and trees",
             "title_vi": "Cơ sở lý thuyết đồ thị, đường đi và cây",
-            "est_minutes": 105
+            "est_minutes": 340
           }
         ],
         "edges": [
@@ -841,6 +846,7 @@
       "name": "Data Structures and Algorithms",
       "name_vi": "Cấu trúc dữ liệu và Giải thuật",
       "tier": 2,
+      "credits": 4,
       "syllabus_id": "SYL-03",
       "source": {
         "reference": "HCMUS APCS CS163 (SYL-32), FIT CS201 (SYL-03), APCS CS350 (SYL-23)",
@@ -895,73 +901,73 @@
             "id": "dsa_01_complexity",
             "title": "Complexity analysis",
             "title_vi": "Phân tích độ phức tạp",
-            "est_minutes": 90
+            "est_minutes": 220
           },
           {
             "id": "dsa_02_linear_ds",
             "title": "Lists, stacks, and queues",
             "title_vi": "Danh sách, ngăn xếp, hàng đợi",
-            "est_minutes": 90
+            "est_minutes": 220
           },
           {
             "id": "dsa_03_sort_search",
             "title": "Sorting and searching",
             "title_vi": "Sắp xếp và tìm kiếm",
-            "est_minutes": 105
+            "est_minutes": 260
           },
           {
             "id": "dsa_04_divide_conquer",
             "title": "Divide-and-conquer and Master theorem",
             "title_vi": "Chia để trị và định lý Master",
-            "est_minutes": 105
+            "est_minutes": 260
           },
           {
             "id": "dsa_05_bst_heaps",
             "title": "Binary search trees and heaps",
             "title_vi": "Cây nhị phân tìm kiếm và heap",
-            "est_minutes": 120
+            "est_minutes": 300
           },
           {
             "id": "dsa_06_balanced_trees",
             "title": "Balanced search trees (AVL, Red-Black, B-Tree)",
             "title_vi": "Cây tìm kiếm cân bằng (AVL, Đỏ-Đen, B-Tree)",
-            "est_minutes": 120
+            "est_minutes": 300
           },
           {
             "id": "dsa_07_hashing",
             "title": "Hash tables",
             "title_vi": "Bảng băm",
-            "est_minutes": 105
+            "est_minutes": 260
           },
           {
             "id": "dsa_08_tries_strings",
             "title": "Tries and string-matching algorithms",
             "title_vi": "Cây tiền tố Trie và thuật toán khớp chuỗi",
-            "est_minutes": 90
+            "est_minutes": 220
           },
           {
             "id": "dsa_09_graphs_bfs_dfs",
             "title": "Graphs: BFS, DFS, and shortest paths",
             "title_vi": "Đồ thị: BFS, DFS, đường đi ngắn nhất",
-            "est_minutes": 120
+            "est_minutes": 300
           },
           {
             "id": "dsa_10_mst",
             "title": "Minimum spanning trees (Prim, Kruskal) and union-find",
             "title_vi": "Cây khung nhỏ nhất (Prim, Kruskal) và Union-Find",
-            "est_minutes": 105
+            "est_minutes": 260
           },
           {
             "id": "dsa_11_greedy",
             "title": "Greedy algorithms and Huffman coding",
             "title_vi": "Thuật toán tham lam và mã hóa Huffman",
-            "est_minutes": 90
+            "est_minutes": 220
           },
           {
             "id": "dsa_12_dp",
             "title": "Dynamic programming and memoization",
             "title_vi": "Quy hoạch động và ghi nhớ trạng thái",
-            "est_minutes": 120
+            "est_minutes": 300
           }
         ],
         "edges": [
@@ -1039,6 +1045,7 @@
       "name": "Object-Oriented Programming",
       "name_vi": "Lập trình Hướng đối tượng",
       "tier": 2,
+      "credits": 4,
       "syllabus_id": null,
       "source": {
         "reference": "HCMUS FIT CSC10003 (Phương pháp lập trình hướng đối tượng) & APCS CS202",
@@ -1088,61 +1095,61 @@
             "id": "oop_01_classes",
             "title": "Classes and objects",
             "title_vi": "Lớp và đối tượng",
-            "est_minutes": 90
+            "est_minutes": 310
           },
           {
             "id": "oop_02_encap",
             "title": "Encapsulation",
             "title_vi": "Đóng gói",
-            "est_minutes": 90
+            "est_minutes": 310
           },
           {
             "id": "oop_03_lifecycle",
             "title": "Constructors, destructors, and resource management (RAII)",
             "title_vi": "Hàm dựng, hàm hủy và quản lý tài nguyên (RAII)",
-            "est_minutes": 90
+            "est_minutes": 310
           },
           {
             "id": "oop_04_relationships",
             "title": "Association, aggregation, and composition",
             "title_vi": "Quan hệ liên kết, tập hợp và thành phần",
-            "est_minutes": 75
+            "est_minutes": 260
           },
           {
             "id": "oop_05_inheritance",
             "title": "Inheritance",
             "title_vi": "Kế thừa",
-            "est_minutes": 90
+            "est_minutes": 310
           },
           {
             "id": "oop_06_poly",
             "title": "Polymorphism and abstract classes",
             "title_vi": "Đa hình và lớp trừu tượng",
-            "est_minutes": 105
+            "est_minutes": 360
           },
           {
             "id": "oop_07_interfaces",
             "title": "Interfaces, mixins, and dependency inversion",
             "title_vi": "Giao diện, hợp thành và đảo ngược phụ thuộc",
-            "est_minutes": 90
+            "est_minutes": 310
           },
           {
             "id": "oop_08_generics",
             "title": "Templates, generics, and type safety",
             "title_vi": "Khuôn mẫu (templates), generics và an toàn kiểu",
-            "est_minutes": 90
+            "est_minutes": 310
           },
           {
             "id": "oop_09_exceptions",
             "title": "Exception handling and defensive contracts",
             "title_vi": "Xử lý ngoại lệ và hợp đồng phòng thủ",
-            "est_minutes": 75
+            "est_minutes": 260
           },
           {
             "id": "oop_10_solid_patterns",
             "title": "SOLID principles and foundational design patterns",
             "title_vi": "Nguyên lý SOLID và các mẫu thiết kế cơ bản",
-            "est_minutes": 105
+            "est_minutes": 360
           }
         ],
         "edges": [
@@ -1200,6 +1207,7 @@
       "name": "Probability and Statistics",
       "name_vi": "Xác suất và Thống kê",
       "tier": 2,
+      "credits": 4,
       "syllabus_id": "SYL-18",
       "source": {
         "reference": "HCMUS APCS STAT451/STAT452 & MIT 15.075J Statistical Thinking (SYL-18)",
@@ -1249,61 +1257,61 @@
             "id": "prob_stats_01_axioms",
             "title": "Sample spaces, axioms of probability, and independence",
             "title_vi": "Không gian mẫu, tiên đề xác suất và tính độc lập",
-            "est_minutes": 75
+            "est_minutes": 260
           },
           {
             "id": "prob_stats_02_bayes",
             "title": "Conditional probability and Bayes' theorem",
             "title_vi": "Xác suất có điều kiện và định lý Bayes",
-            "est_minutes": 90
+            "est_minutes": 310
           },
           {
             "id": "prob_stats_03_rvs",
             "title": "Random variables and expectations",
             "title_vi": "Biến ngẫu nhiên và kỳ vọng",
-            "est_minutes": 90
+            "est_minutes": 310
           },
           {
             "id": "prob_stats_04_dists",
             "title": "Normal and Bernoulli distributions",
             "title_vi": "Phân phối chuẩn và Bernoulli",
-            "est_minutes": 90
+            "est_minutes": 310
           },
           {
             "id": "prob_stats_05_other_dists",
             "title": "Binomial, Poisson, exponential, and joint distributions",
             "title_vi": "Phân phối nhị thức, Poisson, mũ và phân phối đồng thời",
-            "est_minutes": 105
+            "est_minutes": 360
           },
           {
             "id": "prob_stats_06_clt",
             "title": "Law of large numbers and Central Limit Theorem",
             "title_vi": "Luật số lớn và Định lý giới hạn trung tâm",
-            "est_minutes": 90
+            "est_minutes": 310
           },
           {
             "id": "prob_stats_07_sampling",
             "title": "Sampling distributions and confidence intervals",
             "title_vi": "Phân phối mẫu và khoảng tin cậy",
-            "est_minutes": 90
+            "est_minutes": 310
           },
           {
             "id": "prob_stats_08_mle_ht",
             "title": "Maximum likelihood estimation and hypothesis testing",
             "title_vi": "Ước lượng hợp lý cực đại và kiểm định giả thuyết",
-            "est_minutes": 105
+            "est_minutes": 360
           },
           {
             "id": "prob_stats_09_bayes_inf",
             "title": "Bayesian inference and MAP estimation",
             "title_vi": "Suy luận Bayes và ước lượng MAP",
-            "est_minutes": 90
+            "est_minutes": 310
           },
           {
             "id": "prob_stats_10_lin_reg_stat",
             "title": "Simple linear regression and goodness-of-fit tests",
             "title_vi": "Hồi quy tuyến tính đơn và kiểm định mức độ phù hợp",
-            "est_minutes": 90
+            "est_minutes": 310
           }
         ],
         "edges": [
@@ -1366,6 +1374,7 @@
       "name": "Computer Networks",
       "name_vi": "Mạng máy tính",
       "tier": 2,
+      "credits": 4,
       "syllabus_id": "SYL-05",
       "source": {
         "reference": "HCMUS FIT CSC10008 / CS203 Computer Networks (SYL-05) & APCS CS494",
@@ -1415,61 +1424,61 @@
             "id": "comp_networks_01_stack",
             "title": "Network architectures, packet switching, and TCP/IP layers",
             "title_vi": "Kiến trúc mạng, chuyển mạch gói và các tầng TCP/IP",
-            "est_minutes": 90
+            "est_minutes": 300
           },
           {
             "id": "comp_networks_02_app_http",
             "title": "Application layer: HTTP/1.1, HTTP/2, and REST semantics",
             "title_vi": "Tầng ứng dụng: HTTP/1.1, HTTP/2 và ngữ nghĩa REST",
-            "est_minutes": 90
+            "est_minutes": 300
           },
           {
             "id": "comp_networks_03_dns_sockets",
             "title": "DNS resolution and TCP/UDP socket programming",
             "title_vi": "Phân giải tên miền DNS và lập trình socket TCP/UDP",
-            "est_minutes": 105
+            "est_minutes": 350
           },
           {
             "id": "comp_networks_04_transport_udp",
             "title": "Transport layer multiplexing and UDP datagrams",
             "title_vi": "Ghép kênh tầng giao vận và gói tin UDP",
-            "est_minutes": 75
+            "est_minutes": 250
           },
           {
             "id": "comp_networks_05_tcp_rdt",
             "title": "Reliable data transfer, TCP handshake, and flow control",
             "title_vi": "Truyền dữ liệu tin cậy, bắt tay TCP và điều khiển luồng",
-            "est_minutes": 105
+            "est_minutes": 350
           },
           {
             "id": "comp_networks_06_tcp_cc",
             "title": "TCP congestion control and throughput modeling",
             "title_vi": "Kiểm soát tắc nghẽn TCP và mô hình hóa thông lượng",
-            "est_minutes": 90
+            "est_minutes": 300
           },
           {
             "id": "comp_networks_07_ip_subnet",
             "title": "Network data plane: IPv4, IPv6, CIDR subnetting, and NAT",
             "title_vi": "Mặt phẳng dữ liệu tầng mạng: IPv4, IPv6, chia mạng CIDR và NAT",
-            "est_minutes": 105
+            "est_minutes": 350
           },
           {
             "id": "comp_networks_08_routing",
             "title": "Routing algorithms: Link-State (OSPF), Distance-Vector, and BGP",
             "title_vi": "Thuật toán định tuyến: trạng thái liên kết (OSPF), vectơ khoảng cách và BGP",
-            "est_minutes": 105
+            "est_minutes": 350
           },
           {
             "id": "comp_networks_09_link_layer",
             "title": "Link layer: CRC error detection, Ethernet switching, and Wi-Fi",
             "title_vi": "Tầng liên kết: kiểm tra lỗi CRC, chuyển mạch Ethernet và mạng không dây",
-            "est_minutes": 90
+            "est_minutes": 300
           },
           {
             "id": "comp_networks_10_net_sec",
             "title": "Transport security: TLS/SSL handshake and firewalls",
             "title_vi": "Bảo mật truyền tải: bắt tay TLS/SSL và tường lửa",
-            "est_minutes": 90
+            "est_minutes": 300
           }
         ],
         "edges": [
@@ -1527,6 +1536,7 @@
       "name": "Systems Programming",
       "name_vi": "Lập trình Hệ thống",
       "tier": 2,
+      "credits": 4,
       "syllabus_id": "SYL-21",
       "source": {
         "reference": "HCMUS APCS CS201 Computer Systems Programming (SYL-21)",
@@ -1576,61 +1586,61 @@
             "id": "computer_systems_01_bits_bytes",
             "title": "Bits, bytes, endianness, and bitwise manipulation",
             "title_vi": "Bit, byte, thứ tự byte và thao tác trên bit",
-            "est_minutes": 90
+            "est_minutes": 290
           },
           {
             "id": "computer_systems_02_ints_floats",
             "title": "Two's complement integers and IEEE 754 floating point",
             "title_vi": "Số nguyên bù hai và số thực dấu phẩy động IEEE 754",
-            "est_minutes": 105
+            "est_minutes": 340
           },
           {
             "id": "computer_systems_03_asm_basics",
             "title": "Machine-level representation: registers and x86-64 instructions",
             "title_vi": "Biểu diễn mức máy: thanh ghi và tập lệnh x86-64",
-            "est_minutes": 105
+            "est_minutes": 340
           },
           {
             "id": "computer_systems_04_asm_control",
             "title": "Machine control flow: condition codes, jumps, and loops",
             "title_vi": "Luồng điều khiển mức máy: cờ điều kiện, lệnh nhảy và vòng lặp",
-            "est_minutes": 90
+            "est_minutes": 290
           },
           {
             "id": "computer_systems_05_asm_procs",
             "title": "Procedures, runtime stack frames, and calling conventions",
             "title_vi": "Thủ tục, khung ngăn xếp và quy ước gọi hàm",
-            "est_minutes": 105
+            "est_minutes": 340
           },
           {
             "id": "computer_systems_06_asm_data",
             "title": "Arrays, struct alignment, and buffer overflow mechanics",
             "title_vi": "Mảng, căn lề cấu trúc và cơ chế tràn bộ đệm",
-            "est_minutes": 105
+            "est_minutes": 340
           },
           {
             "id": "computer_systems_07_linking",
             "title": "Object files, static/dynamic linking, and ELF symbols",
             "title_vi": "Tệp đối tượng, liên kết tĩnh/động và ký hiệu ELF",
-            "est_minutes": 90
+            "est_minutes": 290
           },
           {
             "id": "computer_systems_08_mem_hier",
             "title": "Memory hierarchy and spatial/temporal locality",
             "title_vi": "Phân cấp bộ nhớ và tính cục bộ không gian/thời gian",
-            "est_minutes": 90
+            "est_minutes": 290
           },
           {
             "id": "computer_systems_09_caches",
             "title": "CPU cache organization, associativity, and cache-friendly code",
             "title_vi": "Tổ chức bộ nhớ đệm CPU, độ kết hợp và mã thân thiện cache",
-            "est_minutes": 105
+            "est_minutes": 340
           },
           {
             "id": "computer_systems_10_perf_opt",
             "title": "Program profiling, compiler optimizations, and virtual memory view",
             "title_vi": "Đo hiệu năng chương trình, tối ưu trình biên dịch và góc nhìn bộ nhớ ảo",
-            "est_minutes": 90
+            "est_minutes": 290
           }
         ],
         "edges": [
@@ -1688,6 +1698,7 @@
       "name": "Database Systems",
       "name_vi": "Hệ cơ sở dữ liệu",
       "tier": 3,
+      "credits": 4,
       "syllabus_id": "SYL-02",
       "source": {
         "reference": "HCMUS APCS CS486 / FIT CSC10006 & CS102 Database Systems (SYL-02)",
@@ -1737,61 +1748,61 @@
             "id": "db_01_rel_model",
             "title": "Relational data model",
             "title_vi": "Mô hình dữ liệu quan hệ",
-            "est_minutes": 90
+            "est_minutes": 280
           },
           {
             "id": "db_02_er_design",
             "title": "Entity-Relationship (ER) modeling and schema mapping",
             "title_vi": "Mô hình Thực thể - Kết hợp (ER) và ánh xạ lược đồ",
-            "est_minutes": 90
+            "est_minutes": 280
           },
           {
             "id": "db_03_rel_alg",
             "title": "Relational algebra and tuple relational calculus",
             "title_vi": "Đại số quan hệ và phép tính quan hệ bộ",
-            "est_minutes": 90
+            "est_minutes": 280
           },
           {
             "id": "db_04_sql",
             "title": "SQL",
             "title_vi": "SQL",
-            "est_minutes": 105
+            "est_minutes": 330
           },
           {
             "id": "db_05_adv_sql",
             "title": "Advanced SQL: aggregations, window functions, and CTEs",
             "title_vi": "SQL nâng cao: gom nhóm, hàm cửa sổ và CTE",
-            "est_minutes": 105
+            "est_minutes": 330
           },
           {
             "id": "db_06_norm",
             "title": "Functional dependencies and normalization",
             "title_vi": "Phụ thuộc hàm và chuẩn hoá",
-            "est_minutes": 105
+            "est_minutes": 330
           },
           {
             "id": "db_07_bplus",
             "title": "B+ tree index",
             "title_vi": "Chỉ mục B+ tree",
-            "est_minutes": 105
+            "est_minutes": 330
           },
           {
             "id": "db_08_query_opt",
             "title": "Query execution, cost estimation, and relational optimization",
             "title_vi": "Thực thi truy vấn, ước lượng chi phí và tối ưu hóa quan hệ",
-            "est_minutes": 105
+            "est_minutes": 330
           },
           {
             "id": "db_09_tx_cc",
             "title": "Transactions and concurrency control",
             "title_vi": "Giao tác và điều khiển đồng thời",
-            "est_minutes": 120
+            "est_minutes": 370
           },
           {
             "id": "db_10_recovery",
             "title": "Write-ahead logging, crash recovery, and distributed datastores",
             "title_vi": "Nhật ký ghi trước (WAL), phục hồi sự cố và kho dữ liệu phân tán",
-            "est_minutes": 90
+            "est_minutes": 280
           }
         ],
         "edges": [
@@ -1849,6 +1860,7 @@
       "name": "Operating Systems",
       "name_vi": "Hệ điều hành",
       "tier": 3,
+      "credits": 4,
       "syllabus_id": "SYL-04",
       "source": {
         "reference": "HCMUS APCS CS333 / FIT CSC10007 & CS202 Operating Systems (SYL-04)",
@@ -1898,61 +1910,61 @@
             "id": "os_01_os_arch",
             "title": "OS architectures, kernel mode, and system calls",
             "title_vi": "Kiến trúc hệ điều hành, chế độ nhân và lời gọi hệ thống",
-            "est_minutes": 75
+            "est_minutes": 240
           },
           {
             "id": "os_02_proc_threads",
             "title": "Processes and threads",
             "title_vi": "Tiến trình và luồng",
-            "est_minutes": 105
+            "est_minutes": 340
           },
           {
             "id": "os_03_ipc",
             "title": "Inter-process communication (pipes, shared memory, signals)",
             "title_vi": "Giao tiếp liên tiến trình (pipe, bộ nhớ dùng chung, tín hiệu)",
-            "est_minutes": 90
+            "est_minutes": 290
           },
           {
             "id": "os_04_cpu_sched",
             "title": "CPU scheduling",
             "title_vi": "Lập lịch CPU",
-            "est_minutes": 105
+            "est_minutes": 340
           },
           {
             "id": "os_05_sync",
             "title": "Synchronization",
             "title_vi": "Đồng bộ hoá",
-            "est_minutes": 120
+            "est_minutes": 380
           },
           {
             "id": "os_06_deadlocks",
             "title": "Deadlocks: prevention, avoidance, and Banker's algorithm",
             "title_vi": "Tắc nghẽn (Deadlock): phòng tránh và thuật toán Banker",
-            "est_minutes": 90
+            "est_minutes": 290
           },
           {
             "id": "os_07_mem_mgmt",
             "title": "Main memory allocation, paging, and address translation (TLB)",
             "title_vi": "Quản lý bộ nhớ chính, phân trang và dịch địa chỉ (TLB)",
-            "est_minutes": 105
+            "est_minutes": 340
           },
           {
             "id": "os_08_virt_mem",
             "title": "Virtual memory",
             "title_vi": "Bộ nhớ ảo",
-            "est_minutes": 105
+            "est_minutes": 340
           },
           {
             "id": "os_09_storage_io",
             "title": "Mass storage, RAID levels, and I/O scheduling",
             "title_vi": "Lưu trữ khối, các mức RAID và lập lịch I/O",
-            "est_minutes": 75
+            "est_minutes": 240
           },
           {
             "id": "os_10_fs",
             "title": "File systems",
             "title_vi": "Hệ thống tệp",
-            "est_minutes": 105
+            "est_minutes": 340
           }
         ],
         "edges": [
@@ -2010,6 +2022,7 @@
       "name": "Software Engineering",
       "name_vi": "Công nghệ Phần mềm",
       "tier": 3,
+      "credits": 4,
       "syllabus_id": "SYL-06",
       "source": {
         "reference": "HCMUS APCS CS300 / CS423 & SE301 Software Engineering (SYL-06, SYL-26)",
@@ -2060,61 +2073,61 @@
             "id": "software_eng_01_sdlc_agile",
             "title": "Software lifecycle models, Agile Scrum, and Kanban",
             "title_vi": "Mô hình vòng đời phần mềm, Agile Scrum và Kanban",
-            "est_minutes": 75
+            "est_minutes": 260
           },
           {
             "id": "software_eng_02_reqs",
             "title": "Requirements engineering, user stories, and acceptance criteria",
             "title_vi": "Kỹ nghệ yêu cầu, user story và tiêu chí nghiệm thu",
-            "est_minutes": 90
+            "est_minutes": 310
           },
           {
             "id": "software_eng_03_git_review",
             "title": "Version control workflows (Git Flow, trunk-based) and code review",
             "title_vi": "Quy trình quản lý phiên bản Git và duyệt mã (code review)",
-            "est_minutes": 75
+            "est_minutes": 260
           },
           {
             "id": "software_eng_04_arch_design",
             "title": "Software architecture, clean layering, and API contracts",
             "title_vi": "Kiến trúc phần mềm, phân tầng sạch và hợp đồng API",
-            "est_minutes": 105
+            "est_minutes": 360
           },
           {
             "id": "software_eng_05_patterns_se",
             "title": "Design patterns and dependency management in large codebases",
             "title_vi": "Mẫu thiết kế và quản lý phụ thuộc trong hệ thống lớn",
-            "est_minutes": 105
+            "est_minutes": 360
           },
           {
             "id": "software_eng_06_testing",
             "title": "Unit, integration, and test-driven development (TDD)",
             "title_vi": "Kiểm thử đơn vị, tích hợp và phát triển hướng kiểm thử (TDD)",
-            "est_minutes": 105
+            "est_minutes": 360
           },
           {
             "id": "software_eng_07_qa_metrics",
             "title": "Test coverage, mocking, and fault-based software testing",
             "title_vi": "Độ phủ kiểm thử, mocking và kiểm thử phần mềm hệ thống",
-            "est_minutes": 90
+            "est_minutes": 310
           },
           {
             "id": "software_eng_08_refactoring",
             "title": "Refactoring code smells and managing technical debt",
             "title_vi": "Tái cấu trúc code smell và quản lý nợ kỹ thuật",
-            "est_minutes": 90
+            "est_minutes": 310
           },
           {
             "id": "software_eng_09_cicd",
             "title": "Continuous Integration, Continuous Delivery (CI/CD), and releases",
             "title_vi": "Tích hợp liên tục, triển khai liên tục (CI/CD) và phát hành",
-            "est_minutes": 90
+            "est_minutes": 310
           },
           {
             "id": "software_eng_10_ops_retro",
             "title": "Production reliability, incident postmortems, and retrospectives",
             "title_vi": "Độ tin cậy vận hành, hậu kiểm sự cố và cải tiến sprint",
-            "est_minutes": 75
+            "est_minutes": 260
           }
         ],
         "edges": [
@@ -2172,6 +2185,7 @@
       "name": "Web Application Development",
       "name_vi": "Phát triển Ứng dụng Web",
       "tier": 3,
+      "credits": 4,
       "syllabus_id": null,
       "source": {
         "reference": "HCMUS APCS CS424 (Phát triển ứng dụng web) & FIT Web Dev Curriculum",
@@ -2221,61 +2235,61 @@
             "id": "web_dev_01_html_css",
             "title": "Semantic HTML5, CSS layout (Flexbox, Grid), and accessibility",
             "title_vi": "HTML5 ngữ nghĩa, bố cục CSS (Flexbox, Grid) và khả năng tiếp cận",
-            "est_minutes": 90
+            "est_minutes": 290
           },
           {
             "id": "web_dev_02_js_ts",
             "title": "Modern JavaScript/TypeScript, DOM events, and async/await",
             "title_vi": "JavaScript/TypeScript hiện đại, sự kiện DOM và bất đồng bộ async/await",
-            "est_minutes": 105
+            "est_minutes": 340
           },
           {
             "id": "web_dev_03_spa_state",
             "title": "Component-driven UI frameworks, routing, and client state",
             "title_vi": "Framework giao diện hướng thành phần, định tuyến và trạng thái phía client",
-            "est_minutes": 105
+            "est_minutes": 340
           },
           {
             "id": "web_dev_04_http_rest",
             "title": "HTTP semantics, REST API design, and OpenAPI contracts",
             "title_vi": "Ngữ nghĩa HTTP, thiết kế REST API và đặc tả OpenAPI",
-            "est_minutes": 90
+            "est_minutes": 290
           },
           {
             "id": "web_dev_05_server_routing",
             "title": "Backend routing, middleware, and input validation",
             "title_vi": "Định tuyến phía máy chủ, middleware và kiểm tra đầu vào",
-            "est_minutes": 90
+            "est_minutes": 290
           },
           {
             "id": "web_dev_06_db_orm",
             "title": "Database integration, ORM/migrations, and query pagination",
             "title_vi": "Tích hợp cơ sở dữ liệu, ORM/migration và phân trang truy vấn",
-            "est_minutes": 105
+            "est_minutes": 340
           },
           {
             "id": "web_dev_07_auth_session",
             "title": "Authentication and authorization: cookies, JWT, and RBAC",
             "title_vi": "Xác thực và phân quyền: cookie, JWT và RBAC",
-            "est_minutes": 105
+            "est_minutes": 340
           },
           {
             "id": "web_dev_08_web_sec",
             "title": "Web security hardening: XSS, CSRF, SQLi, and CORS",
             "title_vi": "Bảo mật web: phòng chống XSS, CSRF, SQLi và CORS",
-            "est_minutes": 90
+            "est_minutes": 290
           },
           {
             "id": "web_dev_09_web_perf",
             "title": "Caching, Web Vitals, and frontend/backend performance tuning",
             "title_vi": "Bộ nhớ đệm, Web Vitals và tối ưu hiệu năng web",
-            "est_minutes": 90
+            "est_minutes": 290
           },
           {
             "id": "web_dev_10_web_deploy",
             "title": "End-to-end testing, container builds, and web deployment",
             "title_vi": "Kiểm thử đầu-cuối (E2E), đóng gói và triển khai web",
-            "est_minutes": 90
+            "est_minutes": 290
           }
         ],
         "edges": [
@@ -2338,6 +2352,7 @@
       "name": "Information Security and Cryptography",
       "name_vi": "An toàn Thông tin và Mật mã học",
       "tier": 3,
+      "credits": 4,
       "syllabus_id": "SYL-09",
       "source": {
         "reference": "HCMUS APCS CS432/CS433/CS434 & SEC204 Information Security (SYL-09)",
@@ -2387,61 +2402,61 @@
             "id": "info_security_01_cia_threat",
             "title": "Security principles: CIA triad, trust boundaries, and threat modeling",
             "title_vi": "Nguyên lý bảo mật: bộ ba CIA, ranh giới tin cậy và mô hình mối đe dọa",
-            "est_minutes": 75
+            "est_minutes": 250
           },
           {
             "id": "info_security_02_sym_crypto",
             "title": "Symmetric cryptography: block ciphers, AES, and modes of operation",
             "title_vi": "Mật mã đối xứng: mã khối, AES và các chế độ hoạt động",
-            "est_minutes": 105
+            "est_minutes": 350
           },
           {
             "id": "info_security_03_asym_crypto",
             "title": "Asymmetric cryptography: modular arithmetic, RSA, and ECC",
             "title_vi": "Mật mã bất đối xứng: số học mô-đun, RSA và đường cong Elliptic",
-            "est_minutes": 120
+            "est_minutes": 400
           },
           {
             "id": "info_security_04_hash_mac",
             "title": "Cryptographic hash functions (SHA-256), HMAC, and password hashing",
             "title_vi": "Hàm băm mật mã (SHA-256), HMAC và băm mật khẩu (Argon2)",
-            "est_minutes": 90
+            "est_minutes": 300
           },
           {
             "id": "info_security_05_sig_pki",
             "title": "Digital signatures, X.509 certificates, and PKI",
             "title_vi": "Chữ ký số, chứng chỉ X.509 và hạ tầng khóa công khai (PKI)",
-            "est_minutes": 105
+            "est_minutes": 350
           },
           {
             "id": "info_security_06_tls_proto",
             "title": "Secure channel protocols and TLS 1.3 handshake",
             "title_vi": "Giao thức kênh truyền an toàn và bắt tay TLS 1.3",
-            "est_minutes": 90
+            "est_minutes": 300
           },
           {
             "id": "info_security_07_authn_oauth",
             "title": "Identity and access control: MFA, OAuth 2.0, and OIDC",
             "title_vi": "Định danh và kiểm soát truy cập: MFA, OAuth 2.0 và OIDC",
-            "est_minutes": 90
+            "est_minutes": 300
           },
           {
             "id": "info_security_08_owasp_web",
             "title": "Application security: OWASP Top 10, injection, and SSRF mitigation",
             "title_vi": "Bảo mật ứng dụng: OWASP Top 10, phòng chống tiêm mã và SSRF",
-            "est_minutes": 105
+            "est_minutes": 350
           },
           {
             "id": "info_security_09_net_defense",
             "title": "Network defense: firewalls, IDS/IPS, and VPN tunneling",
             "title_vi": "Phòng thủ mạng: tường lửa, IDS/IPS và đường hầm VPN",
-            "est_minutes": 90
+            "est_minutes": 300
           },
           {
             "id": "info_security_10_incident_sdlc",
             "title": "Secure SDLC, vulnerability scanning, and incident response",
             "title_vi": "Vòng đời phát triển an toàn, quét lỗ hổng và ứng phó sự cố",
-            "est_minutes": 75
+            "est_minutes": 250
           }
         ],
         "edges": [
@@ -2504,6 +2519,7 @@
       "name": "Cloud Computing and DevOps",
       "name_vi": "Điện toán Đám mây và DevOps",
       "tier": 3,
+      "credits": 4,
       "syllabus_id": "SYL-10",
       "source": {
         "reference": "CS405 Cloud Computing and DevOps Architecture (SYL-10) & HCMUS Cloud Track",
@@ -2552,61 +2568,61 @@
             "id": "cloud_devops_01_cloud_arch",
             "title": "Cloud architecture models, virtualization, and shared responsibility",
             "title_vi": "Mô hình kiến trúc đám mây, ảo hóa và trách nhiệm chung",
-            "est_minutes": 75
+            "est_minutes": 240
           },
           {
             "id": "cloud_devops_02_cloud_compute_store",
             "title": "Cloud compute, object/block storage, and VPC networking",
             "title_vi": "Tính toán đám mây, lưu trữ đối tượng/khối và mạng VPC",
-            "est_minutes": 90
+            "est_minutes": 290
           },
           {
             "id": "cloud_devops_03_docker",
             "title": "Containerization, Linux namespaces, and multi-stage Dockerfiles",
             "title_vi": "Container hóa, namespace Linux và Dockerfile đa tầng",
-            "est_minutes": 105
+            "est_minutes": 340
           },
           {
             "id": "cloud_devops_04_compose_micro",
             "title": "Microservices communication and Docker Compose environments",
             "title_vi": "Giao tiếp microservice và môi trường Docker Compose",
-            "est_minutes": 90
+            "est_minutes": 290
           },
           {
             "id": "cloud_devops_05_k8s_core",
             "title": "Kubernetes orchestration: Pods, Deployments, Services, and Ingress",
             "title_vi": "Điều phối Kubernetes: Pod, Deployment, Service và Ingress",
-            "est_minutes": 120
+            "est_minutes": 390
           },
           {
             "id": "cloud_devops_06_k8s_scale",
             "title": "Autoscaling, ConfigMaps/Secrets, and rolling deployment strategies",
             "title_vi": "Tự động mở rộng, quản lý bí mật và chiến lược triển khai cuốn chiếu",
-            "est_minutes": 105
+            "est_minutes": 340
           },
           {
             "id": "cloud_devops_07_iac",
             "title": "Infrastructure as Code (IaC) with declarative Terraform state",
             "title_vi": "Hạ tầng dưới dạng mã (IaC) với Terraform khai báo",
-            "est_minutes": 105
+            "est_minutes": 340
           },
           {
             "id": "cloud_devops_08_cicd_cloud",
             "title": "Automated CI/CD pipelines, artifact registries, and policy gates",
             "title_vi": "Pipeline CI/CD tự động, kho artifact và cổng kiểm soát chất lượng",
-            "est_minutes": 90
+            "est_minutes": 290
           },
           {
             "id": "cloud_devops_09_observability",
             "title": "Cloud observability: structured logs, metrics, and distributed tracing",
             "title_vi": "Quan sát đám mây: log có cấu trúc, chỉ số Prometheus và tracing phân tán",
-            "est_minutes": 105
+            "est_minutes": 340
           },
           {
             "id": "cloud_devops_10_sre_cost",
             "title": "Site reliability engineering (SLOs/SLIs), resilience, and FinOps",
             "title_vi": "Kỹ nghệ độ tin cậy (SLO/SLI), chịu lỗi và tối ưu chi phí FinOps",
-            "est_minutes": 75
+            "est_minutes": 240
           }
         ],
         "edges": [
@@ -2669,6 +2685,7 @@
       "name": "Machine Learning",
       "name_vi": "Máy học (Machine Learning)",
       "tier": 3,
+      "credits": 4,
       "syllabus_id": "SYL-08",
       "source": {
         "reference": "HCMUS APCS CS414 (Máy học) & CS315 Applied Machine Learning (SYL-08)",
@@ -2718,61 +2735,61 @@
             "id": "ml_01_ml_workflow",
             "title": "ML problem framing, feature engineering, and data splitting",
             "title_vi": "Đặt bài toán máy học, kỹ nghệ đặc trưng và chia tập dữ liệu",
-            "est_minutes": 90
+            "est_minutes": 280
           },
           {
             "id": "ml_02_lin_log_reg",
             "title": "Linear and logistic regression",
             "title_vi": "Hồi quy tuyến tính và hồi quy logistic",
-            "est_minutes": 105
+            "est_minutes": 330
           },
           {
             "id": "ml_03_grad_opt",
             "title": "Loss functions, gradient descent, and stochastic optimization",
             "title_vi": "Hàm mất mát, hạ gradient và tối ưu ngẫu nhiên",
-            "est_minutes": 105
+            "est_minutes": 330
           },
           {
             "id": "ml_04_bias_var",
             "title": "Bias-variance tradeoff and regularization",
             "title_vi": "Đánh đổi bias-variance và chuẩn hóa",
-            "est_minutes": 105
+            "est_minutes": 330
           },
           {
             "id": "ml_05_eval_metrics",
             "title": "Cross-validation, ROC/PR curves, and model selection",
             "title_vi": "Kiểm định chéo, đường cong ROC/PR và chọn mô hình",
-            "est_minutes": 90
+            "est_minutes": 280
           },
           {
             "id": "ml_06_svm_kernels",
             "title": "Support Vector Machines (SVM) and kernel methods",
             "title_vi": "Máy vectơ hỗ trợ (SVM) và phương pháp hạt nhân (kernel)",
-            "est_minutes": 105
+            "est_minutes": 330
           },
           {
             "id": "ml_07_trees_ens",
             "title": "Decision trees, ensembles, and clustering",
             "title_vi": "Cây quyết định, ensemble và phân cụm",
-            "est_minutes": 120
+            "est_minutes": 370
           },
           {
             "id": "ml_08_dim_red",
             "title": "Dimensionality reduction (PCA) and matrix factorization",
             "title_vi": "Giảm chiều dữ liệu (PCA) và phân rã ma trận",
-            "est_minutes": 90
+            "est_minutes": 280
           },
           {
             "id": "ml_09_nn_backprop",
             "title": "Neural networks and backpropagation",
             "title_vi": "Mạng nơ-ron và lan truyền ngược",
-            "est_minutes": 120
+            "est_minutes": 370
           },
           {
             "id": "ml_10_mlops_ethics",
             "title": "Model calibration, data drift monitoring, and ML fairness",
             "title_vi": "Hiệu chỉnh mô hình, giám sát trôi dữ liệu và công bằng trong ML",
-            "est_minutes": 75
+            "est_minutes": 230
           }
         ],
         "edges": [
@@ -2835,6 +2852,7 @@
       "name": "Artificial Intelligence",
       "name_vi": "Trí tuệ nhân tạo",
       "tier": 3,
+      "credits": 4,
       "syllabus_id": "SYL-07",
       "source": {
         "reference": "HCMUS APCS CS420 (Trí tuệ nhân tạo) & AI101 Intro to AI (SYL-07)",
@@ -2884,61 +2902,61 @@
             "id": "ai_01_agents",
             "title": "Intelligent agents, PEAS environments, and state-space formulation",
             "title_vi": "Tác tử thông minh, môi trường PEAS và biểu diễn không gian trạng thái",
-            "est_minutes": 75
+            "est_minutes": 230
           },
           {
             "id": "ai_02_search_astar",
             "title": "Uninformed and heuristic search (A*)",
             "title_vi": "Tìm kiếm mù và tìm kiếm heuristic (A*)",
-            "est_minutes": 120
+            "est_minutes": 370
           },
           {
             "id": "ai_03_local_search",
             "title": "Local search: hill climbing, simulated annealing, and genetic search",
             "title_vi": "Tìm kiếm cục bộ: leo đồi, tôi luyện mô phỏng và giải thuật di truyền",
-            "est_minutes": 90
+            "est_minutes": 280
           },
           {
             "id": "ai_04_csp_adv",
             "title": "Constraint satisfaction and adversarial search",
             "title_vi": "Thỏa mãn ràng buộc và tìm kiếm đối kháng",
-            "est_minutes": 120
+            "est_minutes": 370
           },
           {
             "id": "ai_05_logic_kr",
             "title": "Propositional and first-order logic knowledge representation",
             "title_vi": "Biểu diễn tri thức bằng logic mệnh đề và logic bậc nhất",
-            "est_minutes": 105
+            "est_minutes": 320
           },
           {
             "id": "ai_06_planning",
             "title": "Classical planning (STRIPS/PDDL) and automated reasoning",
             "title_vi": "Lập kế hoạch cổ điển (STRIPS/PDDL) và suy luận tự động",
-            "est_minutes": 90
+            "est_minutes": 280
           },
           {
             "id": "ai_07_bayes_net",
             "title": "Bayesian networks and probabilistic reasoning",
             "title_vi": "Mạng Bayes và suy luận xác suất",
-            "est_minutes": 120
+            "est_minutes": 370
           },
           {
             "id": "ai_08_hmm_temporal",
             "title": "Temporal probabilistic models: Markov chains and HMMs",
             "title_vi": "Mô hình xác suất theo thời gian: xích Markov và HMM",
-            "est_minutes": 90
+            "est_minutes": 280
           },
           {
             "id": "ai_09_mdp",
             "title": "Markov Decision Processes (MDPs), value iteration, and policy iteration",
             "title_vi": "Quá trình quyết định Markov (MDP), lặp giá trị và lặp chính sách",
-            "est_minutes": 105
+            "est_minutes": 320
           },
           {
             "id": "ai_10_rl_found",
             "title": "Reinforcement learning foundations",
             "title_vi": "Nền tảng học tăng cường",
-            "est_minutes": 105
+            "est_minutes": 320
           }
         ],
         "edges": [
