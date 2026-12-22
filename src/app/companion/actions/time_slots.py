@@ -34,6 +34,7 @@ from app.companion.actions.guards import (
     AVAIL_REMOVE_RE,
     BUSY_RE,
     REPLAN_RE,
+    has_imperative_or_schedule_intent,
 )
 from app.companion.mina import MinaLanguage, fold_text
 
@@ -47,6 +48,8 @@ _SPLIT_STRENGTH = {",": 1, ";": 2, "con": 2, "roi": 2, "then": 2}  # "và", "cũ
 _BARE_CUE_RE = re.compile(rf"(?:#|{_SPLIT})\s*(?:thi\s+)?(?P<cue>ban|busy|ranh|free|available)\b")
 _JOIN_RE = re.compile(r"[\s,]*(?:(?:(?:va|and|ca|cung|hai|plus|also|on|vao)\b|[&+])[\s,]*)*")
 _TO_RE = re.compile(r"\s*(?:den|to|through|until|thru|-)\s*")
+_REASON_GAP_RE = re.compile(r"\b(?:vi|boi\s+vi|do|because|since)\b")
+_FREE_TO_AVAILABLE_RE = re.compile(r"\b(i(?:'m|\u2019m| am|m))\s+free\b", re.IGNORECASE)
 
 _VI_PERIODS = ("sang", "trua", "chieu", "toi", "dem")
 _VI_PERIOD = rf"(?:buoi\s+)?(?:{'|'.join(_VI_PERIODS)})"
@@ -154,9 +157,19 @@ def _slots(clause: str, lang: MinaLanguage, now: datetime) -> Iterator[str]:
         own_ranges = [token for token in ranges if start <= token.start < end]
         one_slot = len(own_ranges) < 2 and sum(len(token.days) for token in own_days) < 2
         if kind in (None, "replan") or not own_ranges or one_slot:
-            yield f"{words} {clause[start:end].strip(' ,;')}".strip()
+            piece = f"{words} {clause[start:end].strip(' ,;')}".strip()
+            if (
+                kind == "free"
+                and not own_ranges
+                and own_days
+                and not AVAIL_ADD_RE.search(fold_text(piece))
+            ):
+                piece = _FREE_TO_AVAILABLE_RE.sub(r"\1 available", piece)
+            yield piece
             continue
-        pairs, across = _pair(sorted([*own_ranges, *own_days], key=lambda token: token.start), folded)
+        pairs, across, unpaired = _pair(
+            sorted([*own_ranges, *own_days], key=lambda token: token.start), folded
+        )
         used = [*across, *(token for pair in pairs for tokens in pair for token in tokens)]
         # Days the request is not about are masked, or they would be read as its day.
         rest = _mask(clause, own_days, " ")
@@ -164,16 +177,39 @@ def _slots(clause: str, lang: MinaLanguage, now: datetime) -> Iterator[str]:
         if first < cue_at < last:  # "thứ 7 và chủ nhật mình bận từ 8h đến 10h"
             words = words or rest[cue_at:min((token.start for token in used if token.start > cue_at), default=last)]
         head, tail = f"{words} {rest[start:first]}", rest[last:end]
+        paired_days: set[str] = set()
         for token in across:
             yield f"{head} {_from(token.text)} {tail}"
+            for day_tok in own_days:
+                if token.start <= day_tok.start < token.end or day_tok.start <= token.start < day_tok.end:
+                    paired_days.update(_named_days([day_tok], lang, now))
         for day_tokens, range_tokens in pairs:
             times, period = {}, None
             for token in range_tokens:
                 period = token.period or period  # "chiều 2h-4h và 5h-6h"
                 times[_from(token.text), period] = None
-            for day, its_period in _named_days(day_tokens, lang, now).items():
+            named = _named_days(day_tokens, lang, now)
+            paired_days.update(named)
+            for day, its_period in named.items():
                 for time, period in times:
                     yield f"{head} {day} {period or its_period or ''} {time} {tail}"
+        if unpaired:
+            unused_days = [day for day in _named_days(unpaired, lang, now) if day not in paired_days]
+            for day in unused_days:
+                timeless = f"{head} {day} {tail}".strip()
+                if kind == "free" and not AVAIL_ADD_RE.search(fold_text(timeless)):
+                    timeless = _FREE_TO_AVAILABLE_RE.sub(r"\1 available", timeless)
+                if not day and has_imperative_or_schedule_intent(
+                    fold_text(timeless), allow_declarative_schedule=True
+                ):
+                    cmd = {
+                        "busy": "thêm lịch bận" if lang == "vi" else "add busy block",
+                        "free": "thêm giờ rảnh" if lang == "vi" else "add availability",
+                        "remove": "xóa giờ rảnh" if lang == "vi" else "remove availability",
+                    }.get(kind)
+                    if cmd:
+                        timeless = f"{cmd} {timeless}"
+                yield timeless
 
 
 def _mask(text: str, tokens: list[_Token], char: str) -> str:
@@ -323,27 +359,63 @@ def _requests(
     cue_starts = [at for at in sorted(cues) if at == first or not clause[at:].lower().startswith("bạn")]
     day_starts = [token.start for token in days]
     range_starts = [token.start for token in ranges]
+    range_ends = [token.end for token in ranges]
     splits = {match.end(): _SPLIT_STRENGTH.get(match[0], 0) for match in _SPLIT_RE.finditer(masked)}
     split_ends = list(splits)
 
     requests: list[_Request] = []
     start, current = 0, first
-    for at in cue_starts[1:]:
+    for idx, at in enumerate(cue_starts[1:], start=1):
+        next_at = cue_starts[idx + 1] if idx + 1 < len(cue_starts) else len(clause)
+        after_splits = _between(split_ends, at + 1, next_at)
+        after_end = next_at
+        if after_splits:
+            first_split = after_splits[0]
+            if not _between(day_starts, at, first_split) and not _between(range_starts, at, first_split):
+                after_end = first_split
+        after_times = _between(range_starts, at, after_end)
+        after_days = _between(day_starts, at, after_end)
         times = _between(range_starts, start, at)
-        # "tối thứ 3 và tối thứ 5 mình bận ..." is one request: the first part asks for nothing.
-        if not times and cues[at][0] == cues[current][0]:
-            continue
         # The words before the cue belong to it, but never the only time of the request before.
         cuts = _between(split_ends, current + 1, at)
-        day_first = False
-        if times:
-            timed = [time for time in times if cuts and time < cuts[-1]]
-            cuts = [cut for cut in cuts if timed and cut > timed[-1]]
+        if not times:
+            days_before = _between(day_starts, start, at)
+            if after_days:
+                if cues[at][0] == cues[current][0] and not days_before:
+                    continue
+                cand = [cut for cut in cuts if days_before and cut > days_before[-1]]
+                strongest = max((splits[cut] for cut in cand), default=0)
+                best = [cut for cut in cand if splits[cut] == strongest]
+                cut = best[-1] if best else at
+            else:
+                day_cuts = [cut for cut in cuts if days_before and cut > days_before[0]]
+                if cues[at][0] == cues[current][0] and not day_cuts:
+                    continue
+                strongest = max((splits[cut] for cut in day_cuts), default=0)
+                best = [cut for cut in day_cuts if splits[cut] == strongest]
+                cut = best[-1] if best else at
+        else:
+            owns_prior_time = not after_times and not after_days and cues[at][0] != "replan"
+            day_first = bool(_between(day_starts, start, times[0]))
+            if owns_prior_time:
+                timed = [time for time in times if cuts and time < cuts[-1]]
+                cuts = [cut for cut in cuts if timed and cut > timed[-1]]
+            else:
+                cuts = [cut for cut in cuts if cut > times[-1]]
             strongest = max((splits[cut] for cut in cuts), default=0)
             cuts = [cut for cut in cuts if splits[cut] == strongest]
-            # After "thứ 2 8h-10h" the next days are the new request's; after "8h-10h" its own come first.
-            day_first = bool(_between(day_starts, start, times[0]))
-        cut = at if not cuts else cuts[0] if day_first else cuts[-1]
+            if cuts:
+                cut = cuts[0] if day_first else cuts[-1]
+            elif not owns_prior_time and day_first and not after_days and cues[at][0] != "replan":
+                last_range_end = range_ends[bisect_left(range_starts, times[-1])]
+                trailing_days = _between(day_starts, last_range_end, at)
+                cut = trailing_days[0] if trailing_days else at
+            elif owns_prior_time and day_first and len(times) >= 2:
+                prev_range_end = range_ends[bisect_left(range_starts, times[-2])]
+                slot_days = _between(day_starts, prev_range_end, times[-1])
+                cut = slot_days[0] if slot_days else at
+            else:
+                cut = at
         requests.append(_Request(start, cut, current, *cues[current]))
         start, current = cut, at
     return [*requests, _Request(start, len(clause), current, *cues[current])]
@@ -358,8 +430,8 @@ def _between(positions: list[int], start: int, end: int) -> list[int]:
 
 def _pair(
     tokens: list[_Token], folded: str
-) -> tuple[list[tuple[list[_Token], list[_Token]]], list[_Token]]:
-    """(days, ranges) that go together, and the ranges that say their own days."""
+) -> tuple[list[tuple[list[_Token], list[_Token]]], list[_Token], list[_Token]]:
+    """(days, ranges) that go together, ranges that say their own days, and unpaired days."""
     runs: list[list[_Token]] = []  # days or ranges in a row; days not joined by "và" start a new run
     joined: list[bool] = []
     across: list[_Token] = []  # "23h tối nay đến 1h sáng mai"
@@ -403,7 +475,15 @@ def _pair(
         pairs.append((days, run))
     if pairs and free[-1] and joined[-1]:  # "thứ 7 8h-10h và chủ nhật"
         pairs.append((runs[-1], pairs[-1][1]))
-    return pairs, across
+        free[-1] = False
+    unpaired: list[_Token] = []
+    for i, run in enumerate(runs):
+        if not free[i]:
+            continue
+        if i > 0 and _REASON_GAP_RE.search(folded[runs[i - 1][-1].end : run[0].start]):
+            continue
+        unpaired.extend(run)
+    return pairs, across, unpaired
 
 
 def _named_days(tokens: list[_Token], lang: MinaLanguage, now: datetime) -> dict[str, str | None]:
