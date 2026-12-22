@@ -1038,4 +1038,4 @@ def test_201st_availability_window_returns_clarification_instead_of_invalid_payl
     )
     assert all(a.kind != "set_availability" for a in result.actions)
     assert result.clarification is not None
-    assert "200" in result.clarification
+    assert "201" in result.clarification and "200" in result.clarification

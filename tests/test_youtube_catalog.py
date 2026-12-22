@@ -759,7 +759,7 @@ def test_load_channels_warns_on_malformed_entries_and_rejects_bool_max_videos(tm
 
 
 def test_youtube_pagination_stops_on_repeated_page_token_and_page_cap():
-    from app.catalog.connectors.youtube import MAX_PLAYLIST_LIST_PAGES
+    from app.catalog.connectors.youtube import MAX_LIST_PAGES
 
     class LoopingClient:
         def __init__(self):
@@ -793,7 +793,7 @@ def test_youtube_pagination_stops_on_repeated_page_token_and_page_cap():
     connector = YouTubeCatalogConnector(provider, api_key="k", client=loop_client, channels=[ch])
     list(connector.fetch(["ds"]))
     assert loop_client.playlist_calls == 2
-    assert loop_client.item_calls <= 2
+    assert loop_client.item_calls == 2
 
     class EndlessPlaylistsClient(LoopingClient):
         def get(self, url, *, params, headers=None):
@@ -808,4 +808,4 @@ def test_youtube_pagination_stops_on_repeated_page_token_and_page_cap():
     endless_client = EndlessPlaylistsClient()
     connector2 = YouTubeCatalogConnector(provider, api_key="k", client=endless_client, channels=[ch])
     list(connector2.fetch(["ds"]))
-    assert endless_client.playlist_calls == MAX_PLAYLIST_LIST_PAGES
+    assert endless_client.playlist_calls == MAX_LIST_PAGES

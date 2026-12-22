@@ -16,6 +16,8 @@ from pydantic import (
     model_validator,
 )
 
+from app.companion.actions import MAX_AVAILABILITY_WINDOWS
+
 
 def to_utc(value: datetime):
     return value.astimezone(UTC)
@@ -260,7 +262,7 @@ class TimeRange(Input):
 
 
 class AvailabilityPut(Input):
-    windows: list[TimeRange] = Field(max_length=200)
+    windows: list[TimeRange] = Field(max_length=MAX_AVAILABILITY_WINDOWS)
     # Extending free time: keep the planned sessions that still fit the new windows (#581).
     keep_sessions: bool = False
 
@@ -439,7 +441,7 @@ class AvailabilityWindowPayload(Output):
 
 
 class SetAvailabilityActionPayload(Output):
-    windows: list[AvailabilityWindowPayload] = Field(max_length=200)
+    windows: list[AvailabilityWindowPayload] = Field(max_length=MAX_AVAILABILITY_WINDOWS)
     keep_sessions: bool = False
 
 

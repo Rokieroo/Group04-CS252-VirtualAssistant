@@ -96,6 +96,8 @@ def test_placeholder_choices():
     assert has_placeholder_choice(["Stack", "Queue", "??"])
     assert has_placeholder_choice(["Stack", "Queue", "…"])
     assert has_placeholder_choice(["Stack", "Queue", "Đáp án khác"])
+    assert has_placeholder_choice(["Stack", "Queue", "Other option"])
+    assert has_placeholder_choice(["Stack", "Queue", "Another answer"])
     assert not has_placeholder_choice(["Stack", "Queue", "Priority queue"])
 
 
@@ -123,6 +125,10 @@ def test_legitimate_cs_sql_math_k12_choices_accepted():
 def test_weak_prompt_detection():
     assert is_weak_prompt("What is it?")
     assert is_weak_prompt("<b>What is it?</b>")
+    assert is_weak_prompt('<span class="q">What is it?</span><br/>')
+    assert not is_weak_prompt("Is x < y or y > z?")
+    assert not is_weak_prompt("Does a < b mean b > a?")
+    assert not is_weak_prompt("What does Map<String, Integer> map?")
     assert is_weak_prompt("Define LIFO")
     assert is_weak_prompt("  Short?  ")
     assert not is_weak_prompt("Which ordering rule does a stack follow?")

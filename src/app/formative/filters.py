@@ -208,7 +208,7 @@ _POSITION_CHOICE_RE = re.compile(
 _PLACEHOLDER_CHOICE_RE = re.compile(
     r"^\s*(?:"
     r"n/a|n\.a\.|not\s+applicable|tbd|todo"
-    r"|option\s*[a-d1-4]|choice\s*[a-d1-4]"
+    r"|option\s*[a-d1-4]|choice\s*[a-d1-4]|(?:an)?other\s+(?:option|choice|answer)"
     r"|đáp\s+án\s+(?:khác|[a-d1-4])|phương\s+án\s+(?:khác|[a-d1-4])"
     r"|(?:\.{2,}|-{2,}|_{2,}|\?{2,}|…+)"
     r")\s*[.!?]?\s*$",
@@ -271,13 +271,18 @@ def has_position_dependent_choice(choices: Sequence[str]) -> bool:
     return any(is_all_or_none_choice(c) for c in choices)
 
 
-_SIMPLE_HTML_TAG_RE = re.compile(r"<[^>]+>")
+# Only real markup: "x < y or y > z" and "Map<String, Integer>" are part of the question.
+_HTML_TAG_RE = re.compile(
+    r"</?(?:a|b|br|code|div|em|h[1-6]|i|img|li|ol|p|pre|span|strong|sub|sup|u|ul)"
+    r"(?:\s+[\w-]+\s*=[^<>]*)?\s*/?>",
+    re.IGNORECASE,
+)
 
 
 def is_weak_prompt(prompt: str, *, min_words: int = 4) -> bool:
     """True when a prompt is too short or terse to assess real understanding."""
     cleaned = unicodedata.normalize("NFKC", prompt or "")
-    cleaned = _SIMPLE_HTML_TAG_RE.sub(" ", cleaned)
+    cleaned = _HTML_TAG_RE.sub(" ", cleaned)
     cleaned = " ".join(cleaned.split())
     if len(cleaned) < 15:
         return True
