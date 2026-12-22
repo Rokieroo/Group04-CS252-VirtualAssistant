@@ -162,7 +162,7 @@ def _progress_note(snapshot: dict | None, language: MinaLanguage) -> str:
         done = " (đã xong)" if language == "vi" else " (done)"
         word = "lúc" if language == "vi" else "at"
         items = ", ".join(
-            f"{item['title']} {word} {item['local_time']}"
+            f"{item.get('title', '')} {word} {item.get('local_time', '')}".strip()
             + (done if item.get("status") == "completed" else "")
             for item in today[:3]
         )
