@@ -100,6 +100,7 @@ def parse_companion_actions(
     working_availability: list[Interval] = list(initial_availability)
     availability_diffs: list[ActionDiff] = []
     availability_any_remove = False
+    too_many_slots = False
 
     for clause in split_clauses(cleaned):
         folded = fold_text(clause)
@@ -123,14 +124,8 @@ def parse_companion_actions(
             clarifications,
         )
 
-        slots = expand_time_slots(clause, lang)
-        if len(slots) > MAX_SLOTS:
-            clarifications.append(
-                f"Mình chỉ nhận tối đa {MAX_SLOTS} khung giờ một lần. Bạn chia nhỏ yêu cầu giúp mình nhé."
-                if lang == "vi"
-                else f"I can take up to {MAX_SLOTS} time slots at once. Please split your request."
-            )
-            slots = []
+        slots = expand_time_slots(clause, lang, local_dt)
+        too_many_slots = too_many_slots or len(slots) > MAX_SLOTS
         for slot in slots:
             slot_folded = fold_text(slot)
             working_availability, avail_changed, was_remove = apply_availability_clause(
@@ -154,6 +149,16 @@ def parse_companion_actions(
         replan_win = collect_replan_window(folded, local_dt, zone)
         if replan_win is not None:
             replan_windows.append(replan_win)
+
+    if too_many_slots or len(other_actions) + len(availability_diffs) > MAX_SLOTS:
+        # The whole message counts, and none of its slots are kept: a partial list looks complete.
+        clarifications.append(
+            f"Mình chỉ nhận tối đa {MAX_SLOTS} khung giờ một lần. Bạn chia nhỏ yêu cầu giúp mình nhé."
+            if lang == "vi"
+            else f"I can take up to {MAX_SLOTS} time slots at once. Please split your request."
+        )
+        other_actions.clear()
+        availability_diffs.clear()
 
     actions: list[CompanionAction] = []
     if pref_payload:

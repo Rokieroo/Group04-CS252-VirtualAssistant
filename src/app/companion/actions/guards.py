@@ -223,7 +223,8 @@ AVAIL_ADD_RE = re.compile(
     rf"{_VI_SELF_PRONOUN}\s+ranh\b|"
     r"(?:add|set|include|mark)\s+(?:a\s+|my\s+|some\s+)?(?:free\s+(?:time|slot|window)|availability(?:\s+(?:window|slot|time))?|available\s+(?:time|slot|hours?))|"
     r"(?:i m|i am|im)\s+available\b|"
-    r"(?:i m|i am|im)\s+free\b(?=.*\d)"
+    # Only with a time ("9am", "14h", "9 to 11", "9 00"), not "free to do problem 2".
+    r"(?:i m|i am|im)\s+free\b(?=.{0,200}?(?<!\d)\d{1,2}(?:\s*(?:am|pm|h\d*)\b|\s(?:to\s|until\s)?\d))"
     r")\b"
 )
 

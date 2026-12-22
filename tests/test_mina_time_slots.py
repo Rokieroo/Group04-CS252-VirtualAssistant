@@ -1,0 +1,158 @@
+"""Every day and time named in one message to Mina becomes its own slot (#613)."""
+
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from app.companion import CurrentSettings, parse_companion_actions
+from app.companion.actions.time_slots import MAX_SLOTS, expand_time_slots
+
+ZONE = ZoneInfo("Asia/Ho_Chi_Minh")
+NOW = datetime(2026, 12, 22, 9, tzinfo=ZONE)  # a Tuesday
+TUE, WED, THU, FRI, SAT, SUN, MON, _, WED2 = (f"2026-12-{day}" for day in range(22, 31))
+
+
+def _parse(message: str):
+    settings = CurrentSettings(
+        language="vi", personality="warm", weekly_reminder=True, guide_enabled=True,
+        weekly_hours=8, max_daily_minutes=120, account_level="university", availability=(),
+    )
+    return parse_companion_actions(message, settings, NOW, "Asia/Ho_Chi_Minh")
+
+
+def _slots(message: str) -> list[tuple[str, str, str]]:
+    """Every (kind, start, end) proposed on Tuesday 2026-12-22 09:00, in local time."""
+
+    def local(value: str) -> str:
+        return f"{datetime.fromisoformat(value).astimezone(ZONE):%Y-%m-%d %H}"
+
+    return sorted(
+        ("busy" if action.kind == "add_busy_block" else "free", local(w["starts_at"]), local(w["ends_at"]))
+        for action in _parse(message).actions
+        if action.kind in ("add_busy_block", "set_availability")
+        for w in action.payload.get("windows", [action.payload])
+    )
+
+
+@pytest.mark.parametrize(("message", "kind", "days", "hours"), [
+    ("mình bận thứ 7 và chủ nhật từ 8h đến 10h", "busy", [SAT, SUN], ("08", "10")),
+    ("mình bận từ 8h đến 10h thứ 7 và chủ nhật", "busy", [SAT, SUN], ("08", "10")),
+    ("mình bận thứ 7 từ 8h đến 10h và chủ nhật", "busy", [SAT, SUN], ("08", "10")),
+    ("thứ 7 và chủ nhật mình bận từ 8h đến 10h", "busy", [SAT, SUN], ("08", "10")),
+    ("tối thứ 3 và tối thứ 5 mình bận từ 19h đến 21h", "busy", [TUE, THU], ("19", "21")),
+    ("mình bận tối thứ 3 và thứ 5 từ 7 đến 9 giờ", "busy", [TUE, THU], ("19", "21")),
+    ("mình bận thứ 3, 5 và 7 từ 19h đến 21h", "busy", [TUE, THU, SAT], ("19", "21")),
+    ("mình bận thứ 4 đến thứ 6 từ 8h đến 11h", "busy", [WED, THU, FRI], ("08", "11")),
+    ("mình bận mai và thứ 5 từ 8h đến 10h", "busy", [WED, THU], ("08", "10")),
+    ("mình bận ngày 25 và 26/12 từ 8h đến 10h", "busy", [FRI, SAT], ("08", "10")),
+    ("I'm busy Saturday and Sunday 8am to 10am", "busy", [SAT, SUN], ("08", "10")),
+    ("I'm busy Dec 25 and 26 from 8am to 10am", "busy", [FRI, SAT], ("08", "10")),
+    ("I'm free tomorrow 9am-11am", "free", [WED], ("09", "11")),
+    # One day named twice, and a day that is only the reason, are not extra slots.
+    ("mình bận thứ 7 26/12 từ 8h đến 10h", "busy", [SAT], ("08", "10")),
+    ("I'm busy Saturday, Dec 26 from 8am to 10am", "busy", [SAT], ("08", "10")),
+    ("mình bận thứ 5 từ 19h đến 21h vì chủ nhật thi", "busy", [THU], ("19", "21")),
+    ("mình bận thứ 7 và thứ 7 từ 8h đến 10h", "busy", [SAT], ("08", "10")),
+    ("mình bận thứ 5 đến thứ 5 từ 8h đến 10h", "busy", [THU], ("08", "10")),
+    # The month or "thứ" said once counts for every day of the list.
+    ("mình bận ngày 25, 26 và 27/12 từ 8h đến 10h", "busy", [FRI, SAT, SUN], ("08", "10")),
+    ("mình bận ngày 25, 26 và 27 tháng 12 từ 8h đến 10h", "busy", [FRI, SAT, SUN], ("08", "10")),
+    ("mình bận ngày 25/12 và 26 từ 8h đến 10h", "busy", [FRI, SAT], ("08", "10")),
+    ("I'm busy Dec 25, 26 and 27 from 8am to 10am", "busy", [FRI, SAT, SUN], ("08", "10")),
+    ("I'm busy Dec 25-27 from 8am to 10am", "busy", [FRI, SAT, SUN], ("08", "10")),
+    ("mình bận 25/12 đến 27/12 từ 8h đến 10h", "busy", [FRI, SAT, SUN], ("08", "10")),
+    ("mình bận từ mai đến thứ 6 từ 8h đến 10h", "busy", [WED, THU, FRI], ("08", "10")),
+    ("I'm busy Dec 25 and 26, 2027 from 8am to 10am", "busy", ["2027-12-25", "2027-12-26"], ("08", "10")),
+    ("mình bận 31/12 đến 2/1 từ 8h đến 10h", "busy", ["2026-12-31", "2027-01-01", "2027-01-02"], ("08", "10")),
+    ("mình bận thứ 2 - 4 - 6 từ 8h đến 10h", "busy", [WED, FRI, MON], ("08", "10")),
+    ("mình bận thứ 4-5, 7 từ 8h đến 10h", "busy", [WED, THU, SAT], ("08", "10")),
+    # Past Sunday the range goes on into Monday.
+    ("mình bận thứ 7 đến thứ 2 từ 8h đến 10h", "busy", [SAT, SUN, MON], ("08", "10")),
+    ("I'm busy next Monday and Wednesday from 8am to 10am", "busy", [MON, WED2], ("08", "10")),
+    ("mình bận thứ 5 và thứ 6 tuần này từ 8h đến 10h", "busy", [THU, FRI], ("08", "10")),
+    ("mình bận thứ 2 và thứ 4 tuần tới từ 8h tới 10h", "busy", [MON, WED2], ("08", "10")),
+    # A number after the day is a time when no other time is given.
+    ("mình bận thứ 5, 5-7 tối", "busy", [THU], ("17", "19")),
+])
+def test_every_day_in_a_message_gets_its_slot(message, kind, days, hours):
+    assert _slots(message) == [(kind, f"{day} {hours[0]}", f"{day} {hours[1]}") for day in days]
+
+
+@pytest.mark.parametrize(("message", "expected"), [
+    ("mình rảnh sáng mai 9h-11h và chiều thứ 5 14h-16h",
+     [("free", f"{WED} 09", f"{WED} 11"), ("free", f"{THU} 14", f"{THU} 16")]),
+    ("mình bận tối thứ 3 từ 19h đến 21h và tối thứ 5 từ 20h đến 22h",
+     [("busy", f"{TUE} 19", f"{TUE} 21"), ("busy", f"{THU} 20", f"{THU} 22")]),
+    ("mình bận thứ 7 8h-10h và 14h-16h",
+     [("busy", f"{SAT} 08", f"{SAT} 10"), ("busy", f"{SAT} 14", f"{SAT} 16")]),
+    ("mình rảnh sáng mai 9h-11h và mình bận chiều thứ 5 14h-16h",
+     [("busy", f"{THU} 14", f"{THU} 16"), ("free", f"{WED} 09", f"{WED} 11")]),
+    ("mình bận từ 23h tối nay đến 1h sáng mai và tối thứ 5 19h-21h",
+     [("busy", f"{TUE} 23", f"{WED} 01"), ("busy", f"{THU} 19", f"{THU} 21")]),
+    ("đừng thêm lịch bận thứ 7 và chủ nhật 8h-10h", []),
+    # A second request needs no "mình" / "I'm".
+    ("mình bận thứ 2 từ 8h-10h, rảnh thứ 4 từ 14h-16h",
+     [("busy", f"{MON} 08", f"{MON} 10"), ("free", f"{WED} 14", f"{WED} 16")]),
+    ("mình rảnh thứ 2 8h-10h, thứ 4 bận 14h-16h",
+     [("busy", f"{WED} 14", f"{WED} 16"), ("free", f"{MON} 08", f"{MON} 10")]),
+    ("I'm busy Mon 8am-10am and free Wed 2pm-4pm",
+     [("busy", f"{MON} 08", f"{MON} 10"), ("free", f"{WED} 14", f"{WED} 16")]),
+    ("mình bận thứ 7 và chủ nhật 8h-10h nên xếp lại lịch giúp mình",
+     [("busy", f"{SAT} 08", f"{SAT} 10"), ("busy", f"{SUN} 08", f"{SUN} 10")]),
+    ("Nam bận thứ 7 và chủ nhật 8h-10h", []),
+    # A period word goes with the time it stands before, or else behind.
+    ("mình bận thứ 7 sáng 8-10h chiều 2-4h tối 7-9h",
+     [("busy", f"{SAT} 08", f"{SAT} 10"), ("busy", f"{SAT} 14", f"{SAT} 16"), ("busy", f"{SAT} 19", f"{SAT} 21")]),
+    ("mình bận thứ 7 sáng 8h-10h và chiều 2h-4h",
+     [("busy", f"{SAT} 08", f"{SAT} 10"), ("busy", f"{SAT} 14", f"{SAT} 16")]),
+    ("mình bận thứ 7 8h-10h sáng 2h-4h chiều",
+     [("busy", f"{SAT} 08", f"{SAT} 10"), ("busy", f"{SAT} 14", f"{SAT} 16")]),
+    ("I'm busy Saturday 8-10 in the morning and 2-4 in the afternoon",
+     [("busy", f"{SAT} 08", f"{SAT} 10"), ("busy", f"{SAT} 14", f"{SAT} 16")]),
+    ("mình bận 8h-10h thứ 7 và chủ nhật 14h-16h",
+     [("busy", f"{SAT} 08", f"{SAT} 10"), ("busy", f"{SUN} 14", f"{SUN} 16")]),
+    ("mình bận 8h-10h thứ 5 đến thứ 6 và 14h-16h",
+     [("busy", f"{THU} 08", f"{THU} 10"), ("busy", f"{THU} 14", f"{THU} 16"),
+      ("busy", f"{FRI} 08", f"{FRI} 10"), ("busy", f"{FRI} 14", f"{FRI} 16")]),
+])
+def test_each_slot_keeps_its_own_time_and_kind(message, expected):
+    assert _slots(message) == expected
+
+
+def test_a_day_without_a_clear_month_is_asked_for():
+    result = _parse("mình bận ngày 30 và 2/1 từ 8h đến 10h")
+    assert [action.payload["starts_at"] for action in result.actions] == ["2027-01-02T01:00:00Z"]
+    assert "ngày nào" in result.clarification
+
+
+def test_too_many_slots_are_asked_for_in_parts():
+    ranges = ", ".join(f"{hour}h-{hour + 1}h" for hour in (6, 8, 10))
+    assert _slots(f"mình bận thứ 2 đến thứ 6 {ranges}") == []
+
+
+def test_the_slot_limit_counts_the_whole_message():
+    week = "mình bận thứ 2 đến chủ nhật"
+    assert len(_slots(f"{week} 10h-11h. {week} 12h-13h.")) == MAX_SLOTS
+    result = _parse(f"{week} 6h-7h, 8h-9h. {week} 10h-11h, 12h-13h.")
+    assert result.actions == ()
+    assert str(MAX_SLOTS) in result.clarification
+
+
+def test_a_pasted_timetable_is_not_a_request():
+    timetable = "Lớp A học thứ 2 đến thứ 6 7h-9h, 9h-11h, 13h-15h"
+    assert expand_time_slots(timetable, "vi", NOW) == [timetable]
+
+
+@pytest.mark.parametrize("reason", ["problem 2", "2 hard problems"])
+def test_free_needs_a_time_not_just_a_number(reason):
+    result = _parse(f"I'm free tomorrow to practice {reason}")
+    assert result.actions == () and result.clarification is None
+
+
+@pytest.mark.parametrize("message", [
+    "mình bận 8h-10h " + "t2|" * 1050,
+    "mình bận " + "thứ 2, " * 550 + "8h-10h",
+])
+def test_a_day_repeated_up_to_the_message_limit_is_one_slot(message):
+    assert _slots(message) == [("busy", f"{MON} 08", f"{MON} 10")]
