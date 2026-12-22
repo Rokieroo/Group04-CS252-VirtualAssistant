@@ -43,6 +43,7 @@ from app.llm import (
 
 from .catalog_models import Concept, ExerciseAttempt, Item, Placement, PointerReview
 from .dependencies import DB, CurrentUser
+from .llm_usage import track_llm_usage
 from .material_repository import delete_material, enqueue_mapping
 from .models import (
     Course,
@@ -60,7 +61,6 @@ from .models import (
     Source,
     Task,
 )
-from .llm_usage import track_llm_usage
 from .rate_limit import (
     CONCEPTS_PROPOSE_PER_DAY,
     CONCEPTS_PROPOSE_PER_MINUTE,
