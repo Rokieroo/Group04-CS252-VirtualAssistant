@@ -700,3 +700,50 @@ def test_feedback_does_not_return_reserve_with_stale_cached_provenance(
     )
     assert result.status_code == 200, result.text
     assert result.json()["replacement"] is None
+
+
+def test_dislike_does_not_mutate_shared_search_cache_and_cycles_reserves(
+    client, headers, sessions
+):
+    from assistant.backend.cache import cached_search
+    from assistant.backend.models import Course, RoadmapNode
+    from assistant.backend.resources import search_signature
+
+    user_id = client.get("/api/v1/me", headers=headers).json()["id"]
+    course_id, _, node_id, _ = setup_course_and_roadmap(sessions, user_id)
+    job = client.post(
+        f"/api/v1/roadmap-nodes/{node_id}/resources:search", headers=headers
+    ).json()["run_id"]
+    assert jobs.run_once(sessions, NOW) == job
+    verify_test_catalog(sessions, node_id)
+
+    with sessions() as db:
+        node = db.get(RoadmapNode, node_id)
+        course = db.get(Course, course_id)
+        sig = search_signature(db, node, course)
+        cache_before = cached_search(db, sig, NOW)
+
+    shown = client.get(
+        f"/api/v1/roadmap-nodes/{node_id}/resources", headers=headers
+    ).json()["resources"]
+    assert len(shown) == 5
+
+    r1 = client.post(
+        f"/api/v1/resources/{shown[0]['id']}/feedback",
+        headers=headers,
+        json={"node_id": node_id, "helpful": False, "reason": "wrong_level"},
+    )
+    r2 = client.post(
+        f"/api/v1/resources/{shown[1]['id']}/feedback",
+        headers=headers,
+        json={"node_id": node_id, "helpful": False, "reason": "wrong_level"},
+    )
+    assert r1.status_code == 200 and r2.status_code == 200
+    rep1, rep2 = r1.json()["replacement"], r2.json()["replacement"]
+    assert rep1 is not None and rep2 is not None
+    assert rep1["id"] != rep2["id"]
+    assert {rep1["id"], rep2["id"]}.isdisjoint({r["id"] for r in shown})
+
+    with sessions() as db:
+        cache_after = cached_search(db, sig, NOW)
+    assert cache_after == cache_before
