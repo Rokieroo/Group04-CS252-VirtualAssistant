@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import itertools
 import re
+import unicodedata
 from collections.abc import Sequence
 
 from app.syllabus.anchors import SYLLABUS_HEADING
@@ -114,12 +115,14 @@ _LONE_COURSE_LABELS = {
     ),
 }
 # "1.1. Tên học phần: Tin 1": forms number their labels, and print several on one line
-# ("2. Mã học phần: 8203307 3. Khối lượng: 2") or in one row ("CS163 | Credits: 4").
+# ("2. Mã học phần: 8203307 3. Khối lượng: 2").
 _SECTION_NUMBER = re.compile(r"^\d+(?:\.\d+)*\.?\s+(?=\D)")
 _NEXT_LABEL = re.compile(
-    r"\|.*|\s(?:\d+\.\s+(?:mã|tên|số tín chỉ|khối lượng|trình độ|loại)\b[^:]*|course id\s*):.*",
+    r"\s+(?=(?:\d+\.)+\d*\s+(?:mã|tên|số tín chỉ|khối lượng|trình độ|loại)\b[^:]*:)",
     re.IGNORECASE,
 )
+# A value ends at the next table cell ("CS163 | Credits: 4") or at an unnumbered "Course ID:".
+_VALUE_END = re.compile(r"\||\scourse id\s*:", re.IGNORECASE)
 # A document titled "ĐỀ CƯƠNG HỌC PHẦN" or "Syllabus" names its course on the next line.
 _BARE_SYLLABUS_HEADING = re.compile(
     r"\W*(?:(?:course\s+)?syllabus|đề\s+cương(?:\s+chi\s+tiết)?(?:\s+(?:môn\s+học|học\s+phần))?)\W*",
@@ -128,10 +131,13 @@ _BARE_SYLLABUS_HEADING = re.compile(
 _CODED_TITLE = re.compile(r"([A-Z]{2,6}[- ]?\d{3,5}[A-Z]?)\s*[:–—-]\s*(.+)")
 # Letterhead, terms, people and section headings; "Khoa học dữ liệu" is a subject, not a faculty.
 _NOT_A_TITLE = re.compile(
-    r"\W|\d|.*[:|@]|.*\bph\.?d\b|(?:cộng h[òo][àa]|độc lập|bộ giáo dục|trường|khoa(?!\s+học\b)|bộ môn"
+    # A symbol, a number (not "3D Graphics"), or a numbered heading: "1.2. …", "II. …", "A) …".
+    r"\W|\d(?!D\b)|(?:[IVX]+|[A-Z])[.)]\s|.*[:|@]"
+    r"|.*\b(?:ph\.?d|dr|prof|department|(?:fall|spring|summer|winter)\s+\d{4})\b"
+    r"|(?:cộng h[òo][àa]|độc lập|bộ giáo dục|trường|khoa(?!\s+học\b)|bộ môn"
     r"|đại học|học kỳ|năm học|thông tin chung|mô tả|mục tiêu|mục lục|gs|pgs|ts|ths"
-    r"|university|college|department|faculty|school|fall|spring|summer|winter|semester|term"
-    r"|instructor|dr|prof|course|overview|general information|table of contents|introduction$)\b",
+    r"|university|college|faculty|school|fall|spring|summer|winter|semester|term"
+    r"|instructor|about this|course|overview|general information|table of contents|introduction$)\b",
     re.IGNORECASE,
 )
 _ASSESSMENT_HINT = re.compile(
@@ -657,6 +663,7 @@ def _course_under_heading(pages: list[str]) -> dict:
 
 def _line_extract(pages: list[str]) -> dict:
     """Conservative offline fallback for explicitly labelled lines; no invented rows."""
+    pages = [unicodedata.normalize("NFC", page) for page in pages]  # some PDFs split accents off
     data: dict = {"course": {}, "outcomes": [], "weeks": [], "assessments": [], "textbooks": []}
     labels = {
         "code": r"(?:course code|course id|mã (?:môn|học phần|ngành))" + _LABEL_END + r"(.+)",
@@ -765,19 +772,20 @@ def _line_extract(pages: list[str]) -> dict:
                         continue
 
             matched_course = False
-            labelled = _SECTION_NUMBER.sub("", field_line)
-            for field, pattern in labels.items():
-                match = re.fullmatch(
-                    pattern + (r".*" if field == "credits" else ""),
-                    labelled,
-                    re.IGNORECASE,
-                )
-                if match and field not in data["course"]:
-                    value = next(group for group in match.groups() if group)
-                    value = _NEXT_LABEL.sub("", value).strip()
-                    if value:
-                        data["course"][field] = {"value": value, "source_page": page}
-                        matched_course = True
+            for part in _NEXT_LABEL.split(field_line):
+                labelled = _SECTION_NUMBER.sub("", part)
+                for field, pattern in labels.items():
+                    match = re.fullmatch(
+                        pattern + (r".*" if field == "credits" else ""),
+                        labelled,
+                        re.IGNORECASE,
+                    )
+                    if match and field not in data["course"]:
+                        value = next(group for group in match.groups() if group)
+                        value = _VALUE_END.split(value)[0].strip()
+                        if value:
+                            data["course"][field] = {"value": value, "source_page": page}
+                            matched_course = True
             if not matched_course and "|" not in field_line:
                 for field, lone_pattern in _LONE_COURSE_LABELS.items():
                     if field not in data["course"] and lone_pattern.fullmatch(labelled):

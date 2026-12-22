@@ -338,7 +338,9 @@ it("lets the learner fix estimated weeks, then builds the first roadmap from the
   let built = false;
   let posted: { parsed: { course: Record<string, { value: string }>; weeks: { estimated?: boolean }[] } } | null = null;
   let generatedFrom: unknown = null;
+  let coursesReloaded = false;
   const api = base((m, p, b) => {
+    if (m === "GET" && p === "/courses") coursesReloaded = posted !== null;
     if (p === "/courses/c1/roadmaps") return built ? [roadmap] : [];
     if (m === "POST" && p === "/courses/c1/syllabus") {
       posted = b as typeof posted;
@@ -367,6 +369,8 @@ it("lets the learner fix estimated weeks, then builds the first roadmap from the
   await waitFor(() => expect(posted).not.toBeNull());
   expect(posted!.parsed.weeks.map((w) => w.estimated)).toEqual([false, true]);
   expect(posted!.parsed.course.term_start.value).toBe("2025-01-06");
+  // The server may have renamed the course after its subject, so the list is read again.
+  await waitFor(() => expect(coursesReloaded).toBe(true));
   // No roadmap yet: a build action instead of a dead-end "Go to roadmap".
   fireEvent.click(await screen.findByRole("button", { name: "Build roadmap" }));
   await waitFor(() => expect(location.hash).toBe("#roadmap/c1"));

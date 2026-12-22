@@ -4,10 +4,12 @@ import { BackendError, call, installSampleTransport, session } from "../../../ap
 import type { SyllabusDraft } from "../../../api/core";
 import type { Course } from "../../data/AppData";
 import snapshot from "../../../demo-data/course.json";
+import fileNames from "../../../../../tests/fixtures/course_naming.json";
 import { buildKey, forgetBuildKey, generateRoadmap } from "../../data/generate";
 import { draftKey, dropDraft, keepDraft, readDraft } from "./drafts";
 import {
   bindSession,
+  courseNaming,
   describeProblem,
   detectKind,
   detectLevelMismatch,
@@ -410,6 +412,10 @@ describe("5-digit course codes and syllabus_too_long (bugs 3 & 4)", () => {
 });
 
 describe("syncing parsed course title and code (bug 7)", () => {
+  it.each(fileNames)("names a course after the file $file, as the server expects", ({ file, title }) => {
+    expect(courseNaming(new File(["x"], file)).title).toBe(title);
+  });
+
   const parsed = {
     course: { title: { value: "Operating Systems", source_page: 1 }, code: { value: "CS333", source_page: 1 } },
     outcomes: [],

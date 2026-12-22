@@ -10,7 +10,6 @@ import unicodedata
 from collections.abc import Callable
 from dataclasses import asdict
 from datetime import UTC, datetime
-from pathlib import PurePath
 from typing import TypeVar
 
 from fastapi import APIRouter, HTTPException, Request
@@ -77,6 +76,7 @@ from .rate_limit import (
 )
 from .routes_courses import owned_course
 from .schemas import (
+    MAX_TITLE_CHARS,
     SyllabusDraftConfirmIn,
     SyllabusDraftConfirmOut,
     SyllabusDraftIn,
@@ -352,12 +352,16 @@ def _append_manual_rows(
 
 
 def _named_after_file(course: Course, file_name: str) -> bool:
-    """True while the course still has the name the UI made from its file (courseNaming)."""
+    """True while the course still has the name the UI made from its file.
 
-    def plain(name: str) -> str:
-        return re.sub(r"[\s_.-]+", " ", unicodedata.normalize("NFC", name)).strip().casefold()
-
-    return bool(file_name) and plain(course.title) == plain(PurePath(file_name).stem)
+    Same rule as courseNaming in ui/src/night/screens/entry/pipeline.ts; both are tested on
+    tests/fixtures/course_naming.json.
+    """
+    base = re.sub(r"[\s_.-]+", " ", re.sub(r"\.[^.]+$", "", file_name)).strip() or "New course"
+    name = base[:118] + "…" if len(base) > 120 else base
+    return bool(file_name) and (
+        unicodedata.normalize("NFC", course.title) == unicodedata.normalize("NFC", name)
+    )
 
 
 def _apply_course_info(
@@ -495,6 +499,7 @@ def _save_syllabus(
         and "course_info" not in data.model_fields_set
     )
     if blocks.course_info is not None and writes_course_info:
+        file_named = course is not None and _named_after_file(course, parsed_file)
         info = _apply_course_info(
             db,
             course_id,
@@ -505,8 +510,11 @@ def _save_syllabus(
             preserve=preserve_course_info,
         )
         # A name the learner chose stays; a file name gives way to the subject's name.
-        if course is not None and info.title and _named_after_file(course, parsed_file):
-            course.title = info.title
+        if file_named:
+            if info.title == course.title:  # an earlier save had only the file's name to store
+                info.title = blocks.course_info.title or info.title
+            if len(info.title) <= MAX_TITLE_CHARS:  # longer is a misread line, not a name
+                course.title = info.title
     elif info is None and course is not None:
         info = CourseInfo(
             course_id=course_id,

@@ -275,14 +275,14 @@ export default function Syllabus({ arg }: { arg?: string }) {
       }
       const next = await liveCoreService.confirm({ ...cleaned, course_id: draft.course_id ?? courseId });
       // The course name follows the header only where the learner changed it (best effort).
-      const renamed = await renameCourse(
+      await renameCourse(
         { id: courseId, title: courseLabel?.title, code: courseLabel?.code },
         {
           title: edited.has("course.title") ? draft.course?.title?.value : "",
           code: edited.has("course.code") ? draft.course?.code?.value : "",
         },
       ).catch(() => null);
-      if (renamed || isAiDraftCourse) await reloadCourses();
+      await reloadCourses(); // saving can also change the course's name, code or language
       setDraft(normalizeDraft(next));
       dropDraft(courseId);
       setEdited(new Set());
