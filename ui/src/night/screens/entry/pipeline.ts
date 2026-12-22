@@ -268,7 +268,8 @@ export async function runCoursePipeline(
     throw e;
   }
 
-  if (createdHere) {
+  // Also on a retry or an update: a course still named after its file takes the subject's name.
+  if (course.title === title) {
     try {
       guard.check();
       const renamed = await renameCourse(course, { title: draft.course?.title?.value, code: draft.course?.code?.value });

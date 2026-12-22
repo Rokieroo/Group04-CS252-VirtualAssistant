@@ -8,11 +8,13 @@ import sys
 from collections.abc import Callable
 from dataclasses import asdict
 from datetime import UTC, datetime
+from pathlib import PurePath
 from typing import TypeVar
 
 from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy import delete, select, update
 
+from app.concepts import comparison_key
 from app.ingest import InvalidDocument, TextFormat
 from app.language import infer_syllabus_language
 from app.llm import (
@@ -348,6 +350,11 @@ def _append_manual_rows(
             seen.add(key)
 
 
+def _named_after_file(course: Course, file_name: str) -> bool:
+    """True while the course still has the name it was created with: its file's name."""
+    return bool(file_name) and comparison_key(course.title) == comparison_key(PurePath(file_name).stem)
+
+
 def _apply_course_info(
     db,
     course_id: str,
@@ -460,6 +467,9 @@ def _save_syllabus(
     if blocks.guidance_message is not None:
         syllabus.guidance_message = blocks.guidance_message
 
+    parsed_file = (
+        str(data.parsed.get("file_name") or "").strip() if isinstance(data.parsed, dict) else ""
+    )
     course = db.get(Course, course_id)
     previous_course_language = course.language if course is not None else None
     info = db.get(CourseInfo, course_id)
@@ -489,6 +499,9 @@ def _save_syllabus(
             blocks.course_info,
             preserve=preserve_course_info,
         )
+        # A name the learner chose stays; a file name gives way to the subject's name.
+        if course is not None and blocks.course_info.title and _named_after_file(course, parsed_file):
+            course.title = blocks.course_info.title
     elif info is None and course is not None:
         info = CourseInfo(
             course_id=course_id,
@@ -673,11 +686,6 @@ def _save_syllabus(
             tb_rows,
         )
     if course is not None and course.origin == "ai_draft" and "parsed" in data.model_fields_set:
-        parsed_file = (
-            str(data.parsed.get("file_name") or "").strip()
-            if isinstance(data.parsed, dict)
-            else ""
-        )
         has_content = isinstance(data.parsed, dict) and bool(
             data.parsed.get("weeks") or data.parsed.get("outcomes")
         )

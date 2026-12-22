@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BackendError, call, installSampleTransport, session } from "../../../api/backend";
 import type { SyllabusDraft } from "../../../api/core";
+import type { Course } from "../../data/AppData";
 import snapshot from "../../../demo-data/course.json";
 import { buildKey, forgetBuildKey, generateRoadmap } from "../../data/generate";
 import { draftKey, dropDraft, keepDraft, readDraft } from "./drafts";
@@ -442,6 +443,36 @@ describe("syncing parsed course title and code (bug 7)", () => {
     expect(out.status).toBe("built");
     expect(patches).toEqual([{ title: "Operating Systems" }]);
     expect(out.course.title).toBe("Operating Systems");
+  });
+
+  it.each([
+    ["still named after its file", "syllabus", [{ title: "Operating Systems", code: "CS333" }]],
+    ["the learner named", "My OS class", []],
+  ])("on a retry, a course %s is handled right", async (_, title, expected) => {
+    const patches: unknown[] = [];
+    installSampleTransport(async (url, init = {}) => {
+      const p = new URL(url, "http://x").pathname.split("/api/v1")[1] ?? "";
+      const m = (init.method || "GET").toUpperCase();
+      if (p === "/courses/c9/sources") return Response.json({ file_name: "syllabus.txt", pages: 1 });
+      if (p === "/courses/c9/syllabus:parse")
+        return Response.json({ parsed, warnings: [], pages: 1, status: "draft", source_pages: { 1: "x" } });
+      if (m === "PATCH" && p === "/courses/c9") {
+        const body = JSON.parse(String(init.body));
+        patches.push(body);
+        return Response.json({ id: "c9", level: "university", ...body });
+      }
+      if (p === "/courses/c9/syllabus") return Response.json({ id: "s9" }, { status: 201 });
+      if (p === "/courses/c9/roadmaps") return Response.json([]);
+      if (p === "/courses/c9/roadmap:generate") return Response.json({ id: "r9", course_id: "c9", nodes: [] }, { status: 201 });
+      if (p === "/roadmaps/r9/edges") return Response.json([]);
+      return Response.json({ detail: "not_found" }, { status: 404 });
+    }, true);
+
+    const existing = { id: "c9", title, code: null, level: "university" } as Course;
+    const out = await runCoursePipeline(new File(["x"], "syllabus.txt", { type: "text/plain" }), { level: "university", existing }, () => {});
+    expect(out.status).toBe("built");
+    expect(patches).toEqual(expected);
+    expect(out.course.title).toBe(expected.length ? "Operating Systems" : title);
   });
 
   it("patches both title and code when code was missing, and survives a failed PATCH", async () => {
