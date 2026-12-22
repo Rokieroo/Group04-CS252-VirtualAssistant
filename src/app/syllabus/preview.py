@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import math
+import unicodedata
 from collections.abc import Callable
 
 from app.ingest.pdf import GARBLED_MIN as _GARBLED_MIN
@@ -208,6 +209,7 @@ def preview_syllabus(
     Provider errors propagate for the caller to retry; invalid JSON fails atomically.
     """
     _check_pages(pages)
+    pages = [unicodedata.normalize("NFC", page) for page in pages]  # some PDFs split accents off
     anchors = find_anchors(pages)
     offline_courses, offline_edges = extract_program_courses(pages)
     fallback = _line_extract(pages) if client is None else None

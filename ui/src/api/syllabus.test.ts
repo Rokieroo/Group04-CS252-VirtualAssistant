@@ -296,14 +296,15 @@ describe("#56 warning resolution", () => {
         "due_outside_weeks",
       ]),
     );
-    expect(
-      validateDraft({
-        ...valid(),
-        weeks: [{ week: 1, topics: ["A"], estimated: true }],
-        course: {},
-        assessments: [{ name: "Exam", weight: 100, due_week: 1 }],
-      }).map((w) => w.code),
-    ).toContain("unverified_estimate");
+    // Estimated weeks and an undated component are notices: they never stop Confirm (#328, #556).
+    const undated = validateDraft({
+      ...valid(),
+      weeks: [{ week: 1, topics: ["A"], estimated: true }],
+      course: {},
+      assessments: [{ name: "Attendance", weight: 100, due_week: null }],
+    });
+    expect(undated.map((w) => w.code)).toEqual(expect.arrayContaining(["unverified_estimate", "missing_due"]));
+    expect(undated.filter((w) => w.blocking)).toEqual([]);
     expect(
       validateDraft({
         ...valid(),

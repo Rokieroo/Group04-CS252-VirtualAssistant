@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import re
 from collections.abc import Sequence
 
@@ -112,6 +113,32 @@ _LONE_COURSE_LABELS = {
         re.IGNORECASE,
     ),
 }
+# "1.1. Tên học phần: Tin 1": forms number their labels, and print several on one line
+# ("2. Mã học phần: 8203307 3. Khối lượng: 2").
+_SECTION_NUMBER = re.compile(r"^\d+(?:\.\d+)*\.?\s+(?=\D)")
+_NEXT_LABEL = re.compile(
+    r"\s+(?=(?:\d+\.)+\d*\s+(?:mã|tên|số tín chỉ|khối lượng|trình độ|loại)\b[^:]*:)",
+    re.IGNORECASE,
+)
+# A value ends at the next table cell ("CS163 | Credits: 4") or at an unnumbered "Course ID:".
+_VALUE_END = re.compile(r"\||\scourse id\s*:", re.IGNORECASE)
+# A document titled "ĐỀ CƯƠNG HỌC PHẦN" or "Syllabus" names its course on the next line.
+_BARE_SYLLABUS_HEADING = re.compile(
+    r"\W*(?:(?:course\s+)?syllabus|đề\s+cương(?:\s+chi\s+tiết)?(?:\s+(?:môn\s+học|học\s+phần))?)\W*",
+    re.IGNORECASE,
+)
+_CODED_TITLE = re.compile(r"([A-Z]{2,6}[- ]?\d{3,5}[A-Z]?)\s*[:–—-]\s*(.+)")
+# Letterhead, terms, people and section headings; "Khoa học dữ liệu" is a subject, not a faculty.
+_NOT_A_TITLE = re.compile(
+    # A symbol, a number (not "3D Graphics"), or a numbered heading: "1.2. …", "II. …", "A) …".
+    r"\W|\d(?!D\b)|(?:[IVX]+|[A-Z])[.)]\s|.*[:|@]"
+    r"|.*\b(?:ph\.?d|dr|prof|department|(?:fall|spring|summer|winter)\s+\d{4})\b"
+    r"|(?:cộng h[òo][àa]|độc lập|bộ giáo dục|trường|khoa(?!\s+học\b)|bộ môn"
+    r"|đại học|học kỳ|năm học|thông tin chung|mô tả|mục tiêu|mục lục|gs|pgs|ts|ths"
+    r"|university|college|faculty|school|fall|spring|summer|winter|semester|term"
+    r"|instructor|about this|course|overview|general information|table of contents|introduction$)\b",
+    re.IGNORECASE,
+)
 _ASSESSMENT_HINT = re.compile(
     r"midterm|final|quiz|exam|homework|assignment|project|lab|test|rubric|attendance"
     r"|giữa\s*k[ỳì]|cuối\s*k[ỳì]|kiểm\s*tra|bài\s*tập|đồ\s*án|thực\s*hành|chuyên\s*cần",
@@ -615,6 +642,24 @@ def source_drop_warnings(
     return warnings
 
 
+def _course_under_heading(pages: list[str]) -> dict:
+    """The title, and the code before it, on the line under a bare syllabus heading."""
+    for page, content in enumerate(pages[:2], 1):
+        lines = [line.strip() for line in content.splitlines() if line.strip()][:15]
+        for heading, line in itertools.pairwise(lines):
+            if not _BARE_SYLLABUS_HEADING.fullmatch(heading):
+                continue
+            coded = _CODED_TITLE.fullmatch(line)
+            title = coded.group(2) if coded else line
+            if len(title) > 120 or _NOT_A_TITLE.match(title):
+                continue
+            found = {"title": {"value": title, "source_page": page}}
+            if coded:
+                found["code"] = {"value": coded.group(1), "source_page": page}
+            return found
+    return {}
+
+
 def _line_extract(pages: list[str]) -> dict:
     """Conservative offline fallback for explicitly labelled lines; no invented rows."""
     data: dict = {"course": {}, "outcomes": [], "weeks": [], "assessments": [], "textbooks": []}
@@ -725,19 +770,23 @@ def _line_extract(pages: list[str]) -> dict:
                         continue
 
             matched_course = False
-            for field, pattern in labels.items():
-                match = re.fullmatch(
-                    pattern + (r".*" if field == "credits" else ""),
-                    field_line,
-                    re.IGNORECASE,
-                )
-                if match and field not in data["course"]:
-                    value = next(group for group in match.groups() if group).strip()
-                    data["course"][field] = {"value": value, "source_page": page}
-                    matched_course = True
+            for part in _NEXT_LABEL.split(field_line):
+                labelled = _SECTION_NUMBER.sub("", part)
+                for field, pattern in labels.items():
+                    match = re.fullmatch(
+                        pattern + (r".*" if field == "credits" else ""),
+                        labelled,
+                        re.IGNORECASE,
+                    )
+                    if match and field not in data["course"]:
+                        value = next(group for group in match.groups() if group)
+                        value = _VALUE_END.split(value)[0].strip()
+                        if value:
+                            data["course"][field] = {"value": value, "source_page": page}
+                            matched_course = True
             if not matched_course and "|" not in field_line:
                 for field, lone_pattern in _LONE_COURSE_LABELS.items():
-                    if field not in data["course"] and lone_pattern.fullmatch(field_line):
+                    if field not in data["course"] and lone_pattern.fullmatch(labelled):
                         pending_course_field = field
                         label = None
                         matched_course = True
@@ -830,4 +879,6 @@ def _line_extract(pages: list[str]) -> dict:
             if match := next(filter(None, map(titled.match, content.splitlines())), None):
                 data["course"]["title"] = {"value": match.group(1), "source_page": page}
                 break
+    if "title" not in data["course"]:
+        data["course"] = _course_under_heading(pages) | data["course"]
     return data

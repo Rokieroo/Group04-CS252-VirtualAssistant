@@ -24,8 +24,9 @@ def to_utc(value: datetime):
 
 
 Timestamp = Annotated[AwareDatetime, AfterValidator(to_utc)]
+MAX_TITLE_CHARS = 200
 Title = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_TITLE_CHARS)
 ]
 Email = Annotated[
     str,

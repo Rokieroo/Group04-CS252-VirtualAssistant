@@ -89,7 +89,10 @@ export async function detectKind(file: File, chosen: Kind): Promise<Exclude<Kind
   }
 }
 
-/** A title and code for a new course, from the file name or the pasted goals. */
+/**
+ * A title and code for a new course, from the file name or the pasted goals. The server repeats the
+ * file rule (_named_after_file in routes_syllabus.py); both are tested on course_naming.json.
+ */
 export function courseNaming(input: File | string): { title: string; code: string | null } {
   if (typeof input === "string") {
     const first = input.split("\n").map((l) => l.trim()).find(Boolean) ?? "My goal";
@@ -268,7 +271,8 @@ export async function runCoursePipeline(
     throw e;
   }
 
-  if (createdHere) {
+  // Also on a retry or an update: a course still named after its file takes the subject's name.
+  if (course.title === title) {
     try {
       guard.check();
       const renamed = await renameCourse(course, { title: draft.course?.title?.value, code: draft.course?.code?.value });

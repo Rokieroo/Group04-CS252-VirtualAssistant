@@ -275,14 +275,14 @@ export default function Syllabus({ arg }: { arg?: string }) {
       }
       const next = await liveCoreService.confirm({ ...cleaned, course_id: draft.course_id ?? courseId });
       // The course name follows the header only where the learner changed it (best effort).
-      const renamed = await renameCourse(
+      await renameCourse(
         { id: courseId, title: courseLabel?.title, code: courseLabel?.code },
         {
           title: edited.has("course.title") ? draft.course?.title?.value : "",
           code: edited.has("course.code") ? draft.course?.code?.value : "",
         },
       ).catch(() => null);
-      if (renamed || isAiDraftCourse) await reloadCourses();
+      await reloadCourses(); // saving can also change the course's name, code or language
       setDraft(normalizeDraft(next));
       dropDraft(courseId);
       setEdited(new Set());
@@ -389,7 +389,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
   // Without the roadmap list there is no telling whether Build is safe: say so and offer a retry.
   const roadmapsFailed = confirmedSyllabus && !hasRoadmap && Boolean(roadmaps.error) && !roadmaps.loading;
 
-  // Estimated weeks need term dates (or an untick) before the validator lets Confirm through.
+  // Term dates let the validator check estimated weeks, so offer them when there are any.
   const courseField = (key: string) => String(draft.course?.[key]?.value ?? "");
   const setCourseField = (key: string, value: string) => {
     const courseInfo = { ...(draft.course ?? {}) };

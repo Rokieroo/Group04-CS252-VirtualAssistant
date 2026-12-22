@@ -453,6 +453,7 @@ const WARNING_VI: Record<string, string> = {
   unverified_estimate: "Hãy nhập ngày bắt đầu và kết thúc trong Thông tin môn học, hoặc bỏ chọn Tuần ước lượng.",
   assessment_empty: "Hãy nhập tên bài kiểm tra.",
   missing_due: "Bài kiểm tra chưa có tuần hoặc ngày.",
+  ungrounded_field: "Có thông tin không thấy trên trang gốc nên đã được bỏ.",
   due_outside_weeks: "Tuần kiểm tra phải nằm trong lịch học (1–52).",
   unknown_term: "Chưa đủ ngày bắt đầu và kết thúc để kiểm tra hạn nộp.",
   invalid_due_date: "Ngày kiểm tra không hợp lệ.",

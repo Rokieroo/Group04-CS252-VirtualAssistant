@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import sys
+import unicodedata
 from collections.abc import Callable
 from dataclasses import asdict
 from datetime import UTC, datetime
@@ -74,6 +76,7 @@ from .rate_limit import (
 )
 from .routes_courses import owned_course
 from .schemas import (
+    MAX_TITLE_CHARS,
     SyllabusDraftConfirmIn,
     SyllabusDraftConfirmOut,
     SyllabusDraftIn,
@@ -348,6 +351,19 @@ def _append_manual_rows(
             seen.add(key)
 
 
+def _named_after_file(course: Course, file_name: str) -> bool:
+    """True while the course still has the name the UI made from its file.
+
+    Same rule as courseNaming in ui/src/night/screens/entry/pipeline.ts; both are tested on
+    tests/fixtures/course_naming.json.
+    """
+    base = re.sub(r"[\s_.-]+", " ", re.sub(r"\.[^.]+$", "", file_name)).strip() or "New course"
+    name = base[:118] + "…" if len(base) > 120 else base
+    return bool(file_name) and (
+        unicodedata.normalize("NFC", course.title) == unicodedata.normalize("NFC", name)
+    )
+
+
 def _apply_course_info(
     db,
     course_id: str,
@@ -460,6 +476,9 @@ def _save_syllabus(
     if blocks.guidance_message is not None:
         syllabus.guidance_message = blocks.guidance_message
 
+    parsed_file = (
+        str(data.parsed.get("file_name") or "").strip() if isinstance(data.parsed, dict) else ""
+    )
     course = db.get(Course, course_id)
     previous_course_language = course.language if course is not None else None
     info = db.get(CourseInfo, course_id)
@@ -480,6 +499,7 @@ def _save_syllabus(
         and "course_info" not in data.model_fields_set
     )
     if blocks.course_info is not None and writes_course_info:
+        file_named = course is not None and _named_after_file(course, parsed_file)
         info = _apply_course_info(
             db,
             course_id,
@@ -489,6 +509,18 @@ def _save_syllabus(
             blocks.course_info,
             preserve=preserve_course_info,
         )
+        # A name the learner chose stays; a file name gives way to the subject's name.
+        if file_named:
+            # An earlier save may have stored only the file's name, or a misread line too
+            # long to be one; then this syllabus names the course.
+            info.title = course.title = next(
+                (
+                    title
+                    for title in (info.title, blocks.course_info.title)
+                    if title and title != course.title and len(title) <= MAX_TITLE_CHARS
+                ),
+                course.title,
+            )
     elif info is None and course is not None:
         info = CourseInfo(
             course_id=course_id,
@@ -673,11 +705,6 @@ def _save_syllabus(
             tb_rows,
         )
     if course is not None and course.origin == "ai_draft" and "parsed" in data.model_fields_set:
-        parsed_file = (
-            str(data.parsed.get("file_name") or "").strip()
-            if isinstance(data.parsed, dict)
-            else ""
-        )
         has_content = isinstance(data.parsed, dict) and bool(
             data.parsed.get("weeks") or data.parsed.get("outcomes")
         )

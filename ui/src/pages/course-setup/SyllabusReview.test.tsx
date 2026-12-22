@@ -59,12 +59,16 @@ function Live({ initial, k12 }: { initial: SyllabusDraft; k12?: boolean }) {
 it("says why Confirm is disabled and how to fix it, then enables it (#290)", async () => {
   render(<Live initial={estimated} />);
   const confirm = screen.getByRole("button", { name: "Confirm syllabus" });
+  // Estimated weeks alone are a notice (#328); dates in the wrong order still block.
+  expect(confirm).toHaveProperty("disabled", false);
+  await userEvent.type(screen.getByLabelText("Start date"), "2026-12-07");
+  await userEvent.type(screen.getByLabelText("End date"), "2026-11-30");
   expect(confirm).toHaveProperty("disabled", true);
   expect(confirm.getAttribute("aria-describedby")).toBeTruthy();
   const reason = document.getElementById(confirm.getAttribute("aria-describedby")!)!;
-  expect(reason.textContent).toMatch(/start and end dates/);
+  expect(reason.textContent).toMatch(/Start date must be before end date/);
+  await userEvent.clear(screen.getByLabelText("Start date"));
   await userEvent.type(screen.getByLabelText("Start date"), "2026-09-07");
-  await userEvent.type(screen.getByLabelText("End date"), "2026-11-30");
   expect(confirm).toHaveProperty("disabled", false);
 });
 
