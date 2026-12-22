@@ -16,7 +16,14 @@ WEEKS = "\nTuần 1: Mảng động.\nTuần 2: Danh sách liên kết.\n"
         ("ĐỀ CƯƠNG HỌC PHẦN\nĐẠI SỐ TUYẾN TÍNH\n1. Mã học phần: MAT2400", "ĐẠI SỐ TUYẾN TÍNH", "MAT2400"),
         ("CS163 – Data Structures\nCourse ID: CS163 | Knowledge block: Compulsory | Credits: 4",
          "Data Structures", "CS163"),
+        ("ĐỀ CƯƠNG HỌC PHẦN\nKHOA HỌC DỮ LIỆU", "KHOA HỌC DỮ LIỆU", None),
+        # A number inside a title is not the next label.
+        ("Tên học phần: Tin học 11. Phần 2: Lập trình", "Tin học 11. Phần 2: Lập trình", None),
         # Nothing under the heading names a subject: no guess.
+        ("ĐỀ CƯƠNG HỌC PHẦN\nKHOA CÔNG NGHỆ THÔNG TIN", None, None),
+        ("ĐỀ CƯƠNG HỌC PHẦN\nCỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM", None, None),
+        ("Syllabus\nCourse Description", None, None),
+        ("Syllabus\nJohn Smith, PhD", None, None),
         ("ĐỀ CƯƠNG HỌC PHẦN\nTRƯỜNG ĐẠI HỌC SAO ĐỎ", None, None),
         ("Syllabus\nFall 2024", None, None),
     ],
@@ -28,15 +35,21 @@ def test_the_offline_parser_reads_the_subject_from_common_headers(header, title,
 
 
 @pytest.mark.parametrize(
-    ("name", "expected"),
-    [("De cuong CTDL v2", "Data Structures"), ("My favourite class", "My favourite class")],
+    ("name", "file_name", "expected"),
+    [
+        ("De cuong CTDL v2", "De_cuong-CTDL.v2.pdf", "Data Structures"),
+        ("My favourite class", "De_cuong-CTDL.v2.pdf", "My favourite class"),
+        # Names that differ only in non-Latin letters or symbols are different names.
+        ("微积分", "大纲.pdf", "微积分"),
+        ("C++", "C.pdf", "C++"),
+    ],
 )
-def test_saving_a_syllabus_replaces_only_a_file_name(client, headers, name, expected):
+def test_saving_a_syllabus_replaces_only_a_file_name(client, headers, name, file_name, expected):
     course = client.post("/api/v1/courses", headers=headers, json={"title": name}).json()["id"]
     parsed = {
         "course": {"title": {"value": "Data Structures", "source_page": 1}},
         "weeks": [{"week": 1, "topics": ["Arrays"], "source_page": 1}],
-        "file_name": "De_cuong-CTDL.v2.pdf",
+        "file_name": file_name,
     }
     url = f"/api/v1/courses/{course}/syllabus"
     saved = client.post(url, headers=headers, json={"parsed": parsed})

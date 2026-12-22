@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import sys
+import unicodedata
 from collections.abc import Callable
 from dataclasses import asdict
 from datetime import UTC, datetime
@@ -14,7 +16,6 @@ from typing import TypeVar
 from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy import delete, select, update
 
-from app.concepts import comparison_key
 from app.ingest import InvalidDocument, TextFormat
 from app.language import infer_syllabus_language
 from app.llm import (
@@ -351,8 +352,12 @@ def _append_manual_rows(
 
 
 def _named_after_file(course: Course, file_name: str) -> bool:
-    """True while the course still has the name it was created with: its file's name."""
-    return bool(file_name) and comparison_key(course.title) == comparison_key(PurePath(file_name).stem)
+    """True while the course still has the name the UI made from its file (courseNaming)."""
+
+    def plain(name: str) -> str:
+        return re.sub(r"[\s_.-]+", " ", unicodedata.normalize("NFC", name)).strip().casefold()
+
+    return bool(file_name) and plain(course.title) == plain(PurePath(file_name).stem)
 
 
 def _apply_course_info(
@@ -500,8 +505,8 @@ def _save_syllabus(
             preserve=preserve_course_info,
         )
         # A name the learner chose stays; a file name gives way to the subject's name.
-        if course is not None and blocks.course_info.title and _named_after_file(course, parsed_file):
-            course.title = blocks.course_info.title
+        if course is not None and info.title and _named_after_file(course, parsed_file):
+            course.title = info.title
     elif info is None and course is not None:
         info = CourseInfo(
             course_id=course_id,

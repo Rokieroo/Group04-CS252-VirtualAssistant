@@ -116,16 +116,22 @@ _LONE_COURSE_LABELS = {
 # "1.1. Tên học phần: Tin 1": forms number their labels, and print several on one line
 # ("2. Mã học phần: 8203307 3. Khối lượng: 2") or in one row ("CS163 | Credits: 4").
 _SECTION_NUMBER = re.compile(r"^\d+(?:\.\d+)*\.?\s+(?=\D)")
-_NEXT_LABEL = re.compile(r"\s*\|.*|\s+(?:\d+\.\s+[^:]+|course id\s*):.*", re.IGNORECASE)
+_NEXT_LABEL = re.compile(
+    r"\|.*|\s(?:\d+\.\s+(?:mã|tên|số tín chỉ|khối lượng|trình độ|loại)\b[^:]*|course id\s*):.*",
+    re.IGNORECASE,
+)
 # A document titled "ĐỀ CƯƠNG HỌC PHẦN" or "Syllabus" names its course on the next line.
 _BARE_SYLLABUS_HEADING = re.compile(
     r"\W*(?:(?:course\s+)?syllabus|đề\s+cương(?:\s+chi\s+tiết)?(?:\s+(?:môn\s+học|học\s+phần))?)\W*",
     re.IGNORECASE,
 )
 _CODED_TITLE = re.compile(r"([A-Z]{2,6}[- ]?\d{3,5}[A-Z]?)\s*[:–—-]\s*(.+)")
+# Letterhead, terms, people and section headings; "Khoa học dữ liệu" is a subject, not a faculty.
 _NOT_A_TITLE = re.compile(
-    r"[^\w(]|\d|.*[:|@]|(?:trường|khoa|bộ môn|đại học|học kỳ|năm học|university|college|department"
-    r"|faculty|school|fall|spring|summer|winter|semester|term|instructor)\b",
+    r"\W|\d|.*[:|@]|.*\bph\.?d\b|(?:cộng h[òo][àa]|độc lập|bộ giáo dục|trường|khoa(?!\s+học\b)|bộ môn"
+    r"|đại học|học kỳ|năm học|thông tin chung|mô tả|mục tiêu|mục lục|gs|pgs|ts|ths"
+    r"|university|college|department|faculty|school|fall|spring|summer|winter|semester|term"
+    r"|instructor|dr|prof|course|overview|general information|table of contents|introduction$)\b",
     re.IGNORECASE,
 )
 _ASSESSMENT_HINT = re.compile(
