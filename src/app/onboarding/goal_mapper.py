@@ -215,12 +215,31 @@ _COURSE_ALIASES: dict[str, tuple[str, ...]] = {
     "m12_oxyz": ("oxyz", "mặt phẳng", "toạ độ", "toán 12", "ôn thi", "thpt"),
 }
 
+# Everyday wording matched only as a whole phrase. As aliases, BM25 would split them into words
+# such as "website" or "hacking", which "growth hacking" also contains.
+_GOAL_PHRASES: dict[str, tuple[str, ...]] = {
+    "web_dev": (
+        "làm website",
+        "tạo website",
+        "xây dựng website",
+        "thiết kế website",
+        "build a website",
+        "build websites",
+    ),
+    "info_security": (
+        "ethical hacking",
+        "ethical hacker",
+        "hacker mũ trắng",
+        "penetration testing",
+        "pentest",
+    ),
+}
+
 _DYNAMIC_SUBJECT_SYNONYMS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
     (
         ("web", "frontend", "front-end", "html", "css", "javascript", "react", "fullstack"),
         (
             "web",
-            "website",
             "frontend",
             "html",
             "css",
@@ -252,18 +271,7 @@ _DYNAMIC_SUBJECT_SYNONYMS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] =
     ),
     (
         ("security", "cyber", "cryptography", "bảo mật", "an toàn thông tin"),
-        (
-            "security",
-            "cybersecurity",
-            "cryptography",
-            "owasp",
-            "hacker",
-            "hacking",
-            "pentest",
-            "penetration testing",
-            "bảo mật",
-            "an toàn thông tin",
-        ),
+        ("security", "cybersecurity", "cryptography", "owasp", "bảo mật", "an toàn thông tin"),
     ),
     (
         ("software engineering", "công nghệ phần mềm"),
@@ -878,7 +886,7 @@ def _map_goal_to_courses_with_details(
     for idx, node in enumerate(nodes):
         cid = node["id"]
         bm25_score = bm25_scores[idx]
-        aliases = static_aliases_list[idx]
+        aliases = [*static_aliases_list[idx], *_GOAL_PHRASES.get(cid, ())]
         is_k12_math = track == "k12_vn" and cid.startswith(("m10_", "m11_", "m12_"))
         if is_k12_math and names_non_math and not names_math:
             aliases = [a for a in aliases if a not in ("thpt", "ôn thi")]
@@ -925,7 +933,7 @@ def _map_goal_to_courses_with_details(
         total_score = bm25_score + alias_bonus + id_bonus
         candidate_scores[cid] = total_score
 
-        has_unique_alias = any(alias_freq.get(kw, 0) == 1 for kw in matched_aliases)
+        has_unique_alias = any(alias_freq.get(kw, 1) == 1 for kw in matched_aliases)
         # Preserve broad Math THPT exam expansion when the learner explicitly targets Math exam prep.
         is_math_exam_prep = (
             is_k12_math
