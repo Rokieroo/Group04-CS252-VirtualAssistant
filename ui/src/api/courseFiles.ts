@@ -119,16 +119,3 @@ export async function jobStatuses(
   );
   return out;
 }
-export async function assignPage(page: FilePage, target: string) {
-  const decide = (node: string, attached: boolean) =>
-    call(
-      "/roadmap-nodes/" +
-        encodeURIComponent(node) +
-        "/materials/" +
-        encodeURIComponent(page.id),
-      { method: "PUT", body: JSON.stringify({ attached }) },
-    );
-  if (target) await decide(target, true);
-  for (const link of page.links)
-    if (link.node_id !== target) await decide(link.node_id, false);
-}

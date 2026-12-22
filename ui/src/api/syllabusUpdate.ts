@@ -42,11 +42,3 @@ export function applySyllabusChanges(roadmapId: string, keys: string[]): Promise
 export function undoSyllabusUpdate(roadmapId: string): Promise<Roadmap> {
   return call(`${changesPath(roadmapId)}:undo`, { method: "POST" });
 }
-
-/** The course's newest roadmap, which a new syllabus updates; null before the first. */
-export async function latestRoadmapId(courseId: string): Promise<string | null> {
-  const roadmaps = await call<Roadmap[]>(
-    `/courses/${encodeURIComponent(courseId)}/roadmaps`,
-  );
-  return roadmaps[0]?.id ?? null;
-}

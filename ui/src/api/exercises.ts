@@ -56,18 +56,6 @@ export async function fetchExerciseReview(
   ).exercises;
 }
 
-/** Take a wrong quote out of practice, or bring it back. */
-export function reviewExercise(
-  nodeId: string,
-  exerciseId: string,
-  removed: boolean,
-): Promise<ReviewExercise> {
-  return call<ReviewExercise>(
-    `${node(nodeId)}/exercises/${encodeURIComponent(exerciseId)}/review`,
-    { method: "PUT", body: JSON.stringify({ removed }) },
-  );
-}
-
 /** The learner's own 1-4 confidence after doing a pointer's exercises (#227). */
 export type PointerRating = 1 | 2 | 3 | 4;
 
@@ -95,16 +83,4 @@ export async function fetchExercisePointers(
       `${node(nodeId)}/exercise-pointers`,
     )
   ).pointers;
-}
-
-/** Mark a pointer's exercises done with a self-rated confidence; it updates mastery. */
-export function reviewExercisePointer(
-  nodeId: string,
-  pointerId: string,
-  rating: PointerRating,
-): Promise<ExercisePointer> {
-  return call<ExercisePointer>(
-    `${node(nodeId)}/exercise-pointers/${encodeURIComponent(pointerId)}/reviews`,
-    { method: "POST", body: JSON.stringify({ rating }) },
-  );
 }
