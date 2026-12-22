@@ -32,6 +32,7 @@ from assistant.backend.pointer_repository import save_pointer
 
 ROOT = Path(__file__).resolve().parents[1]
 CSC10014_GOLD = ROOT / "eval" / "syllabus" / "01_csc10014_problem_framing.gold.json"
+CSC10014_PDF = ROOT / "eval" / "syllabus" / "01_csc10014_problem_framing.pdf"
 IT_CS_DOMAIN = ROOT / "data" / "domains" / "it_cs.json"
 
 K12_THREE_SUBJECT_TOPICS = (
@@ -119,7 +120,9 @@ def test_sample_snapshot_covers_csc10014_stages_and_it_core_topics(app, client, 
         it_cs = json.loads(IT_CS_DOMAIN.read_text(encoding="utf-8"))
         total_topics = 0
         covered_topics = 0
+        pointed_subjects = {s for pointer in load_pointers() for s in pointer.subjects}
         for domain_node in it_cs["nodes"]:
+            with_source = with_exercises = 0
             for topic in domain_node["topics"]:
                 total_topics += 1
                 subjs = [
@@ -136,9 +139,63 @@ def test_sample_snapshot_covers_csc10014_stages_and_it_core_topics(app, client, 
                     for h in hits
                 ):
                     covered_topics += 1
+                with_source += bool(hits)
+                with_exercises += not pointed_subjects.isdisjoint(subjs)
+
+            # Done-when 2 and 3 hold for each course, not only on average.
+            size = len(domain_node["topics"])
+            assert with_source / size >= 0.80, (domain_node["name"], with_source, size)
+            assert with_exercises / size >= 0.80, (domain_node["name"], with_exercises, size)
 
         coverage = covered_topics / total_topics
         assert coverage >= 0.80, f"IT/CS core topic coverage {covered_topics}/{total_topics} ({coverage:.1%}) < 80%"
+
+
+def test_csc10014_pdf_import_offline_fills_the_library_and_every_stage_check(
+    app, client, headers, clock
+):
+    """Done-when 1 and 3 through the API: upload, parse and confirm the PDF with no model or key."""
+    with app.state.database.sessions() as db:
+        load_snapshot(db, read_snapshot(SAMPLE), clock[0], restamp_by="seed:sample")
+        db.commit()
+    api = "/api/v1"
+    course = client.post(f"{api}/courses", headers=headers, json={"title": "CSC10014"}).json()["id"]
+    uploaded = client.post(
+        f"{api}/courses/{course}/sources",
+        headers=headers,
+        data={"kind": "syllabus"},
+        files={"file": ("csc10014.pdf", CSC10014_PDF.read_bytes(), "application/pdf")},
+    )
+    assert uploaded.status_code == 201, uploaded.text
+    parsed = client.post(
+        f"{api}/courses/{course}/syllabus:parse", headers=headers, json={"file_name": "csc10014.pdf"}
+    ).json()["parsed"]
+    syllabus = client.post(
+        f"{api}/courses/{course}/syllabus",
+        headers=headers,
+        json={"parsed": {**parsed, "file_name": "csc10014.pdf"}},
+    )
+    assert syllabus.status_code == 201, syllabus.text
+    roadmap = client.post(
+        f"{api}/courses/{course}/roadmap:generate",
+        headers=headers,
+        json={"syllabus_id": syllabus.json()["id"]},
+    )
+    assert roadmap.status_code == 201, roadmap.text
+    stages = [n["id"] for n in roadmap.json()["nodes"] if n["type"] == "topic"]
+    assert len(stages) == 10
+
+    with_two_sources = with_check = 0
+    for stage in stages:
+        ranked = client.get(f"{api}/concepts/{stage}/sources", headers=headers).json()["sources"]
+        with_two_sources += sum(s["verification_status"] == "verified" for s in ranked) >= 2
+        questions = client.get(
+            f"{api}/roadmap-nodes/{stage}/assessment", headers=headers
+        ).json()["questions"]
+        with_check += bool(questions) and all(q["source_page"] and q["quote"] for q in questions)
+    assert with_two_sources >= 8
+    assert with_check >= 8
+    assert client.get(f"{api}/library?course_id={course}", headers=headers).json()["items"]
 
 
 def test_sample_snapshot_covers_three_k12_subjects_with_safe_vietnamese_sources(
