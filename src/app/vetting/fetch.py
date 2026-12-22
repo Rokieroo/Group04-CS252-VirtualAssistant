@@ -54,7 +54,7 @@ ROBOTS_CACHE_SIZE = 4096
 _SCHEMES = ("http", "https")
 _REDIRECTS = {301, 302, 303, 307, 308}
 _AUTH_STATUSES = {401, 402, 403}
-_PASSWORD_INPUT = re.compile(r"<input\b[^>]*\btype\s*=\s*[\"']?password\b", re.IGNORECASE)
+_PASSWORD_INPUT = re.compile(r"<input\b[^<>]{0,2000}\btype\s*=\s*[\"']?password\b", re.IGNORECASE)
 _LOGIN_PATH = re.compile(
     r"/(?:log-?in|sign-?in|dang-?nhap|auth|sso)\b", re.IGNORECASE
 )
