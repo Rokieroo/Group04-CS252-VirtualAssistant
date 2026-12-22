@@ -1,11 +1,9 @@
 """Regression tests for AI/domain root-cause fixes in issue #641."""
 
-from types import SimpleNamespace
-
 import httpx
 import pytest
 
-from app.companion.offline import _progress_summary
+from app.companion.offline import _progress_note
 from app.roadmap.builder import _drop_strict_cycles, allocate_linked_durations
 from app.roadmap.nodes import Edge, NodeSpec
 from app.syllabus.classifier import ClassificationResult
@@ -81,10 +79,5 @@ def test_domain_throttle_evicts_expired_and_honors_deadline():
 
 
 def test_offline_progress_summary_tolerates_missing_today_keys():
-    summary = _progress_summary(
-        SimpleNamespace(
-            snapshot={"today": [{"status": "planned"}]},
-        ),
-        "en",
-    )
+    summary = _progress_note({"today": [{"status": "planned"}]}, "en")
     assert "Today:" in summary
