@@ -1,5 +1,7 @@
 # Frontend integration foundation — handoff and PR review
 
+> **Historical.** This describes the Classic UI, which was removed in #636. For the current UI, see [ui/README.md](../../ui/README.md).
+
 Owner: Lê Phan Đức Mân (UI/UX, Developer).
 Local branch: `codex/frontend-integration-foundation` (the repository permits the `codex/` prefix).
 

@@ -1,5 +1,7 @@
 # Issue #56: syllabus upload and review
 
+> **Historical.** This describes the Classic UI, which was removed in #636. For the current UI, see [ui/README.md](../../../ui/README.md).
+
 ## Implemented
 
 - S3 accepts PDF/DOCX (up to 20 MB), drag/drop and pasted text (up to 120,000 characters), with duplicate-submit protection and retry.
