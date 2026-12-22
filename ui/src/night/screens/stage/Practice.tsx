@@ -166,6 +166,7 @@ function ExerciseRow({ n, item, nodeId, onOpenSource }: { n: number; item: Exerc
 function AiPractice({ nodeId, onOpenSource }: { nodeId: string; onOpenSource: (s: SourceRef) => void }) {
   const L = useLabels();
   const [set, setSet] = useState<PracticeQuestion[] | null>(null);
+  const [checkTier, setCheckTier] = useState<"full" | "basic" | null>(null);
   const [picked, setPicked] = useState<Record<number, number>>({});
   const [seen, setSeen] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -182,8 +183,9 @@ function AiPractice({ nodeId, onOpenSource }: { nodeId: string; onOpenSource: (s
         avoid.unshift(prompt);
         chars += prompt.length;
       }
-      const { questions } = await generatePractice(nodeId, avoid);
+      const { questions, check_tier, provider } = await generatePractice(nodeId, avoid);
       setSet(questions);
+      setCheckTier(check_tier ?? (provider === "offline" ? "basic" : "full"));
       setPicked({});
       setSeen((s) => {
         const next = [...s, ...questions.map((q) => q.prompt.slice(0, 300))];
@@ -212,15 +214,29 @@ function AiPractice({ nodeId, onOpenSource }: { nodeId: string; onOpenSource: (s
         </Button>
       </div>
       <p className="faint" style={{ fontSize: 12.5, margin: "6px 0 0" }}>{L.aiPracticeSub}</p>
+      {checkTier === "basic" && (set?.length ?? 0) > 0 && (
+        <div style={{ marginTop: 10 }} data-testid="practice-basic-check-notice">
+          <Alert>
+            <b>{L.basicCheckTitle}</b> {L.basicCheckSub}
+          </Alert>
+        </div>
+      )}
       {error && <Alert tone="red">{error}</Alert>}
       {busy && !set && <Skeleton height={120} />}
       {set && !set.length && <p className="muted" role="status">{L.aiPracticeNone}</p>}
       {(set ?? []).map((q, i) => {
         const mine = picked[i];
         const done = mine !== undefined;
+        const wrongChoiceReason =
+          done && mine !== q.correct_index ? q.choice_explanations?.[mine] : undefined;
         return (
           <fieldset key={`${i}-${q.prompt}`} className="stack" style={{ gap: 6, margin: "18px 0 0", padding: 0, border: 0, minWidth: 0 }} data-testid="ai-practice-q">
-            <legend className="st-prompt">{i + 1}. {q.prompt}</legend>
+            <legend className="st-prompt">
+              {i + 1}. {q.prompt}
+              {q.level && L.qLevels[q.level] && (
+                <span className="chip st-level" style={{ marginLeft: 8 }}>{L.qLevels[q.level]}</span>
+              )}
+            </legend>
             {q.choices.map((c, j) => (
               <label key={`${j}-${c}`} className={`btn st-choice${mine === j ? " on" : ""}`}>
                 <input type="radio" name={`ai-${nodeId}-${i}`} checked={mine === j} disabled={done || busy} onChange={() => setPicked((p) => ({ ...p, [i]: j }))} />
@@ -229,7 +245,13 @@ function AiPractice({ nodeId, onOpenSource }: { nodeId: string; onOpenSource: (s
             ))}
             {done && (
               <div className="hint" role="status">
-                <b>{mine === q.correct_index ? L.aiRight : L.aiWrong(q.choices[q.correct_index] ?? "")}</b> {q.explanation}
+                <b>{mine === q.correct_index ? L.aiRight : L.aiWrong(q.choices[q.correct_index] ?? "")}</b>{" "}
+                {wrongChoiceReason && (
+                  <div style={{ marginTop: 4 }} data-testid="wrong-choice-explanation">
+                    <span className="faint">{L.whyChoiceWrong}</span> {wrongChoiceReason}
+                  </div>
+                )}
+                {q.explanation}
                 <div style={{ marginTop: 6 }}>
                   <button
                     type="button"
@@ -381,10 +403,17 @@ function StageCheck({
             };
             const shownAnswer = q.answer_text ?? choiceLabel(q.selected_index);
             const shownExpected = q.expected_answer ?? choiceLabel(q.correct_index);
+            const wrongChoiceReason =
+              !q.correct && typeof q.selected_index === "number" && q.selected_index >= 0
+                ? q.choice_explanations?.[q.selected_index]
+                : undefined;
             return (
               <div className="solution" key={q.question_id} style={{ borderLeftColor: q.correct ? "var(--teal)" : "var(--red)" }}>
                 <div className="kicker" style={{ color: q.correct ? "var(--teal)" : "var(--red)" }}>
                   {L.questionOf(i + 1, data.questions.length)}
+                  {(q.level ?? orig?.level) && L.qLevels[(q.level ?? orig?.level) as string]
+                    ? ` · ${L.qLevels[(q.level ?? orig?.level) as string]}`
+                    : ""}
                 </div>
                 {shownAnswer != null && (
                   <div className="st-answer">
@@ -394,6 +423,11 @@ function StageCheck({
                 {shownExpected && !q.correct && (
                   <div className="st-answer">
                     <span className="faint">{L.accepted}</span> {shownExpected}
+                  </div>
+                )}
+                {wrongChoiceReason && (
+                  <div className="st-answer" data-testid="wrong-choice-explanation">
+                    <span className="faint">{L.whyChoiceWrong}</span> {wrongChoiceReason}
                   </div>
                 )}
                 <div style={{ marginTop: 4 }}>{q.explanation}</div>
@@ -456,6 +490,7 @@ function StageCheck({
     );
   }
 
+  const isBasicCheck = data.check_tier === "basic" || data.provider === "offline";
   return (
     <div className="stack">
       <div className="row between">
@@ -466,6 +501,13 @@ function StageCheck({
           {L.backToPractice}
         </Button>
       </div>
+      {isBasicCheck && (
+        <div data-testid="basic-check-notice">
+          <Alert>
+            <b>{L.basicCheckTitle}</b> {L.basicCheckSub}
+          </Alert>
+        </div>
+      )}
       {data.questions.map((q, i) => (
         <fieldset className="card qcard st-q" key={q.id} data-kind={kindOf(q)}>
           <legend className="st-sr">{L.questionOf(i + 1, data.questions.length)}</legend>
@@ -473,6 +515,9 @@ function StageCheck({
             <span className="row st-qhead">
               <span className="kicker">{L.questionOf(i + 1, data.questions.length)}</span>
               <span className="chip st-kind">{L.qKinds[kindOf(q)]}</span>
+              {q.level && L.qLevels[q.level] && (
+                <span className="chip st-level" data-testid="question-level-badge">{L.qLevels[q.level]}</span>
+              )}
             </span>
             {/* Named, not opened: the cited line holds the answer. The result links to it. */}
             <Cite>{citeLabel({ title: q.source_ref, page: q.source_page })}</Cite>

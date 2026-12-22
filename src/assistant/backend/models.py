@@ -1115,8 +1115,14 @@ class FormativeAssessment(Base):
     kind: Mapped[str] = mapped_column(
         Text, default="multiple_choice", server_default="multiple_choice"
     )
+    level: Mapped[str] = mapped_column(
+        Text, default="recall", server_default="recall"
+    )
     prompt: Mapped[str] = mapped_column(Text)
     choices_json: Mapped[str] = mapped_column(Text)
+    choice_explanations_json: Mapped[str] = mapped_column(
+        Text, default="[]", server_default="[]"
+    )
     correct_index: Mapped[int | None] = mapped_column(Integer, nullable=True)
     expected_answer: Mapped[str | None] = mapped_column(Text, nullable=True)
     origin: Mapped[str] = mapped_column(
@@ -1139,6 +1145,10 @@ class FormativeAssessment(Base):
         CheckConstraint(
             "kind IN ('multiple_choice', 'true_false', 'fill_blank', 'short_answer')",
             name="ck_formative_kind",
+        ),
+        CheckConstraint(
+            "level IN ('recall', 'apply', 'analyze')",
+            name="ck_formative_level",
         ),
         CheckConstraint(
             "(kind IN ('multiple_choice', 'true_false') AND correct_index IS NOT NULL AND correct_index >= 0) "
