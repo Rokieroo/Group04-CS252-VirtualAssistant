@@ -1415,6 +1415,7 @@ resources:
   subjects:
   - k12.math
   - k12.functions
+  - math.calculus
 - title: Nguyên hàm và tích phân
   url: https://vi.wikipedia.org/wiki/T%C3%ADch_ph%C3%A2n
   license: CC-BY-SA-4.0
@@ -1422,7 +1423,7 @@ resources:
   level: k12
   subjects:
   - k12.math
-  - k12.functions
+  - math.calculus
 - title: Cấp số nhân
   url: https://vi.wikipedia.org/wiki/C%E1%BA%A5p_s%E1%BB%91_nh%C3%A2n
   license: CC-BY-SA-4.0
@@ -3635,15 +3636,14 @@ resources:
   lang: vi
   level: k12
   subjects:
-  - k12.functions
-  - math.calculus
+  - k12.graphing
 - title: Cực trị của hàm số
   url: https://vi.wikipedia.org/wiki/C%E1%BB%B1c_tr%E1%BB%8B_c%E1%BB%A7a_h%C3%A0m_s%E1%BB%91
   license: CC-BY-SA-4.0
   lang: vi
   level: k12
   subjects:
-  - math.calculus
+  - k12.graphing
 - title: Tiếp tuyến
   url: https://vi.wikipedia.org/wiki/Ti%E1%BA%BFp_tuy%E1%BA%BFn
   license: CC-BY-SA-4.0
@@ -3651,30 +3651,22 @@ resources:
   level: k12
   subjects:
   - k12.functions
-  - math.calculus
 - title: Đồ thị của hàm số
   url: https://vi.wikipedia.org/wiki/%C4%90%E1%BB%93_th%E1%BB%8B_c%E1%BB%A7a_h%C3%A0m_s%E1%BB%91
   license: CC-BY-SA-4.0
   lang: vi
   level: k12
   subjects:
-  - k12.functions
+  - k12.graphing
 - title: Hàm phân thức
   url: https://vi.wikipedia.org/wiki/H%C3%A0m_ph%C3%A2n_th%E1%BB%A9c
   license: CC-BY-SA-4.0
   lang: vi
   level: k12
   subjects:
-  - k12.functions
+  - k12.graphing
 - title: Nguyên hàm
   url: https://vi.wikipedia.org/wiki/Nguy%C3%AAn_h%C3%A0m
-  license: CC-BY-SA-4.0
-  lang: vi
-  level: k12
-  subjects:
-  - math.calculus
-- title: Danh sách tích phân
-  url: https://vi.wikipedia.org/wiki/Danh_s%C3%A1ch_t%C3%ADch_ph%C3%A2n
   license: CC-BY-SA-4.0
   lang: vi
   level: k12
@@ -3715,7 +3707,7 @@ resources:
   level: k12
   subjects:
   - k12.geometry
-- title: Tích vectơ
+- title: Tích vectơ (tích có hướng)
   url: https://vi.wikipedia.org/wiki/T%C3%ADch_vect%C6%A1
   license: CC-BY-SA-4.0
   lang: vi
@@ -3749,15 +3741,13 @@ resources:
   lang: vi
   level: k12
   subjects:
-  - k12.physics
-  - physics.mechanics
+  - physics
 - title: Vận tốc
   url: https://vi.wikipedia.org/wiki/V%E1%BA%ADn_t%E1%BB%91c
   license: CC-BY-SA-4.0
   lang: vi
   level: k12
   subjects:
-  - k12.physics
   - physics.mechanics
 - title: Chuyển động thẳng
   url: https://vi.wikipedia.org/wiki/Chuy%E1%BB%83n_%C4%91%E1%BB%99ng_th%E1%BA%B3ng
@@ -3765,7 +3755,6 @@ resources:
   lang: vi
   level: k12
   subjects:
-  - k12.physics
   - physics.mechanics
 - title: Rơi tự do
   url: https://vi.wikipedia.org/wiki/R%C6%A1i_t%E1%BB%B1_do
@@ -3773,7 +3762,6 @@ resources:
   lang: vi
   level: k12
   subjects:
-  - k12.physics
   - physics.mechanics
 - title: Chuyển động ném ngang
   url: https://vi.wikipedia.org/wiki/Chuy%E1%BB%83n_%C4%91%E1%BB%99ng_n%C3%A9m_ngang
@@ -3781,7 +3769,6 @@ resources:
   lang: vi
   level: k12
   subjects:
-  - k12.physics
   - physics.mechanics
 - title: Các định luật về chuyển động của Newton
   url: https://vi.wikipedia.org/wiki/C%C3%A1c_%C4%91%E1%BB%8Bnh_lu%E1%BA%ADt_v%E1%BB%81_chuy%E1%BB%83n_%C4%91%E1%BB%99ng_c%E1%BB%A7a_Newton
@@ -3789,7 +3776,6 @@ resources:
   lang: vi
   level: k12
   subjects:
-  - k12.physics
   - physics.mechanics
 - title: Lực
   url: https://vi.wikipedia.org/wiki/L%E1%BB%B1c
@@ -3797,7 +3783,6 @@ resources:
   lang: vi
   level: k12
   subjects:
-  - k12.physics
   - physics.mechanics
 - title: Ma sát
   url: https://vi.wikipedia.org/wiki/Ma_s%C3%A1t
@@ -3805,7 +3790,6 @@ resources:
   lang: vi
   level: k12
   subjects:
-  - k12.physics
   - physics.mechanics
 - title: Vật rắn
   url: https://vi.wikipedia.org/wiki/V%E1%BA%ADt_r%E1%BA%AFn
@@ -3813,7 +3797,6 @@ resources:
   lang: vi
   level: k12
   subjects:
-  - k12.physics
   - physics.mechanics
 - title: Công suất
   url: https://vi.wikipedia.org/wiki/C%C3%B4ng_su%E1%BA%A5t
@@ -3821,7 +3804,6 @@ resources:
   lang: vi
   level: k12
   subjects:
-  - k12.physics
   - physics.mechanics
 - title: Hiệu suất
   url: https://vi.wikipedia.org/wiki/Hi%E1%BB%87u_su%E1%BA%A5t
@@ -3829,7 +3811,6 @@ resources:
   lang: vi
   level: k12
   subjects:
-  - k12.physics
   - physics.mechanics
 - title: Cơ năng
   url: https://vi.wikipedia.org/wiki/C%C6%A1_n%C4%83ng
@@ -3837,7 +3818,6 @@ resources:
   lang: vi
   level: k12
   subjects:
-  - k12.physics
   - physics.mechanics
 - title: Bảo toàn năng lượng
   url: https://vi.wikipedia.org/wiki/B%E1%BA%A3o_to%C3%A0n_n%C4%83ng_l%C6%B0%E1%BB%A3ng
@@ -3845,7 +3825,6 @@ resources:
   lang: vi
   level: k12
   subjects:
-  - k12.physics
   - physics.mechanics
 - title: Động lượng
   url: https://vi.wikipedia.org/wiki/%C4%90%E1%BB%99ng_l%C6%B0%E1%BB%A3ng
@@ -3853,7 +3832,6 @@ resources:
   lang: vi
   level: k12
   subjects:
-  - k12.physics
   - physics.mechanics
 - title: Nội năng
   url: https://vi.wikipedia.org/wiki/N%E1%BB%99i_n%C4%83ng
@@ -3861,7 +3839,6 @@ resources:
   lang: vi
   level: k12
   subjects:
-  - k12.physics
   - physics.thermodynamics
 - title: Nhiệt dung riêng
   url: https://vi.wikipedia.org/wiki/Nhi%E1%BB%87t_dung_ri%C3%AAng
@@ -3869,7 +3846,6 @@ resources:
   lang: vi
   level: k12
   subjects:
-  - k12.physics
   - physics.thermodynamics
 - title: Nhiệt hoá hơi
   url: https://vi.wikipedia.org/wiki/Nhi%E1%BB%87t_ho%C3%A1_h%C6%A1i
@@ -3877,7 +3853,6 @@ resources:
   lang: vi
   level: k12
   subjects:
-  - k12.physics
   - physics.thermodynamics
 - title: Thuyết động học chất khí
   url: https://vi.wikipedia.org/wiki/Thuy%E1%BA%BFt_%C4%91%E1%BB%99ng_h%E1%BB%8Dc_ch%E1%BA%A5t_kh%C3%AD
@@ -3885,32 +3860,28 @@ resources:
   lang: vi
   level: k12
   subjects:
-  - k12.physics
-  - physics.thermodynamics
+  - physics.heat
 - title: Định luật Charles
   url: https://vi.wikipedia.org/wiki/%C4%90%E1%BB%8Bnh_lu%E1%BA%ADt_Charles
   license: CC-BY-SA-4.0
   lang: vi
   level: k12
   subjects:
-  - k12.physics
-  - physics.thermodynamics
+  - physics.heat
 - title: Phương trình trạng thái khí lý tưởng
   url: https://vi.wikipedia.org/wiki/Ph%C6%B0%C6%A1ng_tr%C3%ACnh_tr%E1%BA%A1ng_th%C3%A1i_kh%C3%AD_l%C3%BD_t%C6%B0%E1%BB%9Fng
   license: CC-BY-SA-4.0
   lang: vi
   level: k12
   subjects:
-  - k12.physics
-  - physics.thermodynamics
+  - physics.heat
 - title: Áp suất
   url: https://vi.wikipedia.org/wiki/%C3%81p_su%E1%BA%A5t
   license: CC-BY-SA-4.0
   lang: vi
   level: k12
   subjects:
-  - k12.physics
-  - physics.thermodynamics
+  - physics.heat
 - title: Từ trường
   url: https://vi.wikipedia.org/wiki/T%E1%BB%AB_tr%C6%B0%E1%BB%9Dng
   license: CC-BY-SA-4.0
@@ -4295,21 +4266,21 @@ resources:
   lang: vi
   level: k12
   subjects:
-  - k12.it
+  - prog.systems
 - title: Dữ liệu
   url: https://vi.wikipedia.org/wiki/D%E1%BB%AF_li%E1%BB%87u
   license: CC-BY-SA-4.0
   lang: vi
   level: k12
   subjects:
-  - k12.it
+  - prog.systems
 - title: Kiểu dữ liệu
   url: https://vi.wikipedia.org/wiki/Ki%E1%BB%83u_d%E1%BB%AF_li%E1%BB%87u
   license: CC-BY-SA-4.0
   lang: vi
   level: k12
   subjects:
-  - k12.it
+  - prog.basics
 - title: Quản trị viên hệ thống
   url: https://vi.wikipedia.org/wiki/Qu%E1%BA%A3n_tr%E1%BB%8B_vi%C3%AAn_h%E1%BB%87_th%E1%BB%91ng
   license: CC-BY-SA-4.0
@@ -4464,8 +4435,8 @@ resources:
   lang: vi
   level: k12
   subjects:
-  - ds.algorithms
-- title: Tìm kiếm nhị phân
+  - ds.lists
+- title: Tìm kiếm nhị phân (thuật toán tìm kiếm nhị phân)
   url: https://vi.wikipedia.org/wiki/T%C3%ACm_ki%E1%BA%BFm_nh%E1%BB%8B_ph%C3%A2n
   license: CC-BY-SA-4.0
   lang: vi
@@ -4492,7 +4463,7 @@ resources:
   lang: vi
   level: k12
   subjects:
-  - prog.basics
+  - ds.algorithms
 - title: Trí tuệ nhân tạo
   url: https://vi.wikipedia.org/wiki/Tr%C3%AD_tu%E1%BB%87_nh%C3%A2n_t%E1%BA%A1o
   license: CC-BY-SA-4.0
@@ -4506,20 +4477,14 @@ resources:
   lang: vi
   level: k12
   subjects:
-  - prog.basics
-- title: Biểu mẫu HTML
-  url: https://vi.wikipedia.org/wiki/Bi%E1%BB%83u_m%E1%BA%ABu_HTML
-  license: CC-BY-SA-4.0
-  lang: vi
-  level: k12
-  subjects:
-  - prog.basics
+  - k12.digital
 - title: CSS
   url: https://vi.wikipedia.org/wiki/CSS
   license: CC-BY-SA-4.0
   lang: vi
   level: k12
   subjects:
+  - k12.digital
   - prog.basics
 - title: Siêu liên kết
   url: https://vi.wikipedia.org/wiki/Si%C3%AAu_li%C3%AAn_k%E1%BA%BFt
@@ -4527,49 +4492,49 @@ resources:
   lang: vi
   level: k12
   subjects:
-  - prog.basics
+  - k12.digital
 - title: Trang web
   url: https://vi.wikipedia.org/wiki/Trang_web
   license: CC-BY-SA-4.0
   lang: vi
   level: k12
   subjects:
-  - prog.basics
+  - k12.digital
 - title: Đa phương tiện
   url: https://vi.wikipedia.org/wiki/%C4%90a_ph%C6%B0%C6%A1ng_ti%E1%BB%87n
   license: CC-BY-SA-4.0
   lang: vi
   level: k12
   subjects:
-  - prog.basics
+  - k12.digital
 - title: 'Tin học 10: Python/Bài 1: Môi trường lập trình Python'
   url: https://vi.wikibooks.org/wiki/Tin_h%E1%BB%8Dc_10:_Python/B%C3%A0i_1
   license: CC-BY-SA-4.0
   lang: vi
   level: k12
   subjects:
-  - k12.it
+  - prog.basics
 - title: 'Tin học 10: Python/Bài 3: Biến và lệnh gán'
   url: https://vi.wikibooks.org/wiki/Tin_h%E1%BB%8Dc_10:_Python/B%C3%A0i_3
   license: CC-BY-SA-4.0
   lang: vi
   level: k12
   subjects:
-  - k12.it
+  - prog.basics
 - title: 'Tin học 10: Python/Bài 6: Lệnh if'
   url: https://vi.wikibooks.org/wiki/Tin_h%E1%BB%8Dc_10:_Python/B%C3%A0i_6
   license: CC-BY-SA-4.0
   lang: vi
   level: k12
   subjects:
-  - k12.it
+  - prog.basics
 - title: 'Tin học 10: Python/Bài 9: Lệnh lặp while'
   url: https://vi.wikibooks.org/wiki/Tin_h%E1%BB%8Dc_10:_Python/B%C3%A0i_9
   license: CC-BY-SA-4.0
   lang: vi
   level: k12
   subjects:
-  - k12.it
+  - prog.basics
 - title: 'Tin học 10: Python/Bài 17: Một số hàm thiết kế sẵn trong Python'
   url: https://vi.wikibooks.org/wiki/Tin_h%E1%BB%8Dc_10:_Python/B%C3%A0i_17
   license: CC-BY-SA-4.0
@@ -4577,34 +4542,27 @@ resources:
   level: k12
   subjects:
   - prog.oop
-- title: Học HTML/HTML
-  url: https://vi.wikibooks.org/wiki/H%E1%BB%8Dc_HTML/HTML
-  license: CC-BY-SA-4.0
-  lang: vi
-  level: k12
-  subjects:
-  - prog.basics
 - title: Học HTML/Mẫu đơn (Form)
   url: https://vi.wikibooks.org/wiki/H%E1%BB%8Dc_HTML/M%E1%BA%ABu_%C4%91%C6%A1n_(Form)
   license: CC-BY-SA-4.0
   lang: vi
   level: k12
   subjects:
-  - prog.basics
+  - k12.digital
 - title: Học HTML/Thẻ lệnh/Danh sách
   url: https://vi.wikibooks.org/wiki/H%E1%BB%8Dc_HTML/Th%E1%BA%BB_l%E1%BB%87nh/Danh_s%C3%A1ch
   license: CC-BY-SA-4.0
   lang: vi
   level: k12
   subjects:
-  - prog.basics
+  - k12.digital
 - title: Học HTML/Thẻ lệnh/Bảng (table)
   url: https://vi.wikibooks.org/wiki/H%E1%BB%8Dc_HTML/Th%E1%BA%BB_l%E1%BB%87nh/B%E1%BA%A3ng_(table)
   license: CC-BY-SA-4.0
   lang: vi
   level: k12
   subjects:
-  - prog.basics
+  - k12.digital
 - title: Trí tuệ nhân tạo/Trí tuệ nhân tạo là gì?
   url: https://vi.wikibooks.org/wiki/Tr%C3%AD_tu%E1%BB%87_nh%C3%A2n_t%E1%BA%A1o/Tr%C3%AD_tu%E1%BB%87_nh%C3%A2n_t%E1%BA%A1o_l%C3%A0_g%C3%AC%3F
   license: CC-BY-SA-4.0
@@ -4618,42 +4576,42 @@ resources:
   lang: en
   level: k12
   subjects:
-  - k12.english
-- title: Present continuous
+  - k12.tenses
+- title: Present continuous (present progressive)
   url: https://en.wikipedia.org/wiki/Present_continuous
   license: CC-BY-SA-4.0
   lang: en
   level: k12
   subjects:
-  - k12.english
+  - k12.tenses
 - title: English passive voice
   url: https://en.wikipedia.org/wiki/English_passive_voice
   license: CC-BY-SA-4.0
   lang: en
   level: k12
   subjects:
-  - k12.english
+  - k12.words
 - title: Simple past
   url: https://en.wikipedia.org/wiki/Simple_past
   license: CC-BY-SA-4.0
   lang: en
   level: k12
   subjects:
-  - k12.english
+  - k12.tenses
 - title: Present perfect
   url: https://en.wikipedia.org/wiki/Present_perfect
   license: CC-BY-SA-4.0
   lang: en
   level: k12
   subjects:
-  - k12.english
+  - k12.tenses
 - title: Gerund
   url: https://en.wikipedia.org/wiki/Gerund
   license: CC-BY-SA-4.0
   lang: en
   level: k12
   subjects:
-  - k12.english
+  - k12.words
 - title: English modal auxiliary verbs
   url: https://en.wikipedia.org/wiki/English_modal_auxiliary_verbs
   license: CC-BY-SA-4.0
@@ -4661,41 +4619,42 @@ resources:
   level: k12
   subjects:
   - k12.english
+  - k12.words
 - title: English relative clauses
   url: https://en.wikipedia.org/wiki/English_relative_clauses
   license: CC-BY-SA-4.0
   lang: en
   level: k12
   subjects:
-  - k12.english
+  - k12.clauses
 - title: Indirect speech
   url: https://en.wikipedia.org/wiki/Indirect_speech
   license: CC-BY-SA-4.0
   lang: en
   level: k12
   subjects:
-  - k12.english
+  - k12.tenses
 - title: English conditional sentences
   url: https://en.wikipedia.org/wiki/English_conditional_sentences
   license: CC-BY-SA-4.0
   lang: en
   level: k12
   subjects:
-  - k12.english
+  - k12.tenses
 - title: Stative verb
   url: https://en.wikipedia.org/wiki/Stative_verb
   license: CC-BY-SA-4.0
   lang: en
   level: k12
   subjects:
-  - k12.english
+  - k12.words
 - title: Linking verb
   url: https://en.wikipedia.org/wiki/Linking_verb
   license: CC-BY-SA-4.0
   lang: en
   level: k12
   subjects:
-  - k12.english
+  - k12.words
 - title: Cleft sentence
   url: https://en.wikipedia.org/wiki/Cleft_sentence
   license: CC-BY-SA-4.0
@@ -4716,158 +4675,207 @@ resources:
   lang: en
   level: k12
   subjects:
-  - k12.english
+  - k12.words
 - title: English prepositions
   url: https://en.wikipedia.org/wiki/English_prepositions
   license: CC-BY-SA-4.0
   lang: en
   level: k12
   subjects:
-  - k12.english
-- title: Double comparative
-  url: https://en.wikipedia.org/wiki/Double_comparative
-  license: CC-BY-SA-4.0
-  lang: en
-  level: k12
-  subjects:
-  - k12.english
+  - k12.words
 - title: Adverbial clause
   url: https://en.wikipedia.org/wiki/Adverbial_clause
   license: CC-BY-SA-4.0
   lang: en
   level: k12
   subjects:
-  - k12.english
+  - k12.clauses
 - title: English phrasal verbs
   url: https://en.wikipedia.org/wiki/English_phrasal_verbs
   license: CC-BY-SA-4.0
   lang: en
   level: k12
   subjects:
-  - k12.english
+  - k12.words
 - title: Reading comprehension
   url: https://en.wikipedia.org/wiki/Reading_comprehension
   license: CC-BY-SA-4.0
   lang: en
   level: k12
   subjects:
-  - k12.english
-- title: Future tense
-  url: https://simple.wikipedia.org/wiki/Future_tense
-  license: CC-BY-SA-4.0
-  lang: en
-  level: k12
-  subjects:
-  - k12.english
-- title: Past continuous
-  url: https://simple.wikipedia.org/wiki/Past_continuous
-  license: CC-BY-SA-4.0
-  lang: en
-  level: k12
-  subjects:
-  - k12.english
-- title: Past tense
-  url: https://simple.wikipedia.org/wiki/Past_tense
-  license: CC-BY-SA-4.0
-  lang: en
-  level: k12
-  subjects:
-  - k12.english
+  - k12.words
 - title: Gerund
   url: https://simple.wikipedia.org/wiki/Gerund
   license: CC-BY-SA-4.0
   lang: en
   level: k12
   subjects:
-  - k12.english
-- title: Comparative
-  url: https://simple.wikipedia.org/wiki/Comparative
-  license: CC-BY-SA-4.0
-  lang: en
-  level: k12
-  subjects:
-  - k12.english
-- title: Superlative
-  url: https://simple.wikipedia.org/wiki/Superlative
-  license: CC-BY-SA-4.0
-  lang: en
-  level: k12
-  subjects:
-  - k12.english
-- title: Relative clause
-  url: https://simple.wikipedia.org/wiki/Relative_clause
-  license: CC-BY-SA-4.0
-  lang: en
-  level: k12
-  subjects:
-  - k12.english
-- title: Infinitive
-  url: https://simple.wikipedia.org/wiki/Infinitive
-  license: CC-BY-SA-4.0
-  lang: en
-  level: k12
-  subjects:
-  - k12.english
+  - k12.words
 - title: Participle
   url: https://simple.wikipedia.org/wiki/Participle
   license: CC-BY-SA-4.0
   lang: en
   level: k12
   subjects:
-  - k12.english
-- title: Linking verb
-  url: https://simple.wikipedia.org/wiki/Linking_verb
-  license: CC-BY-SA-4.0
-  lang: en
-  level: k12
-  subjects:
-  - k12.english
-- title: Compound (linguistics)
-  url: https://simple.wikipedia.org/wiki/Compound_(linguistics)
-  license: CC-BY-SA-4.0
-  lang: en
-  level: k12
-  subjects:
-  - k12.english
+  - k12.words
 - title: Article (grammar)
   url: https://simple.wikipedia.org/wiki/Article_(grammar)
   license: CC-BY-SA-4.0
   lang: en
   level: k12
   subjects:
-  - k12.english
-- title: Complex sentence
-  url: https://simple.wikipedia.org/wiki/Complex_sentence
-  license: CC-BY-SA-4.0
-  lang: en
-  level: k12
-  subjects:
-  - k12.english
-- title: Phrasal verb
-  url: https://simple.wikipedia.org/wiki/Phrasal_verb
-  license: CC-BY-SA-4.0
-  lang: en
-  level: k12
-  subjects:
-  - k12.english
-- title: Voice (grammar)
-  url: https://simple.wikipedia.org/wiki/Voice_(grammar)
-  license: CC-BY-SA-4.0
-  lang: en
-  level: k12
-  subjects:
-  - k12.english
-- title: Narrative
-  url: https://simple.wikipedia.org/wiki/Narrative
-  license: CC-BY-SA-4.0
-  lang: en
-  level: k12
-  subjects:
-  - k12.english
+  - k12.words
 - title: Preposition
   url: https://simple.wikipedia.org/wiki/Preposition
   license: CC-BY-SA-4.0
   lang: en
   level: k12
   subjects:
+  - k12.words
+- title: Tối ưu hóa (toán học)
+  url: https://vi.wikipedia.org/wiki/T%E1%BB%91i_%C6%B0u_h%C3%B3a_(to%C3%A1n_h%E1%BB%8Dc)
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - math.calculus
+- title: Mặt phẳng (toán học)
+  url: https://vi.wikipedia.org/wiki/M%E1%BA%B7t_ph%E1%BA%B3ng_(to%C3%A1n_h%E1%BB%8Dc)
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.geometry
+- title: Lực tĩnh điện
+  url: https://vi.wikipedia.org/wiki/L%E1%BB%B1c_t%C4%A9nh_%C4%91i%E1%BB%87n
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - physics.electrostatics
+- title: Khuếch đại thuật toán
+  url: https://vi.wikipedia.org/wiki/Khu%E1%BA%BFch_%C4%91%E1%BA%A1i_thu%E1%BA%ADt_to%C3%A1n
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - physics.circuits
+- title: Nguyên lý thứ nhất của nhiệt động lực học (nguyên lí 1 nhiệt động lực học)
+  url: https://vi.wikipedia.org/wiki/Nguy%C3%AAn_l%C3%BD_th%E1%BB%A9_nh%E1%BA%A5t_c%E1%BB%A7a_nhi%E1%BB%87t_%C4%91%E1%BB%99ng_l%E1%BB%B1c_h%E1%BB%8Dc
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - physics.thermodynamics
+- title: Năng lượng liên kết
+  url: https://vi.wikipedia.org/wiki/N%C4%83ng_l%C6%B0%E1%BB%A3ng_li%C3%AAn_k%E1%BA%BFt
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.physics
+- title: Phản ứng oxy hóa khử
+  url: https://vi.wikipedia.org/wiki/Ph%E1%BA%A3n_%E1%BB%A9ng_oxy_h%C3%B3a_kh%E1%BB%AD
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.chemistry
+- title: Trạng thái oxy hóa (số oxy hóa)
+  url: https://vi.wikipedia.org/wiki/Tr%E1%BA%A1ng_th%C3%A1i_oxy_h%C3%B3a
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.chemistry
+- title: Alkan (alkane, hydrocarbon no)
+  url: https://vi.wikipedia.org/wiki/Alkan
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.organic
+- title: Kiểu dữ liệu mảng
+  url: https://vi.wikipedia.org/wiki/Ki%E1%BB%83u_d%E1%BB%AF_li%E1%BB%87u_m%E1%BA%A3ng
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - ds.lists
+- title: Hàm hợp
+  url: https://vi.wikipedia.org/wiki/H%C3%A0m_h%E1%BB%A3p
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - math.calculus
+- title: Sentence clause structure (compound sentence)
+  url: https://en.wikipedia.org/wiki/Sentence_clause_structure
+  license: CC-BY-SA-4.0
+  lang: en
+  level: k12
+  subjects:
+  - k12.clauses
+- title: Relative clause (defining, non-defining)
+  url: https://en.wikipedia.org/wiki/Relative_clause
+  license: CC-BY-SA-4.0
+  lang: en
+  level: k12
+  subjects:
+  - k12.clauses
+- title: Transition (linguistics) (linking word)
+  url: https://en.wikipedia.org/wiki/Transition_(linguistics)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: k12
+  subjects:
   - k12.english
+- title: English auxiliary verbs
+  url: https://en.wikipedia.org/wiki/English_auxiliary_verbs
+  license: CC-BY-SA-4.0
+  lang: en
+  level: k12
+  subjects:
+  - k12.english
+- title: Degrees of comparison of adjectives and adverbs (comparative, superlative, double comparative)
+  url: https://en.wikipedia.org/wiki/Degrees_of_comparison_of_adjectives_and_adverbs
+  license: CC-BY-SA-4.0
+  lang: en
+  level: k12
+  subjects:
+  - k12.words
+- title: Infinitive
+  url: https://en.wikipedia.org/wiki/Infinitive
+  license: CC-BY-SA-4.0
+  lang: en
+  level: k12
+  subjects:
+  - k12.words
+- title: Past tense
+  url: https://en.wikipedia.org/wiki/Past_tense
+  license: CC-BY-SA-4.0
+  lang: en
+  level: k12
+  subjects:
+  - k12.tenses
+- title: Continuous and progressive aspects (past continuous)
+  url: https://en.wikipedia.org/wiki/Continuous_and_progressive_aspects
+  license: CC-BY-SA-4.0
+  lang: en
+  level: k12
+  subjects:
+  - k12.tenses
+- title: Causative
+  url: https://en.wikipedia.org/wiki/Causative
+  license: CC-BY-SA-4.0
+  lang: en
+  level: k12
+  subjects:
+  - k12.words
+- title: Cohesion (linguistics)
+  url: https://en.wikipedia.org/wiki/Cohesion_(linguistics)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: k12
+  subjects:
+  - k12.words

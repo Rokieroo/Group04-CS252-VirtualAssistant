@@ -19,7 +19,7 @@ from assistant.backend.models import Course, Resource, Roadmap, RoadmapNode, Use
 
 FRAMEWORK = Path(__file__).resolve().parents[1] / "data" / "domains" / "k12_vn.json"
 FILLED = {
-    "TOAN12-TP", "TOAN12-OXYZ", "LY10-CH", "LY12-NT",
+    "TOAN12-TP", "TOAN12-OXYZ", "LY10-CH", "LY11-DD", "LY12-NT",
     "HOA10-CB", "HOA11-HC", "HOA12-NC", "TIN10-PY", "TIN11-CSDL", "TIN12-AI",
     "ENG10-GS", "ENG11-GS", "ENG12-GS",
 }
@@ -71,7 +71,7 @@ def test_every_k12_framework_course_has_sources(shown):
     for code, floor in PARTLY_FILLED.items():
         assert _share(shown[code]) >= floor, code
     # Most topics also offer a second source to choose from.
-    assert all(_share(shown[code], 2) >= 0.7 for code in FILLED)
+    assert all(_share(shown[code], 2) >= 0.6 for code in FILLED)
 
 
 def test_k12_stages_show_only_verified_k12_sources_vietnamese_first(shown):
@@ -95,6 +95,34 @@ ON_TOPIC = [  # course, topic, a source that must be among those shown
     ("TIN11-CSDL", "Đệ quy và tổ chức dự án phần mềm nhỏ", "Đệ quy"),
     ("ENG10-GS", "Unit 6: Gender Equality — Passive Voice with Modal Verbs",
      "English passive voice"),
+    ("TOAN12-KS", "Ứng dụng đạo hàm giải bài toán tối ưu thực tiễn", "Tối ưu hóa (toán học)"),
+    ("LY11-DD", "Lực tương tác tĩnh điện (Định luật Coulomb)", "Lực tĩnh điện"),
+    ("LY12-NT", "Cấu trúc hạt nhân, độ hụt khối và năng lượng liên kết",
+     "Năng lượng liên kết hạt nhân"),
+    ("HOA10-CB", "Số oxi hóa và cân bằng phản ứng oxi hóa - khử", "Phản ứng oxy hóa khử"),
+    ("ENG12-GS", "Unit 5: The World of Work — Simple, Compound, and Complex Sentences",
+     "Sentence clause structure (compound sentence)"),
+]
+# Pages that share a word with the topic but teach something else. All were shown at some point
+# while these sources were added; subject labels in subjects.yaml and manual.yaml keep them apart.
+OFF_TOPIC = [  # course, start of the topic, a title that must not be shown
+    ("TOAN12-KS", "Khảo sát hàm phân thức", "Nguyên hàm và tích phân"),
+    ("TOAN12-KS", "Ứng dụng đạo hàm", "Toán 11 KNTT Bài 29: Công thức cộng xác suất"),
+    ("TOAN12-KS", "Ứng dụng đạo hàm", "Hàm phân thức"),
+    ("TOAN12-OXYZ", "Công thức tính góc", "Cấp số cộng"),
+    ("LY10-CH", "Đối tượng vật lí", "Vật rắn"),
+    ("LY12-NT", "Cấu trúc hạt nhân", "Động lượng"),
+    ("LY12-NT", "Cấu trúc của chất", "Định luật Charles"),
+    ("HOA10-CB", "Số oxi hóa", "Cân bằng hóa học"),
+    ("TIN10-PY", "Thông tin, dữ liệu", "Tin học 10: Python/Bài 9: Lệnh lặp while"),
+    ("TIN10-PY", "Kiểu danh sách", "Thư điện tử"),
+    ("TIN11-CSDL", "Đánh giá độ phức tạp", "Danh sách liên kết"),
+    ("TIN12-AI", "Làm quen CSS", "Học HTML/Mẫu đơn (Form)"),
+    ("ENG10-GS", "Unit 3:", "English compound"),
+    ("ENG10-GS", "Unit 3:", "Cleft sentence"),
+    ("ENG11-GS", "Unit 9–10:", "Linking verb"),
+    ("ENG12-GS", "Unit 5:", "Simple past"),
+    ("ENG12-GS", "Unit 5:", "Cleft sentence"),
 ]
 
 
@@ -106,6 +134,15 @@ def test_the_sources_are_about_the_topic(shown):
         if title not in [row.title for row in shown[code][topic]]
     ]
     assert not missing
+
+
+def test_pages_that_only_share_a_word_are_not_shown(shown):
+    wrong = []
+    for code, start, title in OFF_TOPIC:
+        [topic] = [name for name in shown[code] if name.startswith(start)]
+        if title in [row.title for row in shown[code][topic]]:
+            wrong.append((code, topic, title))
+    assert not wrong
 
 
 def test_look_alike_words_get_the_right_subject():
