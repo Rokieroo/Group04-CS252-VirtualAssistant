@@ -42,6 +42,7 @@ from app.companion.actions.models import (
     CompanionAction,
     CurrentSettings,
 )
+from app.companion.actions.time_slots import MAX_SLOTS, expand_time_slots
 from app.companion.mina import MinaLanguage, fold_text
 from app.planner import Interval, merge
 
@@ -122,20 +123,32 @@ def parse_companion_actions(
             clarifications,
         )
 
-        working_availability, avail_changed, was_remove = apply_availability_clause(
-            clause,
-            folded,
-            local_dt,
-            zone,
-            lang,
-            working_availability,
-            availability_diffs,
-            clarifications,
-        )
-        if avail_changed and was_remove:
-            availability_any_remove = True
+        slots = expand_time_slots(clause, lang)
+        if len(slots) > MAX_SLOTS:
+            clarifications.append(
+                f"Mình chỉ nhận tối đa {MAX_SLOTS} khung giờ một lần. Bạn chia nhỏ yêu cầu giúp mình nhé."
+                if lang == "vi"
+                else f"I can take up to {MAX_SLOTS} time slots at once. Please split your request."
+            )
+            slots = []
+        for slot in slots:
+            slot_folded = fold_text(slot)
+            working_availability, avail_changed, was_remove = apply_availability_clause(
+                slot,
+                slot_folded,
+                local_dt,
+                zone,
+                lang,
+                working_availability,
+                availability_diffs,
+                clarifications,
+            )
+            if avail_changed and was_remove:
+                availability_any_remove = True
 
-        apply_busy_clause(clause, folded, local_dt, zone, lang, other_actions, clarifications)
+            apply_busy_clause(
+                slot, slot_folded, local_dt, zone, lang, other_actions, clarifications
+            )
 
         # Never skip replan_schedule when busy/availability also matched this clause.
         replan_win = collect_replan_window(folded, local_dt, zone)
@@ -175,7 +188,7 @@ def parse_companion_actions(
     for win in replan_windows:
         actions.append(build_replan_action(win, current_settings, pref_payload, zone, lang))
 
-    clarification_text = " ".join(c for c in clarifications if c).strip() or None
+    clarification_text = " ".join(dict.fromkeys(c for c in clarifications if c)).strip() or None
     redirect_text = settings_redirect_message(lang) if saw_forbidden else None
     return ActionParseResult(
         actions=tuple(actions),
@@ -188,7 +201,7 @@ def format_action_confirmation_reply(
     actions: tuple[CompanionAction, ...], lang: MinaLanguage
 ) -> str:
     """Format Mina's reply when actions are proposed: prepared, needs confirmation, never done."""
-    titles = ", ".join(action.title for action in actions)
+    titles = ", ".join(dict.fromkeys(action.title for action in actions))
     if lang == "vi":
         return (
             f"Mình đã chuẩn bị đề xuất thay đổi ({titles}) ở thẻ bên dưới. "

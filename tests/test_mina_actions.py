@@ -1021,3 +1021,80 @@ def test_range_hyphen_not_negative_and_invalid_timezone_falls_back_to_utc():
     assert len(utc_fallback.actions) == 1
     assert utc_fallback.actions[0].payload["starts_at"] == "2030-01-08T09:00:00Z"
     assert utc_fallback.actions[0].payload["ends_at"] == "2030-01-08T11:00:00Z"
+
+
+TUE, WED, THU, FRI, SAT, SUN, MON = (f"2026-12-{day}" for day in range(22, 29))
+
+
+def _slots(message: str) -> list[tuple[str, str, str]]:
+    """Every (kind, start, end) proposed on Tuesday 2026-12-22 09:00, in local time."""
+    from zoneinfo import ZoneInfo
+
+    from app.companion import CurrentSettings, parse_companion_actions
+
+    zone = ZoneInfo("Asia/Ho_Chi_Minh")
+    settings = CurrentSettings(
+        language="vi", personality="warm", weekly_reminder=True, guide_enabled=True,
+        weekly_hours=8, max_daily_minutes=120, account_level="university", availability=(),
+    )
+    now = datetime(2026, 12, 22, 9, tzinfo=zone)
+
+    def local(value: str) -> str:
+        return f"{datetime.fromisoformat(value).astimezone(zone):%Y-%m-%d %H}"
+
+    return sorted(
+        ("busy" if action.kind == "add_busy_block" else "free", local(w["starts_at"]), local(w["ends_at"]))
+        for action in parse_companion_actions(message, settings, now, "Asia/Ho_Chi_Minh").actions
+        for w in action.payload.get("windows", [action.payload])
+    )
+
+
+@pytest.mark.parametrize(("message", "kind", "days", "hours"), [
+    ("mình bận thứ 7 và chủ nhật từ 8h đến 10h", "busy", [SAT, SUN], ("08", "10")),
+    ("mình bận từ 8h đến 10h thứ 7 và chủ nhật", "busy", [SAT, SUN], ("08", "10")),
+    ("mình bận thứ 7 từ 8h đến 10h và chủ nhật", "busy", [SAT, SUN], ("08", "10")),
+    ("tối thứ 3 và tối thứ 5 mình bận từ 19h đến 21h", "busy", [TUE, THU], ("19", "21")),
+    ("mình bận tối thứ 3 và thứ 5 từ 7 đến 9 giờ", "busy", [TUE, THU], ("19", "21")),
+    ("mình bận thứ 3, 5 và 7 từ 19h đến 21h", "busy", [TUE, THU, SAT], ("19", "21")),
+    ("mình bận thứ 4 đến thứ 6 từ 8h đến 11h", "busy", [WED, THU, FRI], ("08", "11")),
+    ("mình bận mai và thứ 5 từ 8h đến 10h", "busy", [WED, THU], ("08", "10")),
+    ("mình bận ngày 25 và 26/12 từ 8h đến 10h", "busy", [FRI, SAT], ("08", "10")),
+    ("I'm busy Saturday and Sunday 8am to 10am", "busy", [SAT, SUN], ("08", "10")),
+    ("I'm busy Dec 25 and 26 from 8am to 10am", "busy", [FRI, SAT], ("08", "10")),
+    ("I'm free tomorrow 9am-11am", "free", [WED], ("09", "11")),
+    # One day named twice, and a day that is only the reason, are not extra slots.
+    ("mình bận thứ 7 26/12 từ 8h đến 10h", "busy", [SAT], ("08", "10")),
+    ("I'm busy Saturday, Dec 26 from 8am to 10am", "busy", [SAT], ("08", "10")),
+    ("mình bận thứ 5 từ 19h đến 21h vì chủ nhật thi", "busy", [THU], ("19", "21")),
+])
+def test_every_day_in_a_message_gets_its_slot(message, kind, days, hours):
+    assert _slots(message) == [(kind, f"{day} {hours[0]}", f"{day} {hours[1]}") for day in days]
+
+
+@pytest.mark.parametrize(("message", "expected"), [
+    ("mình rảnh sáng mai 9h-11h và chiều thứ 5 14h-16h",
+     [("free", f"{WED} 09", f"{WED} 11"), ("free", f"{THU} 14", f"{THU} 16")]),
+    ("mình bận tối thứ 3 từ 19h đến 21h và tối thứ 5 từ 20h đến 22h",
+     [("busy", f"{TUE} 19", f"{TUE} 21"), ("busy", f"{THU} 20", f"{THU} 22")]),
+    ("mình bận thứ 7 8h-10h và 14h-16h",
+     [("busy", f"{SAT} 08", f"{SAT} 10"), ("busy", f"{SAT} 14", f"{SAT} 16")]),
+    ("mình rảnh sáng mai 9h-11h và mình bận chiều thứ 5 14h-16h",
+     [("busy", f"{THU} 14", f"{THU} 16"), ("free", f"{WED} 09", f"{WED} 11")]),
+    ("mình bận từ 23h tối nay đến 1h sáng mai và tối thứ 5 19h-21h",
+     [("busy", f"{TUE} 23", f"{WED} 01"), ("busy", f"{THU} 19", f"{THU} 21")]),
+    ("đừng thêm lịch bận thứ 7 và chủ nhật 8h-10h", []),
+])
+def test_each_slot_keeps_its_own_time_and_kind(message, expected):
+    assert _slots(message) == expected
+
+
+def test_too_many_slots_are_asked_for_in_parts():
+    ranges = ", ".join(f"{hour}h-{hour + 1}h" for hour in (6, 8, 10))
+    assert _slots(f"mình bận thứ 2 đến thứ 6 {ranges}") == []
+
+
+def test_a_pasted_timetable_is_not_a_request():
+    from app.companion.actions.time_slots import expand_time_slots
+
+    timetable = "Lớp A học thứ 2 đến thứ 6 7h-9h, 9h-11h, 13h-15h"
+    assert expand_time_slots(timetable, "vi") == [timetable]
