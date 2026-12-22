@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.llm import LLMResult
@@ -1060,3 +1061,71 @@ def test_diagnostic_session_compact_storage_and_weekly_hours_clamping(app):
     assert '"framework"' in encoded
     rehydrated, _ = _decode_session(encoded)
     assert rehydrated.framework == custom_fw
+
+
+# ---------------------------------------------------------------------------
+# Whole-course hours, syllabus updates and everyday goal wording
+# ---------------------------------------------------------------------------
+
+
+def _four_credit_roadmap(client, token, weeks):
+    course = client.post("/api/v1/courses", headers=_auth(token), json={"title": "DSA"}).json()["id"]
+    body = {
+        "raw_text": "\n".join(f"Week {w}: Topic {w}a, Topic {w}b" for w in range(1, weeks + 1)),
+        "course_info": {"title": "DSA", "credits": 4},
+        "assessments": [
+            {"name": "Midterm", "weight": 40, "due_week": 8},
+            {"name": "Final", "weight": 60, "due_week": weeks},
+        ],
+    }
+    saved = client.post(f"/api/v1/courses/{course}/syllabus", headers=_auth(token), json=body)
+    assert saved.status_code == 201, saved.text
+    roadmap = client.post(f"/api/v1/courses/{course}/roadmap:generate", headers=_auth(token), json={})
+    assert roadmap.status_code == 201, roadmap.text
+    return course, body, roadmap.json()
+
+
+@pytest.mark.parametrize(("weekly_hours", "weeks"), [(None, 10), (None, 15), (None, 16), (3, 15), (10, 15)])
+def test_a_four_credit_syllabus_stays_between_40_and_120_hours(app, weekly_hours, weeks):
+    with TestClient(app) as client:
+        token, _ = _register(client, "term_hours@example.com")
+        if weekly_hours:
+            client.patch("/api/v1/me/learning-preferences", headers=_auth(token), json={"weekly_hours": weekly_hours})
+        _, _, roadmap = _four_credit_roadmap(client, token, weeks)
+    minutes = [n["duration_minutes"] for n in roadmap["nodes"] if n["type"] == "topic"]
+    assert 40 <= sum(minutes) / 60 <= 120
+    assert 60 not in minutes
+
+
+def test_a_topic_added_by_a_syllabus_update_gets_real_minutes(app):
+    with TestClient(app) as client:
+        token, _ = _register(client, "update_minutes@example.com")
+        course, body, roadmap = _four_credit_roadmap(client, token, 10)
+        body["raw_text"] += "\nWeek 11: Topic 11a, Topic 11b"
+        assert client.put(f"/api/v1/courses/{course}/syllabus", headers=_auth(token), json=body).is_success
+        url = f"/api/v1/roadmaps/{roadmap['id']}/syllabus-changes"
+        changes = client.get(url, headers=_auth(token)).json()["changes"]
+        applied = client.post(f"{url}:apply", headers=_auth(token), json={"accept": [c["key"] for c in changes]})
+        assert applied.status_code == 200, applied.text
+    minutes = {n["title"]: n["duration_minutes"] for n in applied.json()["nodes"]}
+    # 4 credits x 120 min, split over the week's two topics.
+    assert minutes["Topic 11a"] == minutes["Topic 11b"] == 240
+    before = {n["title"]: n["duration_minutes"] for n in roadmap["nodes"]}
+    assert {title: minutes[title] for title in before} == before
+
+
+def test_a_topic_longer_than_the_weekly_budget_takes_several_weeks():
+    course = ProgramCoursePlanInput(
+        course_id="c", title="C", tier=1, topics=("A", "B", "C"), known=False,
+        topic_base_minutes={"A": 300, "B": 60, "C": 60},
+    )
+    paced = pace_program_courses([course], weekly_hours=3).courses["c"]
+    assert [topic.week for topic in paced.topics] == [1, 3, 3]
+
+
+@pytest.mark.parametrize(
+    ("goal", "course_id"),
+    [("Học làm website bán hàng", "web_dev"), ("Ethical hacking and penetration testing", "info_security")],
+)
+def test_offline_mapping_understands_everyday_wording(goal, course_id):
+    assert course_id in _map_goal_to_courses_with_details("it_cs", goal, "intermediate")[1]

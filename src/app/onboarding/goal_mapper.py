@@ -220,6 +220,7 @@ _DYNAMIC_SUBJECT_SYNONYMS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] =
         ("web", "frontend", "front-end", "html", "css", "javascript", "react", "fullstack"),
         (
             "web",
+            "website",
             "frontend",
             "html",
             "css",
@@ -251,7 +252,18 @@ _DYNAMIC_SUBJECT_SYNONYMS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] =
     ),
     (
         ("security", "cyber", "cryptography", "bảo mật", "an toàn thông tin"),
-        ("security", "cybersecurity", "cryptography", "owasp", "bảo mật", "an toàn thông tin"),
+        (
+            "security",
+            "cybersecurity",
+            "cryptography",
+            "owasp",
+            "hacker",
+            "hacking",
+            "pentest",
+            "penetration testing",
+            "bảo mật",
+            "an toàn thông tin",
+        ),
     ),
     (
         ("software engineering", "công nghệ phần mềm"),
