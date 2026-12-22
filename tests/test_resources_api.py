@@ -703,12 +703,16 @@ def test_feedback_does_not_return_reserve_with_stale_cached_provenance(
 
 
 def test_dislike_does_not_mutate_shared_search_cache_and_cycles_reserves(
-    client, headers, sessions
+    client, headers, sessions, monkeypatch
 ):
     from assistant.backend.cache import cached_search
     from assistant.backend.models import Course, RoadmapNode
     from assistant.backend.resources import search_signature
 
+    pool_urls = [f"https://example{i}.org/recursion-{i}" for i in range(8)]
+    monkeypatch.setattr(resources, "make_search", lambda *_: make_test_search(pool_urls))
+    monkeypatch.setattr(resources, "make_llm", ModerateJudgeLLM)
+    monkeypatch.setattr(resources, "make_fetcher", make_safe_fetcher)
     user_id = client.get("/api/v1/me", headers=headers).json()["id"]
     course_id, _, node_id, _ = setup_course_and_roadmap(sessions, user_id)
     job = client.post(
