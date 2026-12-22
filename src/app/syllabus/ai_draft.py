@@ -14,7 +14,7 @@ from app.llm.blocks import BLOCKS
 from app.syllabus.preview_models import InvalidSyllabusResponse
 from app.vetting.document import fold_ascii_words, has_adult_topic
 
-MIN_WEEKS, MAX_WEEKS, MAX_TOPICS = 4, 12, 3
+MIN_WEEKS, MAX_WEEKS, MAX_TOPICS = 8, 12, 3
 # Gambling/betting terms complement the shared adult-topic matcher for K-12 goals.
 _K12_GAMBLING = re.compile(r"\b(?:casino|betting|gambling|ca do|co bac|danh bac)\b")
 
@@ -83,7 +83,7 @@ def draft_syllabus(
         "people or break the law, or is unsuitable for the learner's age.\n"
         f"Otherwise plan {MIN_WEEKS} to {MAX_WEEKS} weeks from the learner's level, ordered so "
         "each week builds on earlier ones and sized to the weekly hours. Give each week 1 to "
-        "3 topics. A topic is a short, specific noun phrase that names what is learned "
+        "3 topics and never repeat a topic. A topic is a short, specific noun phrase that names what is learned "
         "(\"Pawn structure and weak squares\"), without week numbers. Give 3 to 5 outcomes "
         "the learner can check. Do not name books, sites, teachers, dates, grades or credits: "
         "you cannot verify them.\n"

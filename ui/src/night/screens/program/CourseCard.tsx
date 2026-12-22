@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import { UPLOAD_ACCEPT } from "../../../concepts";
+import { aiDraftLabel } from "../../data/courseOrigin";
 import { Bar, Button, Chip, type Tone } from "../../ui/kit";
 import {
   blockers,
@@ -95,7 +96,7 @@ export function CourseCard({
     >
       <div className="row between">
         <span className="code mono faint pg-code">
-          {[course.code, tierLabel, course.origin === "curriculum_seed" ? (vi ? "khung chương trình" : "from curriculum") : course.origin === "ai_draft" ? (vi ? "AI soạn" : "AI draft") : null]
+          {[course.code, tierLabel, course.origin === "curriculum_seed" ? (vi ? "khung chương trình" : "from curriculum") : aiDraftLabel(course.origin, vi)]
             .filter(Boolean)
             .join(" · ")}
         </span>

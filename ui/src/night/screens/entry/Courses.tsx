@@ -3,6 +3,7 @@ import { call, errorMessage } from "../../../api/backend";
 import { fetchDueReviews } from "../../../api/reviews";
 import type { Roadmap, RoadmapNode } from "../../../api/types";
 import { latestRoadmap, useApp, type Course } from "../../data/AppData";
+import { aiDraftLabel } from "../../data/courseOrigin";
 import { useAsync } from "../../data/useAsync";
 import { href, navigate } from "../../router";
 import { useCrumb } from "../../shell/Shell";
@@ -273,12 +274,13 @@ function CourseCard({ course, L, onHide, progress, rm }: { course: Course; L: La
   };
   const code = course.code || (course.level === "k12" ? "K-12" : vi ? "MÔN HỌC" : "COURSE");
   const title = course.code ? course.title.replace(/^.*?·\s*/, "") : course.title;
+  const draftLabel = aiDraftLabel(course.origin, vi);
   return (
     <div className="card hover course-card en-course">
       <div className="row between" style={{ flexWrap: "nowrap" }}>
         <span className="code">
           {code}
-          {course.origin === "ai_draft" ? (vi ? " · AI soạn" : " · AI draft") : ""}
+          {draftLabel && ` · ${draftLabel}`}
         </span>
         <More label={`${L.options}: ${course.title}`} items={[{ label: L.hide, run: onHide }]} />
       </div>

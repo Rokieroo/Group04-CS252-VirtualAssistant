@@ -478,6 +478,13 @@ describe("Course cards and Today stages", () => {
       },
     });
 
+  it("marks a saved AI outline as an unverified draft (#588)", async () => {
+    renderNight(<Courses />, {
+      api: (_m, p) => (p === "/me" ? ME : p === "/courses" ? [{ ...COURSE, code: "", title: "Chess", origin: "ai_draft" }] : p === "/today" ? today() : []),
+    });
+    expect(await screen.findByText(/AI draft, unverified/)).toBeTruthy();
+  });
+
   it("shows the backend's canonical progress, not a share of topic statuses", async () => {
     card(
       [
