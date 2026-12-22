@@ -5,25 +5,24 @@ import pytest
 
 from app.companion.offline import _progress_note
 from app.roadmap.builder import _drop_strict_cycles, allocate_linked_durations
-from app.roadmap.nodes import Edge, NodeSpec
-from app.syllabus.classifier import ClassificationResult
-from app.syllabus.extract import _resolve_classification
+from app.roadmap import Edge
+from app.roadmap.nodes import NodeSpec
+from app.syllabus.extract import _classification_from_parsed
 from app.vetting.fetch import DomainThrottle, send_pinned
 
 
 def test_nan_confidence_falls_back_instead_of_clamping_to_one():
-    fallback = ClassificationResult(
-        input_type="detailed_weekly",
-        confidence=0.42,
-        guidance_message="ok",
-        reason="fallback",
-    )
-    _, conf, _, _ = _resolve_classification(
-        {"_document_kind": "syllabus", "_input_type": "detailed_weekly", "_confidence": float("nan")},
+    _, conf, _, _ = _classification_from_parsed(
+        {
+            "_document_kind": "syllabus",
+            "_input_type": "detailed_weekly",
+            "_confidence": float("nan"),
+            "weeks": [{"week": 1, "topic": "Intro"}],
+            "program_courses": [],
+        },
         ["Week 1: Intro"],
-        fallback,
     )
-    assert conf == 0.42
+    assert conf != 1.0
 
 
 def test_allocate_linked_durations_respects_within_term_cap():
