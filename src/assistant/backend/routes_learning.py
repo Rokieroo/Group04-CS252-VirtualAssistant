@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from app.llm import can_invoke_llm, get_client
 from app.qa import answer_question, exercise_hint
 from app.roadmap import (
     should_repropose_after_score,
@@ -562,15 +563,16 @@ def ask(node_id: str, body: AskIn, db: DB, user: CurrentUser, request: Request):
     """Answer from the learner's own pages, every claim quoted verbatim (issue #163)."""
     node, roadmap, course = _node(db, node_id, user.id)
     now = request.app.state.now()
-    enforce_rate_limit(
-        db,
-        user.id,
-        "ask",
-        per_minute=ASK_PER_MINUTE,
-        per_day=ASK_PER_DAY,
-        detail="Ask rate limit reached",
-        now=now,
-    )
+    if can_invoke_llm(get_client()):
+        enforce_rate_limit(
+            db,
+            user.id,
+            "ask",
+            per_minute=ASK_PER_MINUTE,
+            per_day=ASK_PER_DAY,
+            detail="Ask rate limit reached",
+            now=now,
+        )
     # shortcut: BM25 is rebuilt from every page of the course per question; index
     # the pages once per upload if courses grow past a few thousand pages.
     pages = db.scalars(select(Source).where(Source.course_id == course.id)).all()
