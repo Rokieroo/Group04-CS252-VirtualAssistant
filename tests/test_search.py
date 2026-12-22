@@ -702,8 +702,10 @@ def test_youtube_search_validates_video_id_filters_age_restricted_and_never_leak
                     {
                         "id": "vidAge001",
                         "snippet": {"description": "Age gated"},
-                        "contentDetails": {"duration": "PT15M"},
-                        "contentRating": {"ytRating": "ytAgeRestricted"},
+                        "contentDetails": {
+                            "duration": "PT15M",
+                            "contentRating": {"ytRating": "ytAgeRestricted"},
+                        },
                     },
                 ]
             },
@@ -750,3 +752,48 @@ def test_web_search_validates_https_filters_pii_and_checks_hostname(monkeypatch)
     assert "authorization" not in headers
     assert headers["x-api-key"] == "k"
     assert "a@b.edu" not in body["q"]
+
+
+def test_youtube_drops_missing_videos_and_fails_closed_when_safe():
+    def missing_handler(request: httpx.Request) -> httpx.Response:
+        if "/search" in str(request.url):
+            return httpx.Response(
+                200,
+                json={
+                    "items": [
+                        {"id": {"videoId": "vidKeep01"}, "snippet": {"title": "Keep"}},
+                        {"id": {"videoId": "vidGone01"}, "snippet": {"title": "Deleted"}},
+                    ]
+                },
+            )
+        assert "contentRating" not in str(request.url)
+        return httpx.Response(
+            200,
+            json={
+                "items": [
+                    {
+                        "id": "vidKeep01",
+                        "snippet": {"description": "Full lecture"},
+                        "contentDetails": {"duration": "PT20M"},
+                    }
+                ]
+            },
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(missing_handler)) as client:
+        results = YouTubeSearch(api_key="test-key", client=client).search("graphs", safe=True)
+    assert [r.url for r in results] == ["https://www.youtube.com/watch?v=vidKeep01"]
+
+    def error_handler(request: httpx.Request) -> httpx.Response:
+        if "/search" in str(request.url):
+            return httpx.Response(
+                200,
+                json={"items": [{"id": {"videoId": "vid01"}, "snippet": {"title": "Unchecked"}}]},
+            )
+        return httpx.Response(500, json={"error": {"message": "boom"}})
+
+    with httpx.Client(transport=httpx.MockTransport(error_handler)) as client:
+        safe_results = YouTubeSearch(api_key="test-key", client=client).search("graphs", safe=True)
+        unsafe_results = YouTubeSearch(api_key="test-key", client=client).search("graphs", safe=False)
+    assert safe_results == []
+    assert len(unsafe_results) == 1
