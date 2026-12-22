@@ -93,10 +93,13 @@ def _learner_day(
         {
             task.roadmap_node_id: task
             for task in db.scalars(
-                select(Task).where(
+                select(Task)
+                .where(
                     Task.assignee_id == user.id,
                     Task.roadmap_node_id.in_(node_ids),
+                    Task.status != "cancelled",
                 )
+                .order_by(Task.created_at.asc(), Task.id.asc())
             )
         }
         if node_ids
@@ -106,7 +109,7 @@ def _learner_day(
         db.scalars(
             select(ScheduleEntry).where(
                 ScheduleEntry.user_id == user.id,
-                ScheduleEntry.status == "planned",
+                ScheduleEntry.status.in_(("planned", "completed")),
                 ScheduleEntry.starts_at < ends,
                 ScheduleEntry.ends_at > starts,
             )
