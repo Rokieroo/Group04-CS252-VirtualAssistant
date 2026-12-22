@@ -257,6 +257,9 @@ def resource_feedback(
         link.status = "replaced"
         db.flush()
         course = db.get(Course, roadmap.course_id)
+        from .library_repository import edit_library
+
+        edit_library(db, node, roadmap, course, resource.id, "hidden", None, now)
         signature = search_signature(db, node, course)
         cached = cached_search(db, signature, now)
         if cached is not None:
