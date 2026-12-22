@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
+import { k12MinorBirthYear } from "./helpers";
 
 /** The FastAPI server the night-api projects start (playwright.config.ts). */
 export const API = "http://127.0.0.1:8012/api/v1";
@@ -23,9 +24,9 @@ export async function newLearner(page: Page, level: "university" | "k12" = "univ
       email: `night-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`,
       password: "NightApiPass123",
       name: "Night Learner",
-      birth_year: new Date().getFullYear() - (level === "k12" ? 16 : 22),
+      birth_year: level === "k12" ? k12MinorBirthYear() : new Date().getFullYear() - 22,
       account_level: level,
-      parental_consent: true,
+      parental_consent: level === "k12",
     },
   });
   expect(registered.ok(), await registered.text()).toBe(true);
@@ -35,9 +36,13 @@ export async function newLearner(page: Page, level: "university" | "k12" = "univ
   await page.goto("/__signin");
   await page.evaluate((t) => localStorage.setItem("pathly.session", t), token);
   return {
-    /** Read the backend directly, to check what a flow really saved. */
-    api: async <T>(path: string): Promise<T> => {
-      const res = await page.request.get(API + path, { headers: { Authorization: `Bearer ${token}` } });
+    /** Read the backend directly, to check what a flow really saved; `data` posts instead, to set one up. */
+    api: async <T>(path: string, data?: object): Promise<T> => {
+      const res = await page.request.fetch(API + path, {
+        method: data ? "POST" : "GET",
+        data,
+        headers: { Authorization: `Bearer ${token}` },
+      });
       expect(res.ok(), `${path}: ${await res.text()}`).toBe(true);
       return res.json();
     },
@@ -60,14 +65,24 @@ export async function importCourse(page: Page, name = FRAMING) {
   await expect(page.locator("#rmGraph [role=button]").first()).toBeVisible({ timeout: 15_000 });
 }
 
-/** No serious or critical axe violation in the page body, in the dark and the light theme (#318). */
+/** No serious or critical axe violation on the page, in the dark and the light theme (#318). */
 export async function expectNoAxeViolations(page: Page, exclude: string[] = []) {
-  for (const theme of ["dark", "light"]) {
-    await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
-    const axe = new AxeBuilder({ page }).include("main");
-    exclude.forEach((selector) => axe.exclude(selector));
-    const serious = (await axe.analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical");
-    expect(serious.map((v) => `${theme} ${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
+  const setTheme = (theme: string | null) =>
+    page.evaluate((t) => {
+      if (t === null) document.documentElement.removeAttribute("data-theme");
+      else document.documentElement.setAttribute("data-theme", t);
+    }, theme);
+  const before = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+  try {
+    for (const theme of ["dark", "light"]) {
+      await setTheme(theme);
+      const axe = new AxeBuilder({ page });
+      exclude.forEach((selector) => axe.exclude(selector));
+      const serious = (await axe.analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+      expect(serious.map((v) => `${theme} ${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
+    }
+  } finally {
+    await setTheme(before);
   }
 }
 

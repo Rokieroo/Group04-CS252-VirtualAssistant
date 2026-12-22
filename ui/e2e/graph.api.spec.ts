@@ -81,6 +81,10 @@ test("the graph, its list and an open node have no axe violations in either them
   await openGraph(page);
   // Node labels are cut to fit on the canvas, so they can never contain the full accessible name.
   await expectNoAxeViolations(page, [".g-node"]);
+  const list = page.getByRole("region", { name: "List view" });
+  if (!(await list.isVisible())) await page.getByRole("button", { name: "List view" }).click();
+  await expect(list).toBeVisible();
+  await expectNoAxeViolations(page, [".g-node"]);
   await openFromList(page, WEEK1);
   await expectNoAxeViolations(page, [".g-node"]);
 });
