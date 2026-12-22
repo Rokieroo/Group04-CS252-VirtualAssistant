@@ -11,6 +11,7 @@ so the handlers ask which day it is.
 from __future__ import annotations
 
 import re
+from bisect import bisect_left
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -41,6 +42,7 @@ MAX_SLOTS = 14  # two weeks of days; a longer list is asked for in parts
 _CUES = {"busy": BUSY_RE, "free": AVAIL_ADD_RE, "remove": AVAIL_REMOVE_RE, "replan": REPLAN_RE}
 _SPLIT = r"(?:[,;]|\b(?:va|and|con|roi|then|cung)\b)"
 _SPLIT_RE = re.compile(_SPLIT)
+_SPLIT_STRENGTH = {",": 1, ";": 2, "con": 2, "roi": 2, "then": 2}  # "và", "cũng" are weakest: 0
 # "..., rảnh thứ 3" and "thứ 3 rảnh ..." (a named time is masked as #): a new request without "I".
 _BARE_CUE_RE = re.compile(rf"(?:#|{_SPLIT})\s*(?:thi\s+)?(?P<cue>ban|busy|ranh|free|available)\b")
 _JOIN_RE = re.compile(r"[\s,]*(?:(?:(?:va|and|ca|cung|hai|plus|also|on|vao)\b|[&+])[\s,]*)*")
@@ -57,12 +59,21 @@ _SEP = r"\s*(?:,\s*(?:va|and)\b|[,&-]|(?:va|and|den|to)\b)\s*"
 _NOT_HOUR = r"(?!\d|\s*(?:(?:h|g|gio|am|pm)\b|h\d|:\d))"
 _NOT_TIME = rf"{_NOT_HOUR}(?!\s*(?:(?:den|to)\b|[/-]))"
 _DM = r"\d{1,2}/\d{1,2}(?:/20\d{2})?(?!\d)"
+# "25, 26 và " or "25 đến " said before "27/12". Not the end of a time ("8h đến 10, 25/12"), and
+# one digit only right after the cue: elsewhere it is mostly part of a name ("Toán 2, 25/12").
+_AFTER_CUE = r"(?:(?<=\bban )|(?<=\branh )|(?<=\bbusy )|(?<=\bfree ))"
+_NOT_AFTER_TIME = r"(?<!\bden )(?<!\bto )(?<!\buntil )(?<!\bgio )(?<!\bh )(?<!- )"
+_BEFORE_DM = (
+    rf"(?:{_AFTER_CUE}|{_NOT_AFTER_TIME}(?=\d\d))"
+    r"(?:\d{1,2}\s*(?:,(?:\s*(?:va|and)\b)?|&|(?:va|and)\b)\s*){0,30}"
+    r"(?:\d{1,2}\s*(?:-|(?:den|to)\b)\s*)?"
+)
 _NTH = r"\d{1,2}(?:st|nd|rd|th)?"
 _MORE = r"{1,30}"  # a month has 31 days; an open end is quadratic on "8-8-8-..."
 _YEAR = r"(?:,?\s+20\d{2})?"
 _DATES = (
     r"(?:20\d{2}-\d{1,2}-\d{1,2}|"
-    rf"(?:ngay\s+(?:{_DM}|\d{{1,2}}{_NOT_HOUR})|(?<![\w:/-])(?:\d{{1,2}}-)?{_DM})"
+    rf"(?:ngay\s+(?:{_DM}|\d{{1,2}}{_NOT_HOUR})|(?<![\w:/-])(?:{_BEFORE_DM})?{_DM})"
     rf"(?:(?:{_SEP}(?:ngay\s+)?(?:{_DM}|\d{{1,2}})){_MORE}(?:(?<=/\d)|(?<=/\d\d)|(?<=/20\d\d)|{_NOT_TIME}))?"
     r"(?:\s+thang\s+\d{1,2}(?:\s+nam\s+20\d{2})?)?|"
     rf"{_EN_MONTH_PATTERN}\s+{_NTH}(?:(?:{_SEP}{_NTH}){_MORE}{_NOT_TIME})?{_YEAR}|"
@@ -137,7 +148,7 @@ def _slots(clause: str, lang: MinaLanguage, now: datetime) -> Iterator[str]:
         if clause[match.start():match.end()] != "Mai"  # also a name; the day is in lower case
     ]
     ranges = _range_tokens(_mask(folded, days, " "), clause)
-    requests = _requests(clause, plain, _mask(folded, [*days, *ranges], "#"), ranges)
+    requests = _requests(clause, plain, _mask(folded, [*days, *ranges], "#"), days, ranges)
     for start, end, cue_at, kind, words in requests:
         own_days = [token for token in days if start <= token.start < end]
         own_ranges = [token for token in ranges if start <= token.start < end]
@@ -295,7 +306,9 @@ def _range_tokens(masked: str, clause: str) -> list[_Token]:
 # --- 2. The requests
 
 
-def _requests(clause: str, plain: str, masked: str, ranges: list[_Token]) -> list[_Request]:
+def _requests(
+    clause: str, plain: str, masked: str, days: list[_Token], ranges: list[_Token]
+) -> list[_Request]:
     """Cut where a new request starts: "mình rảnh ... và mình bận ..." is two."""
     words = re.sub(r"[^a-z0-9]", " ", plain)
     cues = {match.start(): (kind, "") for kind, regex in _CUES.items() for match in regex.finditer(words)}
@@ -306,27 +319,38 @@ def _requests(clause: str, plain: str, masked: str, ranges: list[_Token]) -> lis
         busy = match["cue"] in ("ban", "busy")
         cues[match.start("cue")] = ("busy", "I'm busy") if busy else ("free", "I'm available")
 
-    events = sorted([
-        *((match.end(), "split") for match in _SPLIT_RE.finditer(masked)),
-        *((token.start, "range") for token in ranges),
-        # "bạn" (you) folds to "ban" (busy).
-        *((at, "cue") for at in cues if at == first or not clause[at:].lower().startswith("bạn")),
-    ])
+    # "bạn" (you) folds to "ban" (busy).
+    cue_starts = [at for at in sorted(cues) if at == first or not clause[at:].lower().startswith("bạn")]
+    day_starts = [token.start for token in days]
+    range_starts = [token.start for token in ranges]
+    splits = {match.end(): _SPLIT_STRENGTH.get(match[0], 0) for match in _SPLIT_RE.finditer(masked)}
+    split_ends = list(splits)
+
     requests: list[_Request] = []
-    start, split, current = 0, 0, first
-    has_range = timed_before_split = False
-    for at, kind in events:
-        if kind == "split":
-            split, timed_before_split = at, has_range
-        elif kind == "range":
-            has_range = True
-        elif at > current and (has_range or cues[at][0] != cues[current][0]):
-            # "tối thứ 3 và tối thứ 5 mình bận ..." is one request: the first part asks for nothing.
-            # The words before the cue belong to it, but never the only time of the request before.
-            cut = split if split > current and (timed_before_split or not has_range) else at
-            requests.append(_Request(start, cut, current, *cues[current]))
-            start, current, has_range = cut, at, False
+    start, current = 0, first
+    for at in cue_starts[1:]:
+        times = _between(range_starts, start, at)
+        # "tối thứ 3 và tối thứ 5 mình bận ..." is one request: the first part asks for nothing.
+        if not times and cues[at][0] == cues[current][0]:
+            continue
+        # The words before the cue belong to it, but never the only time of the request before.
+        cuts = _between(split_ends, current + 1, at)
+        day_first = False
+        if times:
+            timed = [time for time in times if cuts and time < cuts[-1]]
+            cuts = [cut for cut in cuts if timed and cut > timed[-1]]
+            strongest = max((splits[cut] for cut in cuts), default=0)
+            cuts = [cut for cut in cuts if splits[cut] == strongest]
+            # After "thứ 2 8h-10h" the next days are the new request's; after "8h-10h" its own come first.
+            day_first = bool(_between(day_starts, start, times[0]))
+        cut = at if not cuts else cuts[0] if day_first else cuts[-1]
+        requests.append(_Request(start, cut, current, *cues[current]))
+        start, current = cut, at
     return [*requests, _Request(start, len(clause), current, *cues[current])]
+
+
+def _between(positions: list[int], start: int, end: int) -> list[int]:
+    return positions[bisect_left(positions, start):bisect_left(positions, end)]
 
 
 # --- 3. Which days go with which ranges
