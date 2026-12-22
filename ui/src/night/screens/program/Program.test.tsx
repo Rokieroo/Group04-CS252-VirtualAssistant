@@ -153,6 +153,15 @@ describe("Program screen", () => {
     expect(screen.getByLabelText("A101: Queries need loops and functions.")).toBeTruthy();
   });
 
+  it("marks an AI-drafted course as an unverified draft (#588)", async () => {
+    const plain = api([]);
+    const map = { ...MAP, courses: MAP.courses.map((c) => (c.id === "crs_c" ? { ...c, origin: "ai_draft" } : c)) };
+    renderNight(<Program />, { route: "program", api: (m, p) => (p === "/program-map" ? map : plain(m, p)) });
+    await screen.findByRole("heading", { name: /Tier 2 · Core/ });
+    expect(within(card("C202")).getByText(/AI draft, unverified/)).toBeTruthy();
+    expect(within(card("B201")).queryByText(/AI draft/)).toBeNull();
+  });
+
   it("opens a mapped course on its roadmap", async () => {
     renderNight(<Program />, { route: "program", api: api([]) });
     await screen.findByRole("heading", { name: /Tier 1/ });

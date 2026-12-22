@@ -47,12 +47,13 @@ def test_weeks_are_renumbered_and_repeated_or_empty_topics_dropped():
     assert len(result["weeks"]) <= 12
     assert all(len(w["topics"]) <= 3 for w in result["weeks"])
     assert "<learning_goal>\ngrandmaster chess\n</learning_goal>" in model.calls[0][0]
+    assert "plan 8 to 12 weeks" in model.calls[0][1]["system"]
 
 
 @pytest.mark.parametrize(
     "bad",
     [
-        outline(weeks=[{"topics": ["Only one"]}]),
+        outline(weeks=[{"topics": [f"Topic {n}"]} for n in range(7)]),  # below the 8-week minimum
         {"can_draft": True},
         ["x"],
         outline(can_draft="false"),
@@ -246,13 +247,40 @@ def test_the_outline_is_never_quoted_and_self_marking_opens_the_next_stage(live,
     assert edge.status_code == 201, edge.text
     stages = client.get(f"{base}/workspace", headers=headers).json()["stages"]
     check = client.get(f"/api/v1/roadmap-nodes/{first}/assessment", headers=headers)
-    assert check.status_code != 200 or check.json()["questions"] == []
+    assert check.status_code == 200 and check.json()["questions"] == []
     assert any(s["gate_locked"] for s in stages)
     marked = client.patch(
         f"/api/v1/roadmap-nodes/{first}/progress", headers=headers, json={"status": "self_marked"})
     assert marked.status_code == 200, marked.text
     after = client.get(f"{base}/workspace", headers=headers).json()["stages"]
     assert sum(s["gate_locked"] for s in after) < sum(s["gate_locked"] for s in stages)
+
+
+def test_a_stage_check_opens_once_the_learner_adds_material(live, client, headers):
+    live(outline(weeks=[{"topics": [topic]} for topic in (
+        "Binary search trees", *(f"Topic {n}" for n in range(2, 9)))]))
+    confirmed = confirm_draft(client, headers, request(client, headers).json()).json()
+    base = f"/api/v1/courses/{confirmed['course']['id']}"
+    nodes = client.post(f"{base}/roadmap:generate", headers=headers,
+                        json={"syllabus_id": confirmed["syllabus"]["id"]}).json()["nodes"]
+    stage = next(n["id"] for n in nodes if n["title"] == "Binary search trees")
+    check = f"/api/v1/roadmap-nodes/{stage}/assessment"
+    assert client.get(check, headers=headers).json()["questions"] == []
+
+    notes = (
+        "A binary search tree stores every smaller key in its left subtree. "
+        "An inorder traversal of a binary search tree visits the keys in sorted order. "
+        "Searching a balanced binary search tree takes logarithmic time in the number of keys. "
+        "Deleting a node with two children replaces it with its inorder successor. "
+        "An unbalanced binary search tree degenerates into a linked list with linear search time."
+    )
+    added = client.post(f"{base}/sources", headers=headers, data={"kind": "material"},
+                        files={"file": ("notes.txt", notes.encode(), "text/plain")})
+    assert added.status_code == 201, added.text
+    questions = client.get(check, headers=headers).json()["questions"]
+    assert questions and all(q["source_ref"].startswith("notes.txt") for q in questions)
+    course = client.get("/api/v1/courses", headers=headers).json()[0]
+    assert course["origin"] == "ai_draft"  # material does not verify the outline
 
 
 def test_real_syllabus_confirmation_flips_ai_draft_to_strict_import(live, client, headers):
@@ -345,7 +373,7 @@ def test_k12_draft_rejects_blocked_llm_output_for_innocent_goal():
     for bad in (
         outline(title="Casino mastery"),
         outline(outcomes=["Learn ca do bong da"]),
-        outline(weeks=[{"topics": ["Opening principles", "hentai art"]}, *({"topics": [f"Topic {n}"]} for n in range(2, 6))]),
+        outline(weeks=[{"topics": ["Opening principles", "hentai art"]}, *({"topics": [f"Topic {n}"]} for n in range(2, 9))]),
     ):
         with pytest.raises(GoalNotDraftable):
             draft(bad, goal="study skills", k12=True)
@@ -356,7 +384,7 @@ def test_draft_strips_nul_characters_from_llm_output():
         outline(
             title="Chess\x00 mastery",
             outcomes=["Win\x00 endgames"],
-            weeks=[{"topics": ["Opening\x00 principles"]}, *({"topics": [f"Topic {n}"]} for n in range(2, 6))],
+            weeks=[{"topics": ["Opening\x00 principles"]}, *({"topics": [f"Topic {n}"]} for n in range(2, 9))],
         )
     )
     assert "\x00" not in json.dumps(result)
