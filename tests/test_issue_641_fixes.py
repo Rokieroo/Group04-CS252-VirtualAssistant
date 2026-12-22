@@ -4,8 +4,8 @@ import httpx
 import pytest
 
 from app.companion.offline import _progress_note
-from app.roadmap.builder import _drop_strict_cycles, allocate_linked_durations
 from app.roadmap import Edge
+from app.roadmap.builder import _drop_strict_cycles, allocate_linked_durations
 from app.roadmap.nodes import NodeSpec
 from app.syllabus.extract import _classification_from_parsed
 from app.vetting.fetch import DomainThrottle, send_pinned
@@ -30,7 +30,7 @@ def test_allocate_linked_durations_respects_within_term_cap():
         NodeSpec(id=f"t-{i}", kind="topic", title=f"Topic {i}", week=(i % 10) + 1)
         for i in range(150)
     ]
-    updated = allocate_linked_durations(specs, credits=1.0, weekly_budget=180)
+    updated = allocate_linked_durations(specs, credits=1.0, weekly_hours=3.0)
     total = sum(s.duration_minutes or 0 for s in updated)
     assert total <= 1800
 
