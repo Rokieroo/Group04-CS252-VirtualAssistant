@@ -16,7 +16,8 @@ from typing import Any
 
 from app.roadmap.graph import node_key
 
-MINUTES_PER_CREDIT = 120
+MINUTES_PER_CREDIT = 120  # self-study per credit per week
+TERM_WEEKS = 15
 REVIEW_BONUS = 0.20
 
 DIFFICULTY_WEIGHT = {1: 1.0, 2: 1.25, 3: 1.5}
