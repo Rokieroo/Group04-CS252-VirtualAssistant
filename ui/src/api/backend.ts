@@ -32,6 +32,18 @@ export function apiFetch(url: string, init?: RequestInit) {
 }
 
 export const session = {
+  /** Reconcile on wake or storage events without signing out a tab-only session (#638). */
+  readShared(fallback: () => string | null): string | null {
+    try {
+      if (typeof localStorage !== "undefined") {
+        const token = localStorage.getItem(SESSION);
+        return token || shared ? token : session.get();
+      }
+    } catch {
+      /* localStorage unavailable or blocked */
+    }
+    return fallback();
+  },
   get(): string {
     if (sampleAuthenticated) return "sample-session";
     if (sampleTransport) return "";

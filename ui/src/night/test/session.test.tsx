@@ -549,6 +549,37 @@ it("a tab woken from sleep uses the shared sign-in, not its stale copy, and keep
   }
 });
 
+it("keeps a tab-only sign-in on wake when localStorage is full (#638)", async () => {
+  vi.stubEnv("VITE_BACKEND_MODE", "api");
+  vi.resetModules();
+  try {
+    const setItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key, value) {
+      if (this === localStorage) throw new DOMException("Full", "QuotaExceededError");
+      setItem.call(this, key, value);
+    });
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json([])));
+    const { session } = await import("../../api/backend");
+    session.set("tab-only");
+    expect(localStorage.getItem("pathly.session")).toBeNull();
+    const { AppDataProvider: LiveProvider, useApp: useLiveApp } = await import("../data/AppData");
+    function Status() {
+      return <span data-testid="token">{useLiveApp().token}</span>;
+    }
+    render(<LiveProvider><Status /></LiveProvider>);
+    expect(screen.getByTestId("token").textContent).toBe("tab-only");
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+    expect(screen.getByTestId("token").textContent).toBe("tab-only");
+    expect(sessionStorage.getItem("pathly.session")).toBe("tab-only");
+  } finally {
+    vi.restoreAllMocks();
+    sessionStorage.clear();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  }
+});
+
 it("falls back to sessionStorage on a fresh tab when localStorage throws (#529)", async () => {
   vi.resetModules();
   try {
