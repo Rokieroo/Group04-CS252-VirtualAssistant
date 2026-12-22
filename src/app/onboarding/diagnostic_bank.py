@@ -6,7 +6,7 @@ and static question content is maintained in one place (ADR 003).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal
 
 
@@ -74,15 +74,16 @@ class DiagnosticQuestion:
 # Sources of the "ai_formative" questions below (ADR 004 Option B: written for Pathly, each backed by a
 # verbatim quote). source_page is the page of the PDF file; for the RFC .txt files and Kittredge & Farley
 # it is the page number printed in the text. "[...]" marks a cut.
-#   MIT OpenCourseWare 6.042J, 6.172, 8.03SC, 5.111, 3.091SC (CC BY-NC-SA): https://ocw.mit.edu
+#   MIT OpenCourseWare 6.172, 8.03SC, 5.111, 3.091SC (CC BY-NC-SA 4.0) and the 6.042J textbook
+#     (CC BY-NC-SA 3.0): https://ocw.mit.edu
 #   RFC 768, 1918, 5681, 6265 (.txt) and 9110, 9111, 9293 (.pdf): https://www.rfc-editor.org/rfc/
 #   NIST FIPS 180-4, FIPS 197-upd1, SP 500-235, 800-12r1, 800-145, 800-190, 800-204C, AI 100-1:
 #     https://nvlpubs.nist.gov/nistpubs/
 #   DOE Fundamentals Handbooks (US government): https://www.energy.gov (DOE-HDBK-1010, 1011, 1012, 1015, 1019)
 #   Scrum Guide 2020 (CC BY-SA 4.0): https://scrumguides.org/docs/scrumguide/v2020/2020-Scrum-Guide-US.pdf
-#   Think Python 2e (Creative Commons): https://greenteapress.com/thinkpython2/thinkpython2.pdf
+#   Think Python 2e (CC BY-NC 3.0): https://greenteapress.com/thinkpython2/thinkpython2.pdf
 #   Python for Everybody (CC BY-NC-SA 3.0): https://do1.dr-chuck.com/pythonlearn/EN_us/pythonlearn.pdf
-#   CSS 2.1 Specification: https://www.w3.org/TR/CSS21/css2.pdf
+#   CSS 2.1 Specification (W3C Document License): https://www.w3.org/TR/CSS21/css2.pdf
 #   Kittredge & Farley (public domain): https://www.gutenberg.org/ebooks/45814
 
 # Curated, verifiable catalog-cited diagnostic bank covering both IT/CS & THPT Math frameworks.
@@ -640,8 +641,8 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             origin="ai_formative",
             source_ref="NIST SP 800-12 Rev. 1, An Introduction to Information Security §9.1.1",
             source_page=62,
-            quote="When public key cryptography is used for encryption, any party may use any other party's public key to encrypt a [...]",
-            public_quote="To use a secret key algorithm, data is encrypted using a specific key.",
+            quote="When public key cryptography is used for encryption, any party may use any other party's public key to encrypt [...]",
+            public_quote="Both secret and public key cryptography can be used for data encryption although not all public key algorithms provide for data encryption.",
             explanation="Mã hóa bằng khóa công khai của người nhận; chỉ người giữ khóa bí mật tương ứng (Bình) giải mã được.",
         ),
         DiagnosticQuestion(
@@ -882,7 +883,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_ref="DOE Fundamentals Handbook: Classical Physics (DOE-HDBK-1010-92), Module 3",
             source_page=83,
             quote="an object remains at rest (if originally at rest) or moves in a straight line with constant velocity if the net force on it is zero.",
-            public_quote="This law establishes the relationship between force, mass, and acceleration",
+            public_quote="The study of Newton's laws of motion allows us to understand and accurately describe the motion of objects and the forces that act on those objects.",
             explanation="Theo định luật I Newton, khi hợp lực bằng 0, vật đang chuyển động tiếp tục chuyển động thẳng đều.",
         ),
         DiagnosticQuestion(
@@ -1126,7 +1127,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_ref="DOE Fundamentals Handbook: Chemistry, Vol. 1 (DOE-HDBK-1015/1-93), Module 1",
             source_page=51,
             quote="Because there are fewer hydrogen atoms than the maximum possible, alkenes are unsaturated hydrocarbons.",
-            public_quote="Alkenes are hydrocarbons containing two fewer hydrogen atoms than the corresponding alkane.",
+            public_quote="The chief source for alkenes is the cracking of alkanes.",
             explanation="C₂H₄ (ethylene) là alkene, có liên kết đôi C=C nên không no; ba chất còn lại là alkane.",
         ),
         DiagnosticQuestion(
@@ -1179,7 +1180,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_ref="MIT 3.091SC Introduction to Solid State Chemistry (Fall 2010), Lecture 30 transcript",
             source_page=4,
             quote="there's the amino group, there's the hydrogen, and here's the carboxylic acid.",
-            public_quote="So this is alanine, and I could just as easily write the molecule in the following manner.",
+            public_quote="Now another of the structural features of amino acids that's important is chirality.",
             explanation="Amino acid có nhóm amino (−NH₂) và nhóm carboxyl (−COOH) trong cùng một phân tử.",
         ),
         DiagnosticQuestion(
@@ -1232,7 +1233,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_ref="Allen B. Downey, Think Python 2e §3.8",
             source_page=44,
             quote="When you create a variable inside a function, it is local, which means that it only exists inside the function.",
-            public_quote="This function takes two arguments, concatenates them, and prints the result twice.",
+            public_quote="When you create a variable inside a function, it is [...]",
             explanation="x là biến cục bộ, chỉ tồn tại trong f(); ngoài hàm Python báo NameError.",
         ),
         DiagnosticQuestion(
@@ -1290,7 +1291,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_ref="Allen B. Downey, Think Python 2e §5.10",
             source_page=66,
             quote="If a recursion never reaches a base case, it goes on making recursive calls forever, and the program never terminates.",
-            public_quote="The four countdown frames have different values for the parameter n.",
+            public_quote="The bottom of the stack, where n=0, is called the base case.",
             explanation="Không có trường hợp cơ sở, lời gọi đệ quy không bao giờ dừng; Python báo lỗi khi vượt độ sâu đệ quy tối đa.",
         ),
         DiagnosticQuestion(
@@ -1417,7 +1418,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_ref="Kittredge & Farley, An Advanced English Grammar §292",
             source_page=126,
             quote="Must expresses necessity or obligation.",
-            public_quote="With negatives, however, can is more common than may, except in questions.",
+            public_quote="[...] expresses necessity or obligation.",
             explanation="Luật bắt buộc nên dùng must để diễn tả nghĩa vụ; might và could chỉ khả năng.",
         ),
         DiagnosticQuestion(
@@ -1433,7 +1434,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_ref="Kittredge & Farley, An Advanced English Grammar §347",
             source_page=145,
             quote="English has a large and important class of verbal nouns that end in -ing, and that serve as the names of actions.",
-            public_quote="These are identical in form with present participles, for which they are frequently mistaken.",
+            public_quote="English has a large and important class of verbal nouns [...] that serve as the names of actions.",
             explanation="Chủ ngữ là tên một hành động nên dùng danh động từ (gerund) Living.",
         ),
         DiagnosticQuestion(
@@ -1502,6 +1503,15 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
         ),
     ),
 }
+
+_IT_CS_BY_ID = {q.id: q for q in _DIAGNOSTIC_BANK["it_cs"]}
+
+
+def _in_english(question_id: str, **text: Any) -> DiagnosticQuestion:
+    """A Vietnamese question in English: same course, answer position and citation, new ``text``."""
+    english_id = question_id.replace("dq_", "dq_en_", 1)
+    return replace(_IT_CS_BY_ID[question_id], id=english_id, **text)
+
 
 _DIAGNOSTIC_BANK_EN: dict[str, tuple[DiagnosticQuestion, ...]] = {
     "it_cs": (
@@ -1701,28 +1711,15 @@ _DIAGNOSTIC_BANK_EN: dict[str, tuple[DiagnosticQuestion, ...]] = {
             public_quote="Normalization decomposes relation schemas using functional dependencies...",
             explanation="Normalization removes transitive and partial dependencies to prevent insert/update/delete anomalies.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_discrete_1",
-            course_id="discrete_math",
-            course_code="CS250",
+        _in_english(
+            "dq_discrete_1",
             topic="Propositional logic and logical equivalences",
-            tier=1,
             prompt="Which statement is logically equivalent to \"P → Q\"?",
-            choices=("Q → P", "¬P → ¬Q", "¬Q → ¬P", "P ∧ ¬Q"),
-            correct_index=2,
-            origin="ai_formative",
-            source_ref="Lehman, Leighton & Meyer, Mathematics for Computer Science (MIT 6.042J, 2015) §1.5.2",
-            source_page=22,
-            quote="An implication (“P IMPLIES Q”) is logically equivalent to its contrapositive",
-            public_quote="Proving one is as good as proving the other",
             explanation="The contrapositive ¬Q → ¬P always has the same truth value as P → Q; the converse Q → P does not.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_discrete_2",
-            course_id="discrete_math",
-            course_code="CS250",
+        _in_english(
+            "dq_discrete_2",
             topic="Relations, equivalence relations, and partial orderings",
-            tier=1,
             prompt="Which properties must a relation have to be an equivalence relation?",
             choices=(
                 "Reflexive, symmetric, transitive",
@@ -1730,52 +1727,24 @@ _DIAGNOSTIC_BANK_EN: dict[str, tuple[DiagnosticQuestion, ...]] = {
                 "Irreflexive, symmetric, transitive",
                 "Reflexive, symmetric, antisymmetric",
             ),
-            correct_index=0,
-            origin="ai_formative",
-            source_ref="Lehman, Leighton & Meyer, Mathematics for Computer Science (MIT 6.042J, 2015) §9.10",
-            source_page=350,
-            quote="A relation is an equivalence relation if it is reflexive, symmetric, and transitive.",
-            public_quote="Congruence modulo n is an important example of an equivalence relation",
             explanation="An equivalence relation needs all three: reflexive, symmetric and transitive. With antisymmetry instead of symmetry it is a partial order.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_discrete_3",
-            course_id="discrete_math",
-            course_code="CS250",
+        _in_english(
+            "dq_discrete_3",
             topic="Graph theory fundamentals, paths, and trees",
-            tier=1,
             prompt="In a tree, how many simple paths are there between any two distinct vertices?",
             choices=("None if both are leaves", "Exactly one", "At least two", "As many as the tree has edges"),
-            correct_index=1,
-            origin="ai_formative",
-            source_ref="Lehman, Leighton & Meyer, Mathematics for Computer Science (MIT 6.042J, 2015) §11.10.2",
-            source_page=434,
-            quote="There is a unique path between every pair of vertices.",
-            public_quote="Every tree has the following properties",
             explanation="A tree is connected, so there is at least one path, and it has no cycle, so there cannot be a second.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_net_1",
-            course_id="comp_networks",
-            course_code="CS203",
+        _in_english(
+            "dq_net_1",
             topic="Reliable data transfer, TCP handshake, and flow control",
-            tier=2,
             prompt="What is the order of segments in the TCP three-way handshake?",
-            choices=("SYN → ACK → SYN", "SYN → SYN-ACK → ACK", "ACK → SYN → SYN-ACK", "SYN → FIN → ACK"),
-            correct_index=1,
-            origin="ai_formative",
-            source_ref="RFC 9293, Transmission Control Protocol (TCP) §3.5",
-            source_page=25,
-            quote="2. SYN-SENT --> <SEQ=100><CTL=SYN> --> SYN-RECEIVED 3. ESTABLISHED <-- <SEQ=300><ACK=101><CTL=SYN,ACK> <-- SYN-RECEIVED 4. ESTABLISHED --> <SEQ=101><ACK=301><CTL=ACK> --> ESTABLISHED",
-            public_quote="Basic Three-Way Handshake for Connection Synchronization",
             explanation="The opener sends SYN, the listener answers with SYN and ACK together, and the opener confirms with ACK.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_net_2",
-            course_id="comp_networks",
-            course_code="CS203",
+        _in_english(
+            "dq_net_2",
             topic="Transport layer multiplexing and UDP datagrams",
-            tier=2,
             prompt="An application sends data over UDP. Which statement is true?",
             choices=(
                 "UDP resends lost datagrams",
@@ -1783,100 +1752,42 @@ _DIAGNOSTIC_BANK_EN: dict[str, tuple[DiagnosticQuestion, ...]] = {
                 "UDP performs a handshake before sending",
                 "Datagrams may be lost or duplicated and UDP does not fix it",
             ),
-            correct_index=3,
-            origin="ai_formative",
-            source_ref="RFC 768, User Datagram Protocol",
-            source_page=1,
-            quote="The protocol is transaction oriented, and delivery and duplicate protection are not guaranteed.",
-            public_quote="This protocol provides a procedure for application programs to send messages to other programs with a minimum of protocol mechanism.",
             explanation="UDP guarantees neither delivery nor protection from duplicates; an application that needs reliability uses TCP or handles it itself.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_net_3",
-            course_id="comp_networks",
-            course_code="CS203",
+        _in_english(
+            "dq_net_3",
             topic="TCP congestion control and throughput modeling",
-            tier=2,
             prompt="While TCP's congestion window cwnd is below the threshold ssthresh, which algorithm does the sender use?",
-            choices=("Slow start", "Congestion avoidance", "Go-Back-N", "Exponential backoff"),
-            correct_index=0,
-            origin="ai_formative",
-            source_ref="RFC 5681, TCP Congestion Control §3.1",
-            source_page=6,
-            quote="The slow start algorithm is used when cwnd < ssthresh, while the congestion avoidance algorithm is used when cwnd > ssthresh.",
-            public_quote="The [...] algorithm is used when cwnd < ssthresh",
             explanation="Below ssthresh TCP uses slow start to grow cwnd quickly; above it, TCP switches to congestion avoidance.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_sys_1",
-            course_id="computer_systems",
-            course_code="CS201-SYS",
+        _in_english(
+            "dq_sys_1",
             topic="Two's complement integers and IEEE 754 floating point",
-            tier=2,
             prompt="For a two's complement integer x, which expression always equals -x?",
-            choices=("~x", "~x - 1", "~x + 1", "x ^ 1"),
-            correct_index=2,
-            origin="ai_formative",
-            source_ref="MIT 6.172 Performance Engineering of Software Systems (Fall 2018), Lecture 3: Bit Hacks",
-            source_page=4,
-            quote="Since we have x + ~x = -1, it follows that -x = ~x + 1.",
-            public_quote="Complementary Relationship Important identity",
             explanation="Flipping every bit of x gives -x - 1, so adding 1 gives -x.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_sys_2",
-            course_id="computer_systems",
-            course_code="CS201-SYS",
+        _in_english(
+            "dq_sys_2",
             topic="Procedures, runtime stack frames, and calling conventions",
-            tier=2,
             prompt="In the Linux x86-64 calling convention, which register points to the bottom (lowest address) of the current stack frame?",
-            choices=("%rsp", "%rbp", "%rip", "%rax"),
-            correct_index=0,
-            origin="ai_formative",
-            source_ref="MIT 6.172 Performance Engineering of Software Systems (Fall 2018), Lecture 5: C to Assembly",
-            source_page=52,
-            quote="The %rsp register points to the bottom of the current stack frame.",
-            public_quote="The Linux x86-64 calling convention organizes the stack into frames, where each function instantiation gets a single frame of its own.",
             explanation="%rsp is the stack pointer; %rbp points to the other end of the frame, %rip is the instruction pointer and %rax holds the return value.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_sys_3",
-            course_id="computer_systems",
-            course_code="CS201-SYS",
+        _in_english(
+            "dq_sys_3",
             topic="CPU cache organization, associativity, and cache-friendly code",
-            tier=2,
             prompt="A block is evicted because too many blocks map to the same set, although other sets still have room. What kind of cache miss follows?",
-            choices=("Cold miss", "Capacity miss", "Sharing miss", "Conflict miss"),
-            correct_index=3,
-            origin="ai_formative",
-            source_ref="MIT 6.172 Performance Engineering of Software Systems (Fall 2018), Lecture 14: Caching and Cache-Efficient Algorithms",
-            source_page=7,
-            quote="Too many blocks from the same set in the cache. The block would not have been evicted with a fully associative cache.",
-            public_quote="Taxonomy of Cache Misses",
             explanation="A conflict miss comes from limited associativity; a fully associative cache of the same size would have kept the block.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_se_1",
-            course_id="software_eng",
-            course_code="SE301",
+        _in_english(
+            "dq_se_1",
             topic="Software lifecycle models, Agile Scrum, and Kanban",
-            tier=3,
             prompt="In Scrum, who is accountable for maximizing the value of the product?",
             choices=("Scrum Master", "Product Owner", "Developers", "A project manager outside the team"),
-            correct_index=1,
-            origin="ai_formative",
-            source_ref="Schwaber & Sutherland, The Scrum Guide (2020)",
-            source_page=6,
-            quote="The Product Owner is accountable for maximizing the value of the product resulting from the work of the Scrum Team.",
-            public_quote="Developers are the people in the Scrum Team that are committed to creating any aspect of a usable Increment each Sprint.",
             explanation="The Product Owner is accountable for product value; the Scrum Master looks after Scrum's effectiveness and Developers build the Increment.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_se_2",
-            course_id="software_eng",
-            course_code="SE301",
+        _in_english(
+            "dq_se_2",
             topic="Continuous Integration, Continuous Delivery (CI/CD), and releases",
-            tier=3,
             prompt="Which practice describes Continuous Integration?",
             choices=(
                 "Everyone keeps a private branch and merges only before release",
@@ -1884,52 +1795,23 @@ _DIAGNOSTIC_BANK_EN: dict[str, tuple[DiagnosticQuestion, ...]] = {
                 "Code is merged often into a shared repository, with automated builds and tests on each merge",
                 "Every change goes straight to production without tests",
             ),
-            correct_index=2,
-            origin="ai_formative",
-            source_ref="NIST SP 800-204C, Implementation of DevSecOps §3.3.1",
-            source_page=23,
-            quote="Continuous integration involves developers frequently merging code changes into a central repository where automated builds and tests run.",
-            public_quote="Build is the process of converting the source code to executable code for the platform on which it is intended to run.",
             explanation="CI merges changes often into a shared repository and lets automated builds and tests catch problems early.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_se_3",
-            course_id="software_eng",
-            course_code="SE301",
+        _in_english(
+            "dq_se_3",
             topic="Test coverage, mocking, and fault-based software testing",
-            tier=3,
             prompt="A module has cyclomatic complexity 6. How many tests does basis path testing require?",
-            choices=("3", "6", "12", "36"),
-            correct_index=1,
-            origin="ai_formative",
-            source_ref="NIST SP 500-235, Structured Testing",
-            source_page=15,
-            quote="The number of tests required for a software module is equal to the cyclomatic complexity of that module.",
-            public_quote="all decision outcomes must be exercised independently during testing",
             explanation="The number of required tests equals the module's cyclomatic complexity, so 6.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_web_1",
-            course_id="web_dev",
-            course_code="CS424",
+        _in_english(
+            "dq_web_1",
             topic="HTTP semantics, REST API design, and OpenAPI contracts",
-            tier=3,
             prompt="Which HTTP method is NOT idempotent, so repeating it may have an extra effect?",
-            choices=("GET", "PUT", "DELETE", "POST"),
-            correct_index=3,
-            origin="ai_formative",
-            source_ref="RFC 9110, HTTP Semantics §9.2.2",
-            source_page=73,
-            quote="Of the request methods defined by this specification, PUT, DELETE, and safe request methods are idempotent.",
-            public_quote="A request method is considered \"idempotent\" if the intended effect on the server of multiple identical requests with that method is the same as the effect for a single such request.",
             explanation="GET is a safe method and therefore idempotent, and so are PUT and DELETE. Repeating a POST may create another resource.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_web_2",
-            course_id="web_dev",
-            course_code="CS424",
+        _in_english(
+            "dq_web_2",
             topic="Authentication and authorization: cookies, JWT, and RBAC",
-            tier=3,
             prompt="What does the HttpOnly attribute do for a session cookie?",
             choices=(
                 "JavaScript on the page cannot read the cookie",
@@ -1937,52 +1819,24 @@ _DIAGNOSTIC_BANK_EN: dict[str, tuple[DiagnosticQuestion, ...]] = {
                 "The cookie is deleted when the browser closes",
                 "The cookie is not sent with requests from other sites",
             ),
-            correct_index=0,
-            origin="ai_formative",
-            source_ref="RFC 6265, HTTP State Management Mechanism §4.1.2.6",
-            source_page=13,
-            quote="the attribute instructs the user agent to omit the cookie when providing access to cookies via \"non-HTTP\" APIs (such as a web browser API that exposes cookies to scripts).",
-            public_quote="a cookie can have both the HttpOnly and the Secure attribute",
             explanation="HttpOnly hides the cookie from scripts, which limits the damage of an XSS attack. Sending only over HTTPS is what Secure does.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_web_3",
-            course_id="web_dev",
-            course_code="CS424",
+        _in_english(
+            "dq_web_3",
             topic="Caching, Web Vitals, and frontend/backend performance tuning",
-            tier=3,
             prompt="Which Cache-Control directive forbids every cache from storing the response?",
-            choices=("no-cache", "private", "no-store", "max-age=60"),
-            correct_index=2,
-            origin="ai_formative",
-            source_ref="RFC 9111, HTTP Caching §5.2.2.5",
-            source_page=23,
-            quote="The no-store response directive indicates that a cache MUST NOT store any part of either the immediate request or the response and MUST NOT use the response to satisfy any other request.",
-            public_quote="The [...] response directive indicates that a cache MUST NOT store any part of either the immediate request or the response",
             explanation="no-store forbids storing at all; no-cache allows storing but requires revalidation before reuse.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_sec_1",
-            course_id="info_security",
-            course_code="SEC204",
+        _in_english(
+            "dq_sec_1",
             topic="Symmetric cryptography: block ciphers, AES, and modes of operation",
-            tier=3,
             prompt="What block size does AES-256 use?",
             choices=("128 bits", "192 bits", "256 bits", "512 bits"),
-            correct_index=0,
-            origin="ai_formative",
-            source_ref="NIST FIPS 197, Advanced Encryption Standard (AES)",
-            source_page=9,
-            quote="The block size (i.e., the length of the data inputs and outputs) is 128 bits in each case.",
-            public_quote="This Standard specifies three instantiations of Rijndael",
             explanation="The number 256 is the key length; the AES block size is always 128 bits.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_sec_2",
-            course_id="info_security",
-            course_code="SEC204",
+        _in_english(
+            "dq_sec_2",
             topic="Cryptographic hash functions (SHA-256), HMAC, and password hashing",
-            tier=3,
             prompt="Why is SHA-256 considered a secure hash function?",
             choices=(
                 "It has a secret key that decrypts the digest",
@@ -1990,52 +1844,24 @@ _DIAGNOSTIC_BANK_EN: dict[str, tuple[DiagnosticQuestion, ...]] = {
                 "Finding two different messages with the same digest is infeasible in practice",
                 "Similar messages give similar digests",
             ),
-            correct_index=2,
-            origin="ai_formative",
-            source_ref="NIST FIPS 180-4, Secure Hash Standard",
-            source_page=4,
-            quote="it is computationally infeasible 1) to find a message that corresponds to a given message digest, or 2) to find two different messages that produce the same message digest.",
-            public_quote="The message digests range in length from 160 to 512 bits, depending on the algorithm.",
             explanation="A secure hash must resist inversion and collisions; it has no key and cannot be decrypted.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_sec_3",
-            course_id="info_security",
-            course_code="SEC204",
+        _in_english(
+            "dq_sec_3",
             topic="Asymmetric cryptography: modular arithmetic, RSA, and ECC",
-            tier=3,
             prompt="Alice wants to send a message that only Bob can read, using public-key cryptography. Which key does she encrypt with?",
             choices=("Alice's private key", "Bob's public key", "Alice's public key", "Bob's private key"),
-            correct_index=1,
-            origin="ai_formative",
-            source_ref="NIST SP 800-12 Rev. 1, An Introduction to Information Security §9.1.1",
-            source_page=62,
-            quote="When public key cryptography is used for encryption, any party may use any other party's public key to encrypt a [...]",
-            public_quote="To use a secret key algorithm, data is encrypted using a specific key.",
             explanation="Encrypt with the recipient's public key; only the holder of the matching private key (Bob) can decrypt.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_cloud_1",
-            course_id="cloud_devops",
-            course_code="CS405",
+        _in_english(
+            "dq_cloud_1",
             topic="Cloud architecture models, virtualization, and shared responsibility",
-            tier=3,
             prompt="Your team rents cloud virtual machines and installs its own operating system and applications. Which service model is this?",
-            choices=("SaaS", "PaaS", "IaaS", "FaaS"),
-            correct_index=2,
-            origin="ai_formative",
-            source_ref="NIST SP 800-145, The NIST Definition of Cloud Computing §2",
-            source_page=7,
-            quote="The consumer does not manage or control the underlying cloud infrastructure but has control over operating systems, storage, and deployed applications",
-            public_quote="The capability provided to the consumer is to provision processing, storage, networks, and other fundamental computing resources",
             explanation="In IaaS the provider manages the underlying infrastructure while you control operating systems, storage and applications.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_cloud_2",
-            course_id="cloud_devops",
-            course_code="CS405",
+        _in_english(
+            "dq_cloud_2",
             topic="Containerization, Linux namespaces, and multi-stage Dockerfiles",
-            tier=3,
             prompt="Unlike virtual machines, what do containers on the same host share?",
             choices=(
                 "The host operating system kernel",
@@ -2043,28 +1869,12 @@ _DIAGNOSTIC_BANK_EN: dict[str, tuple[DiagnosticQuestion, ...]] = {
                 "Each other's process space",
                 "A dedicated hypervisor per container",
             ),
-            correct_index=0,
-            origin="ai_formative",
-            source_ref="NIST SP 800-190, Application Container Security Guide §2.2",
-            source_page=17,
-            quote="With containers, multiple apps share the same OS kernel instance but are segregated from each other.",
-            public_quote="Both VMs and containers allow multiple apps to share the same physical infrastructure, but they use different methods of separation.",
             explanation="Each virtual machine has its own OS kernel, while containers share the host kernel and are isolated by namespaces.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_cloud_3",
-            course_id="cloud_devops",
-            course_code="CS405",
+        _in_english(
+            "dq_cloud_3",
             topic="Kubernetes orchestration: Pods, Deployments, Services, and Ingress",
-            tier=3,
             prompt="In Kubernetes, what is the smallest unit of deployment that holds containers?",
-            choices=("Node", "Service", "Cluster", "Pod"),
-            correct_index=3,
-            origin="ai_formative",
-            source_ref="NIST SP 800-204C, Implementation of DevSecOps §2.1",
-            source_page=16,
-            quote="in Kubernetes, containers run inside the smallest unit of deployment called a pod.",
-            public_quote="are defined inside what is known as a node, where a node can be either a physical or virtual machine",
             explanation="Containers run inside a pod; pods are placed on nodes, and nodes make up a cluster.",
         ),
         DiagnosticQuestion(

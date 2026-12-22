@@ -70,7 +70,8 @@ def test_formative_question_is_cited_and_does_not_leak_its_answer(q):
     assert q.choices[q.correct_index].casefold() not in q.public_quote.casefold()
 
 
-def test_courses_with_formative_questions_have_enough_to_be_skipped():
+def test_courses_with_formative_questions_have_enough_in_the_bank_to_be_skipped():
+    """The bank holds enough; a session may still ask fewer (see the next test)."""
     for bank in _BANKS.values():
         for course_id in {q.course_id for q in bank if q.origin == "ai_formative"}:
             assert sum(q.course_id == course_id for q in bank) >= MIN_QUESTIONS_TO_SKIP_COURSE
@@ -84,7 +85,9 @@ def test_courses_with_formative_questions_have_enough_to_be_skipped():
         ("k12_vn", "vi", "p10_co_hoc"),
     ],
 )
-def test_all_right_answers_mark_the_course_known(track, lang, course_id):
+def test_all_right_answers_mark_a_course_with_few_prerequisites_known(track, lang, course_id):
+    """Not every course can be skipped: a session asks one question per mapped course first, so one
+    with many prerequisites (web_dev, info_security, cloud_devops) gets fewer than it needs."""
     session = _start(track, lang, course_id)
     graded = grade_diagnostic_session(
         session,
