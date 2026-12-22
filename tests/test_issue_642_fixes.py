@@ -6,7 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from assistant.backend.models import (
-    AvailabilityWindow,
+    Availability,
     Base,
     Course,
     Roadmap,
@@ -80,7 +80,7 @@ def test_today_excludes_cancelled_task_and_completed_session_is_not_free_time(tm
                 status="cancelled",
                 roadmap_node_id=node.id,
             )
-            window = AvailabilityWindow(
+            window = Availability(
                 user_id=user.id,
                 starts_at=now,
                 ends_at=now + timedelta(hours=2),
