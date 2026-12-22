@@ -135,10 +135,13 @@ def _build_roadmap_graph(
     node_ids = [n.id for n in nodes]
     task_status = dict(
         db.execute(
-            select(Task.roadmap_node_id, Task.status).where(
+            select(Task.roadmap_node_id, Task.status)
+            .where(
                 Task.owner_id == user_id,
                 Task.roadmap_node_id.in_(node_ids),
+                Task.status != "cancelled",
             )
+            .order_by(Task.created_at.asc(), Task.id.asc())
         ).all()
     )
 
