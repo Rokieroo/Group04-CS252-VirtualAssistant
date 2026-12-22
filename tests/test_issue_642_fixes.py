@@ -16,7 +16,7 @@ from assistant.backend.models import (
     User,
 )
 from assistant.backend.planning_service import schedule_roadmap
-from assistant.backend.today_repository import build_today
+from assistant.backend.today_repository import today_plan
 
 
 def _seed(db: Session, now: datetime):
@@ -106,7 +106,7 @@ def test_today_excludes_cancelled_task_and_completed_session_is_not_free_time(tm
             )
             db.add_all([cancelled, active, window, completed_entry])
             db.commit()
-            payload = build_today(db, user, now)
-            assert payload["free_minutes"] == 60
+            payload = today_plan(db, user, now.date(), now)
+            assert payload.free_minutes == 60
     finally:
         engine.dispose()
