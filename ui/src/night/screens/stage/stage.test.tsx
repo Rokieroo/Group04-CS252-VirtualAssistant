@@ -907,3 +907,87 @@ it("shows basic check notice, level badge, and wrong-choice explanation (#632)",
     "1,000 confuses log2(n) with sqrt(n).",
   );
 });
+
+it("offers attach for suggested files with exercises, paginates, removes/restores quotes, and shows specific AI reasons (#634)", async () => {
+  let attached = false;
+  let removed = false;
+  let exFetchCount = 0;
+  const exItem = (i: number) => ({
+    id: `ex-${i}`,
+    origin: "user_material",
+    location: `Q${i}.`,
+    type: "short",
+    prompt: `Question ${i}?`,
+    choices: [],
+    citation: { source_id: "s1", resource_id: null, title: "exam25.pdf", page: 1, url: null, institution: null, license: "private" },
+  });
+  const calls = setup((m, p) => {
+    if (m === "GET" && p === "/roadmap-nodes/n1/materials") {
+      return {
+        node_id: "n1",
+        files: [
+          {
+            file_name: "exam25.pdf",
+            status: attached ? "attached" : "suggested",
+            exercise_count: 25,
+            pages: [{ source_id: "s1", page: 1, confidence: attached ? 1 : 0.3, method: attached ? "manual" : "auto" }],
+          },
+        ],
+      };
+    }
+    if (m === "PUT" && p === "/roadmap-nodes/n1/materials/s1") {
+      attached = true;
+      exFetchCount = 0;
+      return { source_id: "s1", page: 1, confidence: 1, method: "manual" };
+    }
+    if (m === "GET" && p === "/roadmap-nodes/n1/exercises") {
+      if (!attached) return { node_id: "n1", count: 0, total: 0, exercises: [] };
+      const all = Array.from({ length: 2 }, (_, idx) => exItem(idx + 1)).filter((e) => !(removed && e.id === "ex-1"));
+      if (removed) return { node_id: "n1", count: all.length, total: all.length, exercises: all };
+      // First load after attach (Stage + Practice) returns item 1 of 2; clicking Load more returns item 2 of 2.
+      exFetchCount++;
+      if (exFetchCount >= 3) return { node_id: "n1", count: 1, total: 2, exercises: [all[1]] };
+      return { node_id: "n1", count: 1, total: 2, exercises: [all[0]] };
+    }
+    if (m === "GET" && p === "/roadmap-nodes/n1/exercises:review") {
+      return {
+        node_id: "n1",
+        exercises: attached
+          ? [{ ...exItem(1), answer: "42", removed }]
+          : [],
+      };
+    }
+    if (m === "PUT" && p === "/roadmap-nodes/n1/exercises/ex-1/review") {
+      removed = !removed;
+      exFetchCount = 0;
+      return { ...exItem(1), answer: "42", removed };
+    }
+    if (m === "POST" && p === "/roadmap-nodes/n1/practice:generate") {
+      return { node_id: "n1", provider: "offline", check_tier: "basic", fallback_reason: "rate_limited", questions: [] };
+    }
+    return undefined;
+  });
+
+  fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
+  const banner = await screen.findByTestId("suggested-exercises-banner");
+  expect(banner.textContent).toContain("25 exercises found in exam25.pdf, attach?");
+  fireEvent.click(within(banner).getByRole("button", { name: "Attach" }));
+  await waitFor(() => expect(calls.some((c) => c.method === "PUT" && c.path === "/roadmap-nodes/n1/materials/s1")).toBe(true));
+
+  // Pagination button loads remaining exercise
+  const moreBtn = await screen.findByTestId("load-more-exercises");
+  expect(moreBtn.textContent).toContain("1 of 2");
+  fireEvent.click(moreBtn);
+  expect((await screen.findAllByText(/Question 2\?/)).length).toBeGreaterThan(0);
+
+  // Remove wrong quote in Night and restore it
+  fireEvent.click(screen.getAllByTestId("remove-quote-btn")[0]);
+  await waitFor(() => expect(calls.some((c) => c.method === "PUT" && c.path === "/roadmap-nodes/n1/exercises/ex-1/review")).toBe(true));
+  const removedDetails = await screen.findByTestId("removed-quotes");
+  fireEvent.click(within(removedDetails).getByRole("button", { name: "Restore" }));
+  await waitFor(() => expect(screen.queryByTestId("removed-quotes")).toBeNull());
+
+  // Specific fallback reason in AI practice
+  fireEvent.click(screen.getByRole("button", { name: "Create practice questions" }));
+  expect((await screen.findByTestId("ai-practice-empty")).textContent).toContain("Too many AI requests right now.");
+});

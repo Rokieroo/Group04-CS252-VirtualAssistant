@@ -464,20 +464,22 @@ def visible_exercise(db, node, roadmap, course, now, exercise_id):
     return found[0]
 
 
-def exercises_for_node(db, node, roadmap, course, now, *, role="practice", limit=10):
+def exercises_for_node(db, node, roadmap, course, now, *, role="practice", limit=10, offset=0):
     """Quoted exercises for a node, chosen by subject, difficulty and Bloom level.
 
     Too few is reported as ``insufficient``; nothing is ever written to fill the gap.
     """
     shown = [view for _, view in _visible(db, node, roadmap, course, now, (role,))]
-    result = order_for(role, shown)[:limit]
+    ordered = order_for(role, shown)
+    result = ordered[offset : offset + limit]
     required = REQUIRED[role]
     return {
         "node_id": node.id,
         "role": role,
-        "status": "ready" if len(result) >= required else "insufficient",
+        "status": "ready" if len(ordered) >= required else "insufficient",
         "required": required,
         "count": len(result),
+        "total": len(ordered),
         "exercises": result,
     }
 

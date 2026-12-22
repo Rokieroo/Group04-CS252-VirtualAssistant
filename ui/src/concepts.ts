@@ -31,6 +31,8 @@ export const ERRORS = {
   invalid_file: "This file is damaged or has no readable text.",
   scanned_pdf:
     "No readable text in this file. You can paste the page content instead.",
+  unreadable_pages:
+    "Some pages or slides in this file have no readable text and cannot be used for questions.",
   concepts_unavailable:
     "The AI could not read this file right now (busy or out of daily quota). Try again later.",
   items_unavailable:

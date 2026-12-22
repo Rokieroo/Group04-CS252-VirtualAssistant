@@ -5,7 +5,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Protocol
 
+from app.formative.text import tokenize_content
 from app.llm.blocks import BLOCKS
+from app.materials import count_bilingual_hits
 
 if TYPE_CHECKING:
     from app.formative.verifier import LevelMix
@@ -197,6 +199,58 @@ def _mix_hint(
     return ""
 
 
+def select_topic_excerpt(text: str, topic_title: str, *, max_chars: int = 1200) -> str:
+    """Return a verbatim slice of ``text`` centered on lines most relevant to ``topic_title`` (#634).
+
+    Never alters text, so every quote copied from the returned excerpt remains verbatim
+    in the original page text (ADR 004).
+    """
+    raw = text or ""
+    if len(raw) <= max_chars:
+        return raw
+    topic_tokens = tokenize_content(topic_title or "")
+    lines: list[tuple[int, int, str]] = []
+    pos = 0
+    for chunk in raw.splitlines(keepends=True):
+        end = pos + len(chunk)
+        stripped = chunk.strip()
+        if stripped:
+            lines.append((pos, end, stripped))
+        pos = end
+    if not lines:
+        return raw[:max_chars]
+
+    scores = [
+        (len(topic_tokens & tokenize_content(seg)) * 2 + count_bilingual_hits(topic_title or "", seg))
+        if topic_title
+        else 0
+        for _, _, seg in lines
+    ]
+    if max(scores, default=0) <= 0:
+        cut = raw.rfind("\n", 0, max_chars + 1)
+        if cut >= max_chars - 200:
+            return raw[:cut].rstrip()
+        return raw[:max_chars]
+
+    # Pick the single best line anchor, then expand outward with adjacent lines up to max_chars.
+    best_idx = max(range(len(lines)), key=lambda i: (scores[i], -i))
+    lo = hi = best_idx
+    if lines[best_idx][1] - lines[best_idx][0] >= max_chars:
+        start = lines[best_idx][0]
+        return raw[start : start + max_chars]
+    while True:
+        expanded = False
+        if hi + 1 < len(lines) and (lines[hi + 1][1] - lines[lo][0]) <= max_chars:
+            hi += 1
+            expanded = True
+        if lo - 1 >= 0 and (lines[hi][1] - lines[lo - 1][0]) <= max_chars:
+            lo -= 1
+            expanded = True
+        if not expanded:
+            break
+    return raw[lines[lo][0] : lines[hi][1]].strip()
+
+
 def build_llm_prompt(
     topic_title: str,
     passages: Sequence[_PromptPassageLike],
@@ -235,7 +289,8 @@ def build_llm_prompt(
         return FORMATIVE_OUTLINE_SYSTEM_PROMPT, schema, instruction
     shown = passages[:6]
     wrapped = "\n".join(
-        f"[page={p.source_page} ref={p.source_ref}]\n{BLOCKS.wrap('page_text', p.text[:900])}"
+        f"[page={p.source_page} ref={p.source_ref}]\n"
+        f"{BLOCKS.wrap('page_text', select_topic_excerpt(p.text, topic_title, max_chars=1200))}"
         for p in shown
     )
     header = f"Topic: {topic_title}\nLanguage: {lang_label}\nTarget items: {count}\n"

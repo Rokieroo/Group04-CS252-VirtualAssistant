@@ -55,6 +55,7 @@ export type StageAssessment = {
   time_limit_seconds?: number;
   provider?: "llm" | "offline";
   check_tier?: "full" | "basic";
+  fallback_reason?: string | null;
   questions: StageQuestion[];
 };
 export type QuestionResult = {

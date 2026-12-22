@@ -4291,10 +4291,21 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "maximum": 50,
+              "maximum": 200,
               "minimum": 1,
               "default": 10,
               "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
             }
           }
         ],
@@ -10686,6 +10697,11 @@
             "type": "integer",
             "title": "Count"
           },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "default": 0
+          },
           "exercises": {
             "items": {
               "$ref": "#/components/schemas/ExerciseOut"
@@ -11884,6 +11900,11 @@
             },
             "type": "array",
             "title": "Pages"
+          },
+          "exercise_count": {
+            "type": "integer",
+            "title": "Exercise Count",
+            "default": 0
           }
         },
         "type": "object",
@@ -18316,13 +18337,23 @@
             "anyOf": [
               {
                 "type": "string",
-                "const": "scanned_pdf"
+                "enum": [
+                  "scanned_pdf",
+                  "unreadable_pages"
+                ]
               },
               {
                 "type": "null"
               }
             ],
             "title": "Warning"
+          },
+          "unreadable_pages": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Unreadable Pages"
           },
           "mapping_job_id": {
             "anyOf": [
