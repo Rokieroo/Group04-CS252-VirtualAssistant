@@ -354,12 +354,14 @@ it("lets the learner fix estimated weeks, then builds the first roadmap from the
   });
   renderNight(<Syllabus arg="c1" />, { route: "syllabus", api });
   const confirmBtn = (await screen.findByRole("button", { name: "Confirm syllabus" })) as HTMLButtonElement;
-  expect(confirmBtn.disabled).toBe(true);
+  // Estimates are a notice to check, not a blocker (#328).
+  expect(confirmBtn.disabled).toBe(false);
+  expect(screen.getByText(/Weeks 1–2:/)).toBeTruthy();
   // Untick one estimate, give term dates for the other.
   fireEvent.click(screen.getByLabelText("Week 1 is an estimated week"));
   fireEvent.change(screen.getByLabelText("Course start date"), { target: { value: "2025-01-06" } });
   fireEvent.change(screen.getByLabelText("Course end date"), { target: { value: "2025-03-28" } });
-  await waitFor(() => expect(confirmBtn.disabled).toBe(false));
+  await waitFor(() => expect(screen.queryByText(/Weeks? 1–2|Week 2:/)).toBeNull());
   fireEvent.click(confirmBtn);
 
   await waitFor(() => expect(posted).not.toBeNull());
@@ -1047,6 +1049,7 @@ it("names the repeated topic and its weeks in Vietnamese (#524 R4)", () => {
   const vi = syLabelsFor(true);
   expect(vi.warning("topic_repeated", "Topic 'Hàm số' appears in multiple weeks: 22, 23", 100)).toBe('Chủ đề "Hàm số" xuất hiện ở nhiều tuần: 22, 23.');
   expect(vi.warning("topic_repeated", "A topic repeats.", 100)).toBe("Có chủ đề xuất hiện ở nhiều tuần.");
+  expect(vi.warning("ungrounded_field", "Due date or week was not found on the source page.", 100)).toBe("Có thông tin không thấy trên trang gốc nên đã được bỏ.");
   expect(syLabelsFor(false).warning("topic_repeated", "Topic 'A' appears in multiple weeks: 1, 2", 100)).toBe("Topic 'A' appears in multiple weeks: 1, 2");
 });
 

@@ -389,7 +389,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
   // Without the roadmap list there is no telling whether Build is safe: say so and offer a retry.
   const roadmapsFailed = confirmedSyllabus && !hasRoadmap && Boolean(roadmaps.error) && !roadmaps.loading;
 
-  // Estimated weeks need term dates (or an untick) before the validator lets Confirm through.
+  // Term dates let the validator check estimated weeks, so offer them when there are any.
   const courseField = (key: string) => String(draft.course?.[key]?.value ?? "");
   const setCourseField = (key: string, value: string) => {
     const courseInfo = { ...(draft.course ?? {}) };

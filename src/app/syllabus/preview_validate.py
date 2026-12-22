@@ -314,6 +314,7 @@ def _ground_assessment(ctx: _ValidationContext, row: dict, page_num: int, path: 
                 "ungrounded_field",
                 "Due date or week was not found on the source page.",
                 f"{path}.due",
+                False,  # a due week is optional, so dropping a made-up one is a notice
             )
     return True
 
@@ -503,7 +504,8 @@ def _validate_term_and_due_dates(
         due = assessment.get("due", "")
         path = f"assessments.{index}.due"
         if not due:
-            ctx.warn("missing_due", "Assessment needs a due week or date.", path)
+            # Attendance and weekly quizzes run all term; resolved_week places them (#556).
+            ctx.warn("missing_due", "Assessment has no due week or date.", path, False)
         elif day := parse_date(due):
             if (start and day < start) or (end and day > end):
                 ctx.warn("date_outside_term", "Assessment date is outside the term.", path)

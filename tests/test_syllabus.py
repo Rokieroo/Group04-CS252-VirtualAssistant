@@ -169,7 +169,11 @@ def test_edited_draft_drops_unsupported_values_but_preserves_cited_fields():
         if warning.code == "ungrounded_field" and warning.blocking
     } == {
         "course.title", "outcomes.1", "outcomes.2", "weeks.2", "weeks.0.readings",
-        "assessments.0.weight", "assessments.0.due", "assessments.2", "textbooks.0.authors",
+        "assessments.0.weight", "assessments.2", "textbooks.0.authors",
+    }
+    # A due week is optional: a made-up one is dropped with a notice (#556).
+    assert ("ungrounded_field", "assessments.0.due", False) in {
+        (w.code, w.path, w.blocking) for w in draft.warnings
     }
 
 
@@ -445,10 +449,9 @@ def test_unit_headings_become_estimated_weeks_with_outcomes_and_table_weights():
     assert [(a["title"], a["kind"], a["weight"]) for a in parsed["assessments"]] == [
         ("Thường xuyên", "other", 20.0), ("Giữa kỳ", "midterm", 20.0), ("Cuối kỳ", "final", 60.0)]
     assert "weights_sum" not in codes
-    # #328: unverified_estimate is non-blocking; here only missing_due on undated exams blocks.
-    assert {"estimated_week", "unverified_estimate"} <= codes
-    assert not any(w.code == "unverified_estimate" and w.blocking for w in draft.warnings)
-    assert {w.code for w in draft.warnings if w.blocking} == {"missing_due"}
+    # Estimated weeks (#328) and undated exams (#556) are notices, so the draft can be confirmed.
+    assert {"estimated_week", "unverified_estimate", "missing_due"} <= codes
+    assert not [w.code for w in draft.warnings if w.blocking]
 
 
 def test_table_of_contents_and_grading_lines_on_separate_rows():

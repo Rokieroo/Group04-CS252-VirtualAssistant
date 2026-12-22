@@ -61,6 +61,21 @@ def test_hust_pdf_table_keeps_wrapped_outcomes_grades_and_exam_weeks():
     assert "course.credits" not in _blocking(preview, "ungrounded_field")
 
 
+def test_hust_continuous_components_without_a_due_week_do_not_block_confirmation():
+    # Attendance runs "Throughout the course"; the model read the quiz's "10 Weeks" as week 10.
+    preview = _preview("14_hust_mi1122_giai_tich_2", ".pdf")
+    assert [a["weight"] for a in preview["parsed"]["assessments"]] == [10, 10, 30, 50]
+    assert [a.get("due") for a in preview["parsed"]["assessments"]] == [None, None, "week 9", "week 17"]
+    notices = {(w["code"], w["path"]) for w in preview["warnings"] if not w["blocking"]}
+    assert {
+        ("missing_due", "assessments.0.due"),
+        ("missing_due", "assessments.1.due"),
+        ("ungrounded_field", "assessments.1.due"),
+    } <= notices
+    assert [w for w in preview["warnings"] if w["blocking"]] == []
+    assert preview["can_confirm"]
+
+
 def test_hust_week_cut_by_a_page_break_keeps_its_topics_and_repeated_chapter_headings():
     # Another Gemini answer for the same PDF: every week repeats its chapter heading, and
     # week 4 cites page 3 though its section "2.1 …" is the first line of page 4.

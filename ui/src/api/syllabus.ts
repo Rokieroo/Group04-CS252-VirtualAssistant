@@ -210,6 +210,7 @@ export function validateDraft(d: SyllabusDraft): Warning[] {
         "unverified_estimate",
         "Enter the course start and end dates under Course information, or untick Estimated week.",
         "weeks." + i,
+        false, // a notice, as in the backend (#328): chapter-based syllabi often print no term dates
       );
   });
   const maxDatedWeek = calendarWeekBound(d.weeks);
