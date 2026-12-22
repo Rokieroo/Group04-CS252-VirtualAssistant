@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import json
 import urllib.parse
-from dataclasses import asdict
 
 from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy import func, select
 
-from app.curator import Curation, replace
+from app.curator import Curation
 
-from .cache import cached_search, store_search
+from .cache import cached_search
 from .dependencies import DB, CurrentUser
 from .jobs import enqueue
 from .models import (
@@ -256,44 +255,52 @@ def resource_feedback(
     replacement_out = None
     if not data.helpful:
         link.status = "replaced"
+        db.flush()
         course = db.get(Course, roadmap.course_id)
         signature = search_signature(db, node, course)
         cached = cached_search(db, signature, now)
         if cached is not None:
             curation = Curation.from_dict(cached)
-            try:
-                new_curation = replace(curation, resource.url)
-                store_search(db, signature, asdict(new_curation), now)
-                old_urls = {r.url for r in curation.resources}
-                rep_scored = next(
-                    (r for r in new_curation.resources if r.url not in old_urls), None
+            linked_urls = set(
+                db.scalars(
+                    select(Resource.url)
+                    .join(NodeResource, NodeResource.resource_id == Resource.id)
+                    .where(NodeResource.node_id == node.id)
                 )
-                if rep_scored:
-                    rep_row = db.scalars(
-                        select(Resource).where(Resource.url == rep_scored.url)
-                    ).first()
-                    from .catalog_repository import verified_resources
+            )
+            linked_urls.add(resource.url)
+            candidates = [
+                r
+                for r in (*curation.resources, *curation.reserve)
+                if r.url not in linked_urls
+            ]
+            if candidates:
+                from .catalog_repository import verified_resources
 
-                    verified_ids = {r["id"] for r in verified_resources(db, now)}
+                verified_ids = {r["id"] for r in verified_resources(db, now)}
+                candidate_urls = [c.url for c in candidates]
+                rows_by_url = {
+                    row.url: row
+                    for row in db.scalars(
+                        select(Resource).where(Resource.url.in_(candidate_urls))
+                    )
+                }
+                for rep_scored in candidates:
+                    rep_row = rows_by_url.get(rep_scored.url)
                     if (
                         rep_row is None
                         or rep_row.id not in verified_ids
                         or rep_scored.content_hash != rep_row.content_hash
                     ):
-                        raise KeyError("no_verified_replacement")
-                    rep_link = db.get(NodeResource, (node.id, rep_row.id))
-                    if rep_link is None:
-                        rep_link = NodeResource(
-                            node_id=node.id,
-                            resource_id=rep_row.id,
-                            relevance_score=rep_scored.score,
-                            status="shown",
-                        )
-                        db.add(rep_link)
-                    else:
-                        rep_link.status = "shown"
-                        rep_link.relevance_score = rep_scored.score
-
+                        continue
+                    rep_link = NodeResource(
+                        node_id=node.id,
+                        resource_id=rep_row.id,
+                        relevance_score=rep_scored.score,
+                        status="shown",
+                    )
+                    db.add(rep_link)
+                    db.flush()
                     shown_count = db.scalar(
                         select(func.count())
                         .select_from(NodeResource)
@@ -318,8 +325,7 @@ def resource_feedback(
                         evidence_quote=rep_scored.evidence_quote,
                         pinned=rep_scored.pinned,
                     )
-            except KeyError:
-                replacement_out = None
+                    break
 
     db.commit()
     return ResourceFeedbackOut(status="ok", replacement=replacement_out)
