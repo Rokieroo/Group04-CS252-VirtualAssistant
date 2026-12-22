@@ -68,7 +68,7 @@ DEFAULT_MAX_VIDEOS_PER_CHANNEL = 50
 MAX_METADATA_AGE_DAYS = 30  # YouTube API Services Developer Policies III.E.4
 MAX_TITLE_CHARS = 300
 MAX_PLAYLISTS_LISTED = 600  # per channel; Khan Academy has about 550
-MAX_PLAYLIST_PAGES = 20  # safety cap per playlist read (up to 1,000 items)
+MAX_LIST_PAGES = 20  # safety cap per paged list (up to 1,000 items)
 MAX_COURSES_PER_FETCH = 10  # matching playlists read per channel and subject set
 MAX_VIDEOS_PER_COURSE = 50
 
@@ -395,6 +395,22 @@ class YouTubeCatalogConnector:
             provider=self.provider.id, external_id="playlist", title=title, url="", license=None
         )
 
+    def _pages(self, url: str, params: dict[str, Any], *, api_key: str) -> Iterator[list[Any]]:
+        """The ``items`` of each result page; stops at the page cap or a repeated page token."""
+        token: str | None = None
+        seen_tokens: set[str] = set()
+        for _ in range(MAX_LIST_PAGES):
+            page = {**params, "pageToken": token} if token else params
+            payload = self._get(url, page, api_key=api_key)
+            items = payload.get("items")
+            if not isinstance(items, list) or not items:
+                return
+            yield items
+            token = payload.get("nextPageToken")
+            if not isinstance(token, str) or not token or token in seen_tokens:
+                return
+            seen_tokens.add(token)
+
     def _channel_playlists(
         self, base: str, api_key: str, channel_id: str
     ) -> list[tuple[str, str]]:
@@ -402,24 +418,14 @@ class YouTubeCatalogConnector:
         if channel_id in self._playlists:
             return self._playlists[channel_id]
         found: list[tuple[str, str]] = []
-        page_token: str | None = None
-        while len(found) < MAX_PLAYLISTS_LISTED:
-            params: dict[str, Any] = {
-                "part": "snippet", "channelId": channel_id, "maxResults": PAGE_SIZE,
-            }
-            if page_token:
-                params["pageToken"] = page_token
-            payload = self._get(f"{base}/playlists", params, api_key=api_key)
-            items = payload.get("items")
-            if not isinstance(items, list) or not items:
-                break
+        params = {"part": "snippet", "channelId": channel_id, "maxResults": PAGE_SIZE}
+        for items in self._pages(f"{base}/playlists", params, api_key=api_key):
             for item in items:
                 snippet = item.get("snippet") if isinstance(item, dict) else None
                 title = plain_text((snippet or {}).get("title"))
                 if title and item.get("id"):
                     found.append((str(item["id"]), title[:MAX_TITLE_CHARS]))
-            page_token = payload.get("nextPageToken")
-            if not isinstance(page_token, str) or not page_token:
+            if len(found) >= MAX_PLAYLISTS_LISTED:
                 break
         self._playlists[channel_id] = found
         return found
@@ -497,21 +503,12 @@ class YouTubeCatalogConnector:
     ) -> list[str]:
         found: list[str] = []
         seen: set[str] = set()
-        page_token: str | None = None
-        pages = 0
-        while len(found) < limit and pages < MAX_PLAYLIST_PAGES:
-            params: dict[str, Any] = {
-                "part": "contentDetails,snippet",
-                "playlistId": playlist_id,
-                "maxResults": min(PAGE_SIZE, limit - len(found)),
-            }
-            if page_token:
-                params["pageToken"] = page_token
-            payload = self._get(playlist_url, params, api_key=api_key)
-            pages += 1
-            items = payload.get("items")
-            if not isinstance(items, list) or not items:
-                break
+        params = {
+            "part": "contentDetails,snippet",
+            "playlistId": playlist_id,
+            "maxResults": min(PAGE_SIZE, limit),
+        }
+        for items in self._pages(playlist_url, params, api_key=api_key):
             hit_old = False
             for item in items:
                 if not isinstance(item, dict):
@@ -536,9 +533,6 @@ class YouTubeCatalogConnector:
                     if len(found) >= limit:
                         break
             if (hit_old and newest_first) or len(found) >= limit:
-                break
-            page_token = payload.get("nextPageToken")
-            if not isinstance(page_token, str) or not page_token:
                 break
         return found
 

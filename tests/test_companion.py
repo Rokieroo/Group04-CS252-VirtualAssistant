@@ -775,3 +775,31 @@ def test_shared_chat_provider_isolates_usage_across_concurrent_replies():
     assert ".." not in insight["message_vi"]
     assert ".." not in insight["message_en"]
     assert "., " not in insight["message_en"]
+
+
+@pytest.mark.parametrize(
+    ("rewrite", "tokens"),
+    [
+        (httpx.Response(503), (400, 100)),  # nothing was billed for the retry
+        ({"content": "", "usage": (50, 7)}, (450, 107)),  # an empty reply still costs tokens
+    ],
+)
+def test_a_failed_rewrite_counts_only_the_tokens_it_used(rewrite, tokens):
+    def answer(content, usage):
+        return httpx.Response(200, json={
+            "choices": [{"message": {"content": content}}],
+            "usage": {"prompt_tokens": usage[0], "completion_tokens": usage[1]},
+        })
+
+    first = answer("Chào bạn, hôm nay bạn đã học rất tốt và hoàn thành đúng tiến độ.", (400, 100))
+    second = rewrite if isinstance(rewrite, httpx.Response) else answer(rewrite["content"], rewrite["usage"])
+    sent = []
+
+    def send(_request):
+        sent.append(1)
+        return first if len(sent) == 1 else second
+
+    provider = ChatProvider("https://llm.test/v1", "key", "model", 5, httpx.MockTransport(send))
+    reply = Companion(provider).reply(context(), "How is my study progress today?")
+    assert len(sent) >= 2
+    assert (reply.input_tokens, reply.output_tokens) == tokens

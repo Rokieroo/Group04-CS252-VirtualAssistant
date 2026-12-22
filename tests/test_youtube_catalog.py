@@ -756,3 +756,56 @@ def test_load_channels_warns_on_malformed_entries_and_rejects_bool_max_videos(tm
     assert loaded[0].name == "ValidBool"
     assert loaded[0].max_videos == 50  # bool rejected, default used
     assert sum("allowlist skipped" in rec.message for rec in caplog.records) == 3
+
+
+def test_youtube_pagination_stops_on_repeated_page_token_and_page_cap():
+    from app.catalog.connectors.youtube import MAX_LIST_PAGES
+
+    class LoopingClient:
+        def __init__(self):
+            self.playlist_calls = 0
+            self.item_calls = 0
+
+        def get(self, url, *, params, headers=None):
+            if url.endswith("/channels"):
+                return FakeResponse({
+                    "items": [{"id": MIT_ID, "contentDetails": {"relatedPlaylists": {"uploads": "UU_loop"}}}]
+                })
+            if url.endswith("/playlists"):
+                self.playlist_calls += 1
+                return FakeResponse({
+                    "items": [{"id": f"PL{self.playlist_calls}", "snippet": {"title": "Unrelated"}}],
+                    "nextPageToken": "tok_repeat",
+                })
+            if url.endswith("/playlistItems"):
+                self.item_calls += 1
+                return FakeResponse({
+                    "items": [{"contentDetails": {"videoId": f"vidLoop{self.item_calls:03d}"}}],
+                    "nextPageToken": "same_token",
+                })
+            if url.endswith("/videos"):
+                return FakeResponse({"items": []})
+            raise AssertionError(url)
+
+    provider = load_sources().providers["youtube_university"]
+    ch = YouTubeChannel(name="Loop Uni", channel_id=MIT_ID, subjects=("ds",), verified=True)
+    loop_client = LoopingClient()
+    connector = YouTubeCatalogConnector(provider, api_key="k", client=loop_client, channels=[ch])
+    list(connector.fetch(["ds"]))
+    assert loop_client.playlist_calls == 2
+    assert loop_client.item_calls == 2
+
+    class EndlessPlaylistsClient(LoopingClient):
+        def get(self, url, *, params, headers=None):
+            if url.endswith("/playlists"):
+                self.playlist_calls += 1
+                return FakeResponse({
+                    "items": [{"id": f"PL{self.playlist_calls}", "snippet": {"title": "Other"}}],
+                    "nextPageToken": f"tok_{self.playlist_calls}",
+                })
+            return super().get(url, params=params, headers=headers)
+
+    endless_client = EndlessPlaylistsClient()
+    connector2 = YouTubeCatalogConnector(provider, api_key="k", client=endless_client, channels=[ch])
+    list(connector2.fetch(["ds"]))
+    assert endless_client.playlist_calls == MAX_LIST_PAGES

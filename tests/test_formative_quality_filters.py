@@ -68,6 +68,9 @@ def test_position_dependent_choices():
     assert has_position_dependent_choice(["Stack", "Queue", "None of the above."])
     assert has_position_dependent_choice(["Stack", "Queue", "Both A and B"])
     assert has_position_dependent_choice(["Stack", "Queue", "Neither A nor B"])
+    assert has_position_dependent_choice(["Stack", "Queue", "All the above"])
+    assert has_position_dependent_choice(["Stack", "Queue", "None the above"])
+    assert has_position_dependent_choice(["Stack", "Queue", "C. All of the above"])
     assert has_position_dependent_choice(["Stack", "Queue", "\uff21ll of the above"])
     assert has_position_dependent_choice(["A", "B", "Tất cả đều đúng"])
     assert has_position_dependent_choice(["A", "B", "Tất cả các đáp án trên"])
@@ -76,6 +79,7 @@ def test_position_dependent_choices():
     assert has_position_dependent_choice(["X", "Y", "Cả A và B"])
     assert has_position_dependent_choice(["X", "Y", "Cả (A) và (B) đều đúng"])
     assert has_position_dependent_choice(["X", "Y", "Cả hai đáp án trên"])
+    assert not has_position_dependent_choice(["a and b", "a or b", "not a"])
     assert not has_position_dependent_choice(["Stack", "Queue", "Hash table"])
 
 
@@ -92,6 +96,8 @@ def test_placeholder_choices():
     assert has_placeholder_choice(["Stack", "Queue", "??"])
     assert has_placeholder_choice(["Stack", "Queue", "…"])
     assert has_placeholder_choice(["Stack", "Queue", "Đáp án khác"])
+    assert has_placeholder_choice(["Stack", "Queue", "Other option"])
+    assert has_placeholder_choice(["Stack", "Queue", "Another answer"])
     assert not has_placeholder_choice(["Stack", "Queue", "Priority queue"])
 
 
@@ -101,6 +107,7 @@ def test_legitimate_cs_sql_math_k12_choices_accepted():
         ["NULL", "0", "Error"],
         ["TRUE", "FALSE", "UNKNOWN"],
         ["undefined", "NaN", "0"],
+        ["other", "self", "super"],
         ["Na", "K", "Li"],
         ["n", "n!", "2^n"],
         [".5", "5", "50"],
@@ -117,6 +124,11 @@ def test_legitimate_cs_sql_math_k12_choices_accepted():
 
 def test_weak_prompt_detection():
     assert is_weak_prompt("What is it?")
+    assert is_weak_prompt("<b>What is it?</b>")
+    assert is_weak_prompt('<span class="q">What is it?</span><br/>')
+    assert not is_weak_prompt("Is x < y or y > z?")
+    assert not is_weak_prompt("Does a < b mean b > a?")
+    assert not is_weak_prompt("What does Map<String, Integer> map?")
     assert is_weak_prompt("Define LIFO")
     assert is_weak_prompt("  Short?  ")
     assert not is_weak_prompt("Which ordering rule does a stack follow?")
