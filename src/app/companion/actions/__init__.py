@@ -45,7 +45,10 @@ from app.companion.actions.models import (
 from app.companion.mina import MinaLanguage, fold_text
 from app.planner import Interval, merge
 
+MAX_AVAILABILITY_WINDOWS = 200  # matches SetAvailabilityActionPayload.windows max_length
+
 __all__ = [
+    "MAX_AVAILABILITY_WINDOWS",
     "MAX_DAILY_MINUTES",
     "MAX_RANGE_DAYS",
     "MAX_WEEKLY_HOURS",
@@ -162,15 +165,24 @@ def parse_companion_actions(
             )
         )
     if availability_diffs:
-        actions.append(
-            build_merged_availability_action(
-                len(initial_availability),
-                working_availability,
-                availability_diffs,
-                any_remove=availability_any_remove,
-                lang=lang,
+        if len(working_availability) > MAX_AVAILABILITY_WINDOWS:
+            clarifications.append(
+                f"Bạn đã đạt giới hạn {MAX_AVAILABILITY_WINDOWS} khung giờ rảnh. "
+                "Hãy gộp hoặc xóa bớt một số khung giờ cũ trước khi thêm mới."
+                if lang == "vi"
+                else f"You already have {MAX_AVAILABILITY_WINDOWS} availability windows. "
+                "Please remove or consolidate some existing windows before adding more."
             )
-        )
+        else:
+            actions.append(
+                build_merged_availability_action(
+                    len(initial_availability),
+                    working_availability,
+                    availability_diffs,
+                    any_remove=availability_any_remove,
+                    lang=lang,
+                )
+            )
     actions.extend(other_actions)
     for win in replan_windows:
         actions.append(build_replan_action(win, current_settings, pref_payload, zone, lang))

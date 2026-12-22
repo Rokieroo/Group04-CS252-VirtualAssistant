@@ -363,8 +363,9 @@ class Companion:
             )
         if correction is not None:
             # At most one retry a turn, whichever rule asked for it.
-            rewritten = self._rewrite(context, message, language, text, correction, pronouns)
-            rewrite_usage = getattr(self.provider, "last_usage", None)
+            rewritten, rewrite_usage = self._rewrite(
+                context, message, language, text, correction, pronouns
+            )
             if isinstance(rewrite_usage, tuple) and len(rewrite_usage) == 3:
                 r_in, r_out, r_cost = rewrite_usage
                 if r_in is not None:
@@ -449,8 +450,8 @@ class Companion:
         text: str,
         correction: str,
         pronouns: VietnamesePronouns | None = None,
-    ) -> str | None:
-        """The reply written again after ``correction``, or None when it is not usable."""
+    ) -> tuple[str | None, tuple[int, int, float | None] | None]:
+        """The reply written again after ``correction`` and its fresh usage, or ``(None, None)``."""
         try:
             rewritten = self.provider.complete(
                 [
@@ -460,8 +461,10 @@ class Companion:
                 ]
             )[:MAX_REPLY_CHARS]
         except ProviderUnavailable:
-            return None
-        return None if _clearly_other_language(rewritten, language, context) else rewritten
+            return None, None
+        usage = getattr(self.provider, "last_usage", None)
+        cleaned = None if _clearly_other_language(rewritten, language, context) else rewritten
+        return cleaned, usage
 
     @staticmethod
     def _messages(

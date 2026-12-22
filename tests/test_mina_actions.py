@@ -1021,3 +1021,21 @@ def test_range_hyphen_not_negative_and_invalid_timezone_falls_back_to_utc():
     assert len(utc_fallback.actions) == 1
     assert utc_fallback.actions[0].payload["starts_at"] == "2030-01-08T09:00:00Z"
     assert utc_fallback.actions[0].payload["ends_at"] == "2030-01-08T11:00:00Z"
+
+
+def test_201st_availability_window_returns_clarification_instead_of_invalid_payload():
+    base = datetime(2030, 1, 10, 0, 0, tzinfo=UTC)
+    existing = tuple(
+        AvailabilityWindow(
+            starts_at=base + timedelta(hours=i * 2),
+            ends_at=base + timedelta(hours=i * 2 + 1),
+        )
+        for i in range(200)
+    )
+    settings = _settings(availability=existing)
+    result = parse_companion_actions(
+        "Add availability tomorrow from 9am to 11am", settings, LOCAL_NOW, TZ
+    )
+    assert all(a.kind != "set_availability" for a in result.actions)
+    assert result.clarification is not None
+    assert "200" in result.clarification

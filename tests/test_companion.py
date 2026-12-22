@@ -775,3 +775,24 @@ def test_shared_chat_provider_isolates_usage_across_concurrent_replies():
     assert ".." not in insight["message_vi"]
     assert ".." not in insight["message_en"]
     assert "., " not in insight["message_en"]
+
+
+def test_failed_rewrite_does_not_double_count_usage_or_cost():
+    class FlakyRewriteProvider:
+        def __init__(self):
+            self.calls = 0
+            self.last_usage = None
+
+        def complete(self, messages):
+            self.calls += 1
+            if self.calls == 1:
+                self.last_usage = (400, 100, 0.00012)
+                return "Chào bạn, hôm nay bạn đã học rất tốt và hoàn thành đúng tiến độ."
+            raise ProviderUnavailable("ReadTimeout")
+
+    provider = FlakyRewriteProvider()
+    reply = Companion(provider).reply(context(), "How is my study progress today?")
+    assert provider.calls == 2
+    assert reply.input_tokens == 400
+    assert reply.output_tokens == 100
+    assert reply.cost_usd == pytest.approx(0.00012)
