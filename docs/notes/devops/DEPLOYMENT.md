@@ -150,6 +150,19 @@ Slow work (syllabus parsing, resource search) and the daily link check run in th
 4. Deploy the API first: it applies migrations, the worker does not.
 5. Scale by adding instances; workers claim jobs atomically, and the daily link check is enqueued once per day however many run.
 
+### Step 2c: Run the Background Worker on Vercel (alternative to 2b)
+
+When the API runs on Vercel, `vercel.json` runs the same worker as a [Vercel Daemon](https://vercel.com/docs/daemons) (public beta) built from the root `Dockerfile`, in `iad1` next to the API and the database. It starts with each production deployment, never with a preview, and gets the production environment variables. Set `YOUTUBE_API_KEY` and `WEB_SEARCH_API_KEY` there, or searches only use the catalog.
+
+- **Free (Hobby) quota**: 420 GB-hours a month, counted while idle too. One 1 GiB instance uses it up in about 17 days; Vercel then stops the worker until the 1st of the next month (UTC). The worker also polls the database every 2 seconds, which can keep a Neon database from suspending.
+- **Stop it between tests, start it again, check it** (an override stays in force across deployments until `--reset`):
+
+  ```bash
+  vercel daemons scale worker iad1=0
+  vercel daemons scale worker --reset
+  vercel daemons ls
+  ```
+
 ---
 
 ### Step 3: Deploy Frontend on Vercel

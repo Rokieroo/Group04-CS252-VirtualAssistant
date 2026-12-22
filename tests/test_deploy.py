@@ -1,5 +1,6 @@
 """Production server setup (issue #18): settings, compose file and SQL roles."""
 
+import json
 import re
 from pathlib import Path
 
@@ -59,6 +60,12 @@ def test_both_compose_files_pass_every_companion_setting():
         services = yaml.safe_load(path.read_text(encoding="utf-8"))["services"]
         for service in ("api", "worker"):
             assert names <= set(services[service]["environment"]), (path.name, service)
+
+
+def test_vercel_daemon_runs_the_compose_worker(compose):
+    daemon = json.loads((ROOT / "vercel.json").read_text(encoding="utf-8"))["daemons"]["worker"]
+    assert daemon["command"] == compose["services"]["worker"]["command"]
+    assert (ROOT / daemon["root"] / daemon["entrypoint"]).is_file()
 
 
 def test_database_is_never_published(compose):
