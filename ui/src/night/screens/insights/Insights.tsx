@@ -5,6 +5,7 @@
  * what to work on next and mastery by week.
  */
 // Preview data for the endpoints read here (course insights, weekly report, course workspace).
+import { courseTitle } from "../../data/courseTitle";
 import "../plan/preview";
 import "../roadmap/preview";
 import "./insights.css";
@@ -53,7 +54,7 @@ type Perf = {
   error?: string;
 };
 
-const courseName = (c: Course) => (c.code ? `${c.code} · ${c.title.replace(/^.*?·\s*/, "")}` : c.title);
+const courseName = (c: Course) => (c.code ? `${c.code} · ${courseTitle(c)}` : c.title);
 
 /** Every course's workspace once: the charts compare courses, the browser shows one at a time. */
 async function loadPerformance(courses: Course[]): Promise<Perf[]> {
@@ -144,7 +145,7 @@ function CoursePicker({ courses, current }: { courses: Course[]; current?: strin
       {courses.map((c, i) => (
         <a key={c.id} href={href("insights", c.id)} aria-current={c.id === current ? "page" : undefined} style={{ ["--i" as string]: i }}>
           {c.code && <span className="mono in-pick-code">{c.code}</span>}
-          <span className="in-pick-title">{c.code ? c.title.replace(/^.*?·\s*/, "") : c.title}</span>
+          <span className="in-pick-title">{courseTitle(c)}</span>
           <span className="in-pick-go" aria-hidden="true">
             →
           </span>
