@@ -885,7 +885,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0053_mina_story_achievements'
+SELECT '0054_formative_difficulty_meta'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE TABLE IF NOT EXISTS formative_assessments (
@@ -906,7 +906,10 @@ CREATE TABLE IF NOT EXISTS formative_assessments (
     explanation TEXT NOT NULL DEFAULT '',
     provider TEXT NOT NULL DEFAULT 'offline',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    level TEXT NOT NULL DEFAULT 'recall',
+    choice_explanations_json TEXT NOT NULL DEFAULT '[]',
     CONSTRAINT ck_formative_kind CHECK (kind IN ('multiple_choice', 'true_false', 'fill_blank', 'short_answer')),
+    CONSTRAINT ck_formative_level CHECK (level IN ('recall', 'apply', 'analyze')),
     CONSTRAINT ck_formative_answer_key CHECK ((kind IN ('multiple_choice', 'true_false') AND correct_index IS NOT NULL AND correct_index >= 0) OR (kind IN ('fill_blank', 'short_answer') AND correct_index IS NULL AND expected_answer IS NOT NULL AND expected_answer <> '')),
     CONSTRAINT ck_formative_origin CHECK (origin IN ('catalog', 'user_material', 'ai_formative')),
     CONSTRAINT ck_formative_source_page CHECK ((origin = 'catalog' AND source_page IS NULL) OR (source_page IS NOT NULL AND source_page >= 1)),

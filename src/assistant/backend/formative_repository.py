@@ -21,6 +21,8 @@ from app.formative import (
     generate_formative_questions,
     is_overview_page,
     is_quote_grounded,
+    normalize_question_level,
+    select_difficulty_profile,
 )
 from app.formative.generator import normalize_for_match
 from app.llm import LLMClient, can_invoke_llm
@@ -367,6 +369,7 @@ def _serialize_question(row: FormativeAssessment) -> dict:
     return {
         "id": row.id,
         "kind": row.kind or "multiple_choice",
+        "level": normalize_question_level(row.level),
         "prompt": row.prompt,
         "choices": json.loads(row.choices_json),
         "origin": row.origin,
@@ -456,6 +459,7 @@ def _payload(node_id: str, title: str, provider: str, fallback_reason, rows) -> 
         "threshold_pct": THRESHOLD_PCT,
         "time_limit_seconds": TIME_LIMIT_SECONDS,
         "provider": provider,
+        "check_tier": "full" if provider == "llm" else "basic",
         "fallback_reason": fallback_reason,
         "questions": [_serialize_question(row) for row in rows],
     }
@@ -548,13 +552,15 @@ def _graded_prompts(db, existing: list[FormativeAssessment], node_id: str, user_
     return list(dict.fromkeys(prompts))
 
 
-def _shuffled(question: FormativeQuestion) -> tuple[list[str], int | None]:
-    """Choices in an order set by the prompt, so the right one has no favourite letter (#579)."""
+def _shuffled(question: FormativeQuestion) -> tuple[list[str], int | None, list[str]]:
+    """Choices (and aligned choice_explanations) in an order set by the prompt (#579, #632)."""
+    exps = list(question.choice_explanations) if len(question.choice_explanations) == len(question.choices) else []
     if question.kind != "multiple_choice" or question.correct_index is None:
-        return question.choices, question.correct_index
+        return question.choices, question.correct_index, exps
     order = list(range(len(question.choices)))
     random.Random(question.prompt).shuffle(order)
-    return [question.choices[i] for i in order], order.index(question.correct_index)
+    shuffled_exps = [exps[i] for i in order] if exps else []
+    return [question.choices[i] for i in order], order.index(question.correct_index), shuffled_exps
 
 
 def _cached_set_matches_mode(existing: list[FormativeAssessment], mode: str) -> bool:
@@ -581,6 +587,11 @@ def get_or_create_stage_assessment(
     than the database lock timeout, so the stale set is replaced only afterwards, in one
     short write that deletes exactly the rows it read.
     """
+    difficulty_profile = select_difficulty_profile(
+        course_level=course.level,
+        user_account_level=user.account_level,
+        best_test_score=node.best_test_score,
+    )
     node_id, title, user_id = node.id, node.title, user.id
     course_id, language = course.id, course.language or "vi"
     ensure_course_outline(db, course, now)
@@ -620,6 +631,7 @@ def get_or_create_stage_assessment(
                 count=DEFAULT_QUESTION_COUNT,
                 mode=effective_mode,
                 avoid_prompts=avoid_prompts,
+                difficulty_profile=difficulty_profile,
             )
             if db.scalar(select(RoadmapNode.id).where(RoadmapNode.id == node_id)) is None:
                 db.rollback()  # archived or deleted while generating: nothing to store
@@ -641,8 +653,10 @@ def get_or_create_stage_assessment(
                     user_id=user_id,
                     question_index=idx,
                     kind=q.kind,
+                    level=normalize_question_level(q.level),
                     prompt=q.prompt,
                     choices_json=json.dumps(choices, ensure_ascii=False),
+                    choice_explanations_json=json.dumps(choice_explanations, ensure_ascii=False),
                     correct_index=correct_index,
                     expected_answer=q.expected_answer,
                     origin=q.origin,
@@ -654,7 +668,7 @@ def get_or_create_stage_assessment(
                     provider=generated.provider,
                     created_at=now or utcnow(),
                 )
-                for idx, (q, choices, correct_index) in enumerate(shuffled)
+                for idx, (q, choices, correct_index, choice_explanations) in enumerate(shuffled)
             ]
             db.add_all(rows)
             try:
@@ -693,6 +707,11 @@ def generate_practice(
         for p in avoid
         if (cleaned := " ".join(strip_commands(p).split())[:300])
     ]
+    difficulty_profile = select_difficulty_profile(
+        course_level=course.level,
+        user_account_level=user.account_level,
+        best_test_score=node.best_test_score,
+    )
     made = generate_formative_questions(
         title,
         passages,
@@ -701,6 +720,7 @@ def generate_practice(
         count=DEFAULT_QUESTION_COUNT,
         mode="mcq",
         avoid_prompts=[*check, *sanitized_avoid],
+        difficulty_profile=difficulty_profile,
     )
     latest_check = [row.prompt for row in _stored_questions(db, node_id, user_id)]
     db.rollback()
@@ -716,9 +736,12 @@ def generate_practice(
             continue
         if _is_reserved_prompt(q.prompt, reserved_norm, reserved_tokens):
             continue
-        choices, correct = _shuffled(q)
+        choices, correct, choice_explanations = _shuffled(q)
         item = {
-            "prompt": q.prompt, "choices": choices, "correct_index": correct,
+            "level": normalize_question_level(q.level),
+            "prompt": q.prompt, "choices": choices,
+            "choice_explanations": choice_explanations,
+            "correct_index": correct,
             "explanation": q.explanation, "source_id": q.source_id,
             "location": f"p.{q.source_page}", "origin": "ai_formative",
             "source_ref": q.source_ref, "source_page": q.source_page, "quote": q.quote,
@@ -732,5 +755,6 @@ def generate_practice(
     _record_practice_prompts(db, user_id, node_id, [q["prompt"] for q in questions], now=now)
     return {
         "node_id": node_id, "provider": made.provider,
+        "check_tier": getattr(made, "check_tier", "full" if made.provider == "llm" else "basic"),
         "fallback_reason": made.fallback_reason, "questions": questions,
     }

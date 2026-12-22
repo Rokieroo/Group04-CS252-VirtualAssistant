@@ -839,3 +839,71 @@ it("enables Mark as studied on soft gating and keeps it disabled on strict gatin
   const strictBtn = (await screen.findByRole("button", { name: "Mark as studied" })) as HTMLButtonElement;
   expect(strictBtn.disabled).toBe(true);
 });
+
+it("shows basic check notice, level badge, and wrong-choice explanation (#632)", async () => {
+  setup((m, p) => {
+    if (m === "GET" && p === "/roadmap-nodes/n1/assessment") {
+      return {
+        node_id: "n1",
+        title: "Binary search",
+        threshold_pct: 80,
+        provider: "offline",
+        check_tier: "basic",
+        questions: [
+          {
+            id: "q_bs",
+            kind: "multiple_choice",
+            level: "apply",
+            prompt: "A sorted array has 1,000,000 items. About how many comparisons at most?",
+            choices: ["10", "20", "1,000", "500,000"],
+            origin: "ai_formative",
+            source_id: "s1",
+            source_ref: "Slides · p.1",
+            source_page: 1,
+            quote: "Binary search halves a sorted array in O(log n) worst-case comparisons.",
+          },
+        ],
+      };
+    }
+    if (m === "POST" && p === "/roadmap-nodes/n1/assessment:submit") {
+      return {
+        score_pct: 0,
+        best_test_score: 0,
+        passed: false,
+        threshold_pct: 80,
+        new_status: "in_progress",
+        recommended_level: "basic",
+        question_results: [
+          {
+            question_id: "q_bs",
+            level: "apply",
+            correct: false,
+            selected_index: 2,
+            correct_index: 1,
+            explanation: "Binary search takes about log2(1,000,000) ≈ 20 comparisons.",
+            choice_explanations: [
+              "2^10 is only 1,024, far too small.",
+              "2^20 is about 1,048,576, so ~20 steps suffice.",
+              "1,000 confuses log2(n) with sqrt(n).",
+              "500,000 is the average for a linear scan, not binary search.",
+            ],
+            source_ref: "Slides · p.1",
+            source_page: 1,
+            quote: "Binary search halves a sorted array in O(log n) worst-case comparisons.",
+          },
+        ],
+      };
+    }
+    return undefined;
+  });
+
+  fireEvent.click(await screen.findByRole("button", { name: "Test me" }));
+  expect(await screen.findByTestId("basic-check-notice")).toBeTruthy();
+  expect(screen.getByTestId("question-level-badge").textContent).toBe("Apply");
+  fireEvent.click(screen.getByLabelText(/1,000/));
+  fireEvent.click(screen.getByRole("button", { name: "Submit answers" }));
+  const result = await screen.findByTestId("check-result");
+  expect(within(result).getByTestId("wrong-choice-explanation").textContent).toContain(
+    "1,000 confuses log2(n) with sqrt(n).",
+  );
+});

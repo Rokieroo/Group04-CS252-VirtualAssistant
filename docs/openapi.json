@@ -12661,6 +12661,15 @@
             ],
             "title": "Provider"
           },
+          "check_tier": {
+            "type": "string",
+            "enum": [
+              "full",
+              "basic"
+            ],
+            "title": "Check Tier",
+            "default": "full"
+          },
           "fallback_reason": {
             "anyOf": [
               {
@@ -12690,6 +12699,16 @@
       },
       "PracticeQuestionOut": {
         "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "recall",
+              "apply",
+              "analyze"
+            ],
+            "title": "Level",
+            "default": "recall"
+          },
           "prompt": {
             "type": "string",
             "title": "Prompt"
@@ -12700,6 +12719,13 @@
             },
             "type": "array",
             "title": "Choices"
+          },
+          "choice_explanations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Choice Explanations"
           },
           "correct_index": {
             "type": "integer",
@@ -13951,6 +13977,16 @@
             "type": "string",
             "title": "Question Id"
           },
+          "level": {
+            "type": "string",
+            "enum": [
+              "recall",
+              "apply",
+              "analyze"
+            ],
+            "title": "Level",
+            "default": "recall"
+          },
           "correct": {
             "type": "boolean",
             "title": "Correct"
@@ -14002,6 +14038,13 @@
           "explanation": {
             "type": "string",
             "title": "Explanation"
+          },
+          "choice_explanations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Choice Explanations"
           },
           "source_ref": {
             "type": "string",
@@ -16405,6 +16448,15 @@
             "title": "Provider",
             "default": "offline"
           },
+          "check_tier": {
+            "type": "string",
+            "enum": [
+              "full",
+              "basic"
+            ],
+            "title": "Check Tier",
+            "default": "basic"
+          },
           "fallback_reason": {
             "anyOf": [
               {
@@ -16498,6 +16550,16 @@
             ],
             "title": "Kind",
             "default": "multiple_choice"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "recall",
+              "apply",
+              "analyze"
+            ],
+            "title": "Level",
+            "default": "recall"
           },
           "prompt": {
             "type": "string",
