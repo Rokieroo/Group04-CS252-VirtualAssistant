@@ -361,16 +361,6 @@ def propose_concepts(
     """
     owned_course(db, course_id, user.id)
     now = request.app.state.now()
-    if can_invoke_llm(llm):
-        enforce_rate_limit(
-            db,
-            user.id,
-            "concepts_propose",
-            per_minute=CONCEPTS_PROPOSE_PER_MINUTE,
-            per_day=CONCEPTS_PROPOSE_PER_DAY,
-            detail="Concept proposal rate limit reached",
-            now=now,
-        )
     query = select(Source.file_name, Source.text, Source.visual_notes).where(
         Source.course_id == course_id)
     if file_name is not None:
@@ -382,6 +372,16 @@ def propose_concepts(
         notes.append(note or "")
     if not decks:
         raise HTTPException(404, "no_sources")
+    if can_invoke_llm(llm):
+        enforce_rate_limit(
+            db,
+            user.id,
+            "concepts_propose",
+            per_minute=CONCEPTS_PROPOSE_PER_MINUTE,
+            per_day=CONCEPTS_PROPOSE_PER_DAY,
+            detail="Concept proposal rate limit reached",
+            now=now,
+        )
     # A re-run revises what was proposed before rather than starting over.
     previous = [decode_concept(row) for row in db.execute(text(
                     "SELECT slug, title, summary, source_pages, source_refs FROM concepts "
