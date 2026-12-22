@@ -57,7 +57,10 @@ _OFFERS = [
     )
 ]
 _SENTENCE = re.compile(r"[^.!?\n]+")
-_LINK = re.compile(r"<a\b[^>]*\bhref\s*=\s*[\"']([^\"']+)[\"'][^>]*>(.*?)</a>", re.IGNORECASE | re.DOTALL)
+_LINK = re.compile(
+    r"<a\b[^<>]{0,2000}\bhref\s*=\s*[\"']([^\"']+)[\"'][^<>]{0,2000}>((?:(?!<a\b).){0,2000}?)</a>",
+    re.IGNORECASE | re.DOTALL,
+)
 
 
 def _host_words(url: str) -> list[str]:
