@@ -20,7 +20,13 @@ from uuid import uuid4
 from sqlalchemy import delete, or_, select, update
 
 from app.planner import diff
-from app.roadmap import decode_covers, derive_nodes, resolve_week
+from app.roadmap import (
+    allocate_linked_durations,
+    bloom_by_topic_title,
+    decode_covers,
+    derive_nodes,
+    resolve_week,
+)
 from app.roadmap.nodes import DEFAULT_MINUTES, WEEK, NodeSpec
 from app.roadmap.update import NodeChange, milestone_covers, propose
 
@@ -300,6 +306,30 @@ def syllabus_specs(db, syllabus: Syllabus) -> list[NodeSpec]:
     )
 
 
+def allocate_study_minutes(
+    db,
+    user: User,
+    course_id: str,
+    specs: list[NodeSpec],
+    outcomes: list[LearningOutcome],
+    now: datetime,
+    explicit_indices: set[int] | frozenset[int] = frozenset(),
+) -> list[NodeSpec]:
+    """``specs`` with real study minutes, from the learner's weekly hours or the course's
+    credits; the one rule for a new roadmap and for topics a syllabus update adds (#557)."""
+    info = db.get(CourseInfo, course_id)
+    return allocate_linked_durations(
+        specs,
+        explicit_indices=explicit_indices,
+        weekly_hours=user.weekly_hours,
+        credits=info.credits if info is not None else None,
+        term_start=info.term_start if info is not None else now,
+        outcome_bloom_by_title=bloom_by_topic_title(
+            (spec.title for spec in specs if spec.kind == "topic"), outcomes
+        ),
+    )
+
+
 # --- Updates -----------------------------------------------------------------
 
 
@@ -374,6 +404,7 @@ def apply_changes(
         if undated_milestone(node) and node.id in tasks
     }
     retimed: list[RoadmapNode] = []
+    added_topics: list[RoadmapNode] = []
     for change in changes:
         node = nodes.get(change.node_id or "")
         if node is not None and node.origin == "user_custom":
@@ -393,6 +424,8 @@ def apply_changes(
             )
             db.add(node)
             nodes[node.id] = node
+            if node.type == "topic":
+                added_topics.append(node)
         node.title, node.week, node.archived_at = change.title, change.week, None
         if task := tasks.get(node.id):
             task.title = node.title
@@ -402,6 +435,22 @@ def apply_changes(
                 retimed.append(node)
     db.flush()
     live = [node for node in nodes.values() if node.archived_at is None]
+    if added_topics:
+        syllabus = latest_syllabus(db, roadmap.course_id)
+        specs = [
+            NodeSpec(kind=node.type, title=node.title, week=node.week, due_at=node.due_at, id=node.id)
+            for node in live
+            if node.origin != "user_custom"
+        ]
+        outcomes = syllabus_children(db, syllabus.id)[0] if syllabus is not None else []
+        # Only the new topics are timed: the learner may have planned the others already, so an
+        # update can take a full course past its term total. A regenerated roadmap fits again.
+        minutes = {
+            spec.id: spec.duration_minutes
+            for spec in allocate_study_minutes(db, user, roadmap.course_id, specs, outcomes, now)
+        }
+        for node in added_topics:
+            node.duration_minutes = minutes[node.id]
     if term is not None:
         seen_retimed = {node.id for node in retimed}
         # An unchanged undated milestone follows the topics only while its deadline is still

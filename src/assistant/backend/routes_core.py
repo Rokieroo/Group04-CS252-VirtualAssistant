@@ -32,8 +32,6 @@ from app.planner import diff
 from app.roadmap import (
     STRICT_CONFIDENCE,
     Edge,
-    allocate_linked_durations,
-    bloom_by_topic_title,
     decode_covers,
     infer_prerequisites,
     link,
@@ -107,6 +105,7 @@ from .services import (
 from .services import schedule_roadmap as plan_roadmap
 from .syllabus_repository import (
     StaleUndo,
+    allocate_study_minutes,
     apply_changes,
     latest_syllabus,
     preview,
@@ -453,30 +452,13 @@ def _build_roadmap(
         if syllabus is not None
         else []
     )
-    outcome_bloom_by_title = bloom_by_topic_title(
-        (s.title for s in linked_specs if s.kind == "topic"),
-        outcomes,
-    )
-    credits_value = (
-        course_info.credits
-        if course_info is not None and course_info.credits and course_info.credits > 0
-        else None
-    )
-    has_duration_signal = (
-        (user.weekly_hours is not None and user.weekly_hours > 0)
-        or credits_value is not None
-    )
+    has_duration_signal = bool(user.weekly_hours or (course_info and course_info.credits))
     # Allocate real weekly durations for all syllabus-derived roadmaps and whenever
     # learner weekly_hours or course credits exist; preserve caller-supplied bare
     # `data.nodes` fixtures when no duration signal is configured.
     if not data.nodes or has_duration_signal:
-        allocated_specs = allocate_linked_durations(
-            linked_specs,
-            explicit_indices=explicit_duration_indices,
-            weekly_hours=user.weekly_hours,
-            credits=credits_value,
-            term_start=course_info.term_start if course_info is not None else created_at,
-            outcome_bloom_by_title=outcome_bloom_by_title,
+        allocated_specs = allocate_study_minutes(
+            db, user, course_id, linked_specs, outcomes, created_at, explicit_duration_indices
         )
     else:
         allocated_specs = linked_specs

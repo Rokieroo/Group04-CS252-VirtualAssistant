@@ -18,7 +18,7 @@ from app.planner import (
     today,
 )
 from app.planner.today import REVIEW_MINUTES
-from app.roadmap import Edge, prerequisites, task_due_at, task_release_at
+from app.roadmap import Edge, lead_weeks, prerequisites, task_due_at, task_release_at
 from app.roadmap.nodes import DEFAULT_MINUTES
 
 from .catalog_models import RoadmapEdge
@@ -133,6 +133,7 @@ def _learner_day(
                 roadmaps[node.roadmap_id],
                 planned_tasks,
                 resolved_by_roadmap[node.roadmap_id].get(node.id),
+                user.weekly_hours,
             )
             for node in nodes
         ],
@@ -178,6 +179,7 @@ def _study_node(
     roadmap: Roadmap,
     planned_tasks: set[str],
     resolved_week: int | None = None,
+    weekly_hours: int | None = None,
 ) -> StudyNode:
     """Done means completed, passed, marked as studied or already known (#166, #580). A scheduled node keeps its task's
     deadline and remaining minutes; an unscheduled one counts its weeks from the
@@ -201,7 +203,12 @@ def _study_node(
         or node.status in DONE_STATUSES
         or (task is not None and task.status == "completed"),
         due_at=due,
-        release_at=task_release_at(node.week, due, resolved_week=resolved_week) if due else None,
+        release_at=task_release_at(
+            node.week,
+            due,
+            resolved_week=resolved_week,
+            lead_weeks=lead_weeks(node, weekly_hours),
+        ),
         planned_today=task is not None and task.id in planned_tasks,
     )
 

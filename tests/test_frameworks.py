@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+from app.roadmap.pacing import ProgramCoursePlanInput, pace_program_courses
+
 ROOT = Path(__file__).resolve().parent.parent
 FRAMEWORKS = sorted((ROOT / "data" / "domains").glob("*.json"))
 SYLLABUS_IDS = {
@@ -107,7 +109,7 @@ def test_every_course_has_enriched_topic_graph_and_source(path):
         tid_index = {tid: i for i, tid in enumerate(tids)}
         for t in tnodes:
             assert isinstance(t.get("est_minutes"), int), f"{cid}/{t['id']}: non-int est_minutes"
-            assert 30 <= t["est_minutes"] <= 240, f"{cid}/{t['id']}: unrealistic est_minutes"
+            assert 30 <= t["est_minutes"] <= 480, f"{cid}/{t['id']}: unrealistic est_minutes"
 
         min_edges = len(tnodes) - 1 if fw["domain"] == "it_cs" else len(tnodes) - 3
         assert len(tedges) >= min_edges, f"{cid}: too few intra-course topic prereq edges"
@@ -125,6 +127,23 @@ def test_every_course_has_enriched_topic_graph_and_source(path):
             connected_tids.add(e["to"])
         assert connected_tids == set(tids), f"{cid}: isolated topic(s) {set(tids) - connected_tids}"
         assert not _has_cycle(tids, tedges), f"{cid}: intra-course topic cycle"
+
+
+@pytest.mark.parametrize("self_level", ["basic", "intermediate", "advanced"])
+def test_a_four_credit_it_course_takes_40_to_120_hours_at_every_level(self_level):
+    nodes = json.loads((ROOT / "data" / "domains" / "it_cs.json").read_text(encoding="utf-8"))["nodes"]
+    courses = [
+        ProgramCoursePlanInput(
+            course_id=n["id"], title=n["name"], tier=n["tier"], topics=tuple(n["topics"]), known=False,
+            weak_topics=weak, topic_base_minutes={t["title"]: t["est_minutes"] for t in n["topic_graph"]["nodes"]},
+        )
+        for n in nodes
+        for weak in ((), tuple(n["topics"]))  # nothing tested yet, and every topic missed
+    ]
+    assert {n["credits"] for n in nodes} == {4}
+    for course in courses:
+        paced = pace_program_courses([course], self_level=self_level).courses[course.course_id]
+        assert 40 <= paced.estimated_hours <= 120, (course.course_id, paced.estimated_hours)
 
 
 def test_it_cs_coverage_and_backward_compatibility():

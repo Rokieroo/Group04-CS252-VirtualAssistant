@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.planner import WorkItem, build_plan, minutes
 from app.roadmap import (
     MILESTONE_BUFFER_DAYS,
+    lead_weeks,
     prerequisites,
     task_due_at,
     task_release_at,
@@ -195,7 +196,7 @@ def make_plan(
                 fixed_end.get(entry.task_id, entry.ends_at), entry.ends_at
             )
     tasks = db.scalars(_to_study(user.id)).all()
-    rules = _roadmap_rules(db, tasks)
+    rules = _roadmap_rules(db, tasks, user.weekly_hours)
     work = [
         WorkItem(
             task.id,
@@ -338,7 +339,9 @@ def _to_study(user_id: str):
     )
 
 
-def _roadmap_rules(db: Session, tasks: list[Task]) -> dict[str, dict]:
+def _roadmap_rules(
+    db: Session, tasks: list[Task], weekly_hours: int | None = None
+) -> dict[str, dict]:
     """Apply release dates, strict prerequisites, and milestone review buffers."""
     task_of = {task.roadmap_node_id: task.id for task in tasks if task.roadmap_node_id}
     if not task_of:
@@ -353,7 +356,7 @@ def _roadmap_rules(db: Session, tasks: list[Task]) -> dict[str, dict]:
             select(Roadmap.id, Roadmap.created_at).where(Roadmap.id.in_(roadmap_ids))
         ).all()
     )
-    weeks = {node.id: node.week for node in nodes}
+    node_by_id = {node.id: node for node in nodes}
     by_roadmap: dict[str, list[RoadmapNode]] = defaultdict(list)
     for node in nodes:
         by_roadmap[node.roadmap_id].append(node)
@@ -374,13 +377,17 @@ def _roadmap_rules(db: Session, tasks: list[Task]) -> dict[str, dict]:
     rules = {}
     for task in tasks:
         node_id = task.roadmap_node_id
-        if node_id not in weeks:
+        node = node_by_id.get(node_id)
+        if node is None:
             continue
         # Topics already done have no pending task, so they never block.
         covered_tasks = tuple(task_of[t] for t in coverage.get(node_id, []) if t in task_of)
         rules[task.id] = {
             "release_at": task_release_at(
-                weeks[node_id], task.due_at, resolved_week=resolved_weeks.get(node_id)
+                node.week,
+                task.due_at,
+                resolved_week=resolved_weeks.get(node_id),
+                lead_weeks=lead_weeks(node, weekly_hours),
             ),
             "depends_on": tuple(dict.fromkeys((*covered_tasks, *strict[node_id]))),
             "buffer_days": MILESTONE_BUFFER_DAYS if covered_tasks else 0,

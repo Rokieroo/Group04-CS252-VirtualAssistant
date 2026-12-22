@@ -28,6 +28,9 @@ TIER_BASE_TOPIC_MINUTES: dict[int, int] = {
 KNOWN_TESTED_SCALE = 0.4
 KNOWN_INFERRED_SCALE = 0.5
 WEAK_TOPIC_SCALE = 1.4
+# A week of a 4-credit course. Weak topics of a beginner may all reach it: past 8 hours, more
+# practice belongs in review, not in one longer topic.
+MAX_TOPIC_MINUTES = 480
 
 
 @dataclass(frozen=True)
@@ -78,7 +81,7 @@ class ProgramPacingResult:
     pacing_warning: str | None
 
 
-def _round_minutes(value: float, *, minimum: int = 15, maximum: int = 240) -> int:
+def _round_minutes(value: float, *, minimum: int, maximum: int) -> int:
     rounded = int(round(value / 5.0) * 5)
     return max(minimum, min(maximum, rounded))
 
@@ -175,14 +178,14 @@ def _topic_plan_entries(
             entries.append(
                 (
                     title,
-                    _round_minutes(base * WEAK_TOPIC_SCALE, minimum=30, maximum=240),
+                    _round_minutes(base * WEAK_TOPIC_SCALE, minimum=30, maximum=MAX_TOPIC_MINUTES),
                     None,
                     True,
                 )
             )
         else:
             entries.append(
-                (title, _round_minutes(base, minimum=25, maximum=180), None, False)
+                (title, _round_minutes(base, minimum=25, maximum=MAX_TOPIC_MINUTES), None, False)
             )
     return entries
 
@@ -323,16 +326,13 @@ def pace_program_courses(
             continue
 
         course_start_day_offset = math.ceil((elapsed_minutes / weekly_budget) * 7.0)
-        local_week = 1
-        local_week_used = 0
+        course_minutes = 0
         paced_topics_list: list[PacedTopic] = []
 
         for title, dur, known, needs_review in entries:
-            if local_week_used > 0 and local_week_used + dur > weekly_budget:
-                local_week += 1
-                local_week_used = 0
-            local_week_used += dur
-
+            # The week the learner reaches this topic, on the same running total as due_at.
+            local_week = course_minutes // weekly_budget + 1
+            course_minutes += dur
             elapsed_minutes += dur
             topic_day_offset = max(
                 course_start_day_offset + 1,
@@ -368,7 +368,6 @@ def pace_program_courses(
             c_start_date = min(c_start_date, c_end_date)
         c_start_week = (course_start_day_offset // 7) + 1
         c_end_week = max(c_start_week, math.ceil(course_end_day_offset / 7.0))
-        course_minutes = sum(t.duration_minutes for t in paced_topics_list)
 
         paced_by_id[course.course_id] = PacedCourse(
             course_id=course.course_id,
