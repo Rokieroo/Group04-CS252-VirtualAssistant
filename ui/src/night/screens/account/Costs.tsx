@@ -54,12 +54,10 @@ export default function Costs() {
 
 function CostsPage({ t }: { t: T }) {
   const [days, setDays] = useState<Window>("7");
-  const [err, setErr] = useState("");
   const report = useAsync(
     () =>
       loadCosts(Number(days)).catch((e: unknown) => {
-        setErr(loadError(e, "Could not load costs."));
-        throw e;
+        throw new Error(loadError(e, "Could not load costs."));
       }),
     [days],
   );
@@ -77,7 +75,7 @@ function CostsPage({ t }: { t: T }) {
 
       {report.error ? (
         <Alert tone="red" action={<Button sm onClick={() => report.reload()}>{t("Retry", "Thử lại")}</Button>}>
-          {err || report.error}
+          {report.error}
         </Alert>
       ) : !report.data || report.data.days !== Number(days) ? (
         <div className="grid g3">
@@ -286,19 +284,17 @@ function CostBody({ report, t }: { report: CostReport; t: T }) {
 
 /** Where the shared catalog lacks sources (classic CatalogHealthPanel). */
 export function HealthPanel({ days, t }: { days: number; t: T }) {
-  const [err, setErr] = useState("");
   const health = useAsync<CatalogHealth>(
     () =>
       loadCatalogHealth(days).catch((e: unknown) => {
-        setErr(loadError(e, "Could not load catalog health."));
-        throw e;
+        throw new Error(loadError(e, "Could not load catalog health."));
       }),
     [days],
   );
   if (health.error)
     return (
       <Alert tone="red" action={<Button sm onClick={() => health.reload()}>{t("Retry", "Thử lại")}</Button>}>
-        {err || health.error}
+        {health.error}
       </Alert>
     );
   const h = health.data;

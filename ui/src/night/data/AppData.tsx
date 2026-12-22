@@ -1,3 +1,4 @@
+import { latestRoadmap } from "../../api/latestRoadmap";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { uiLanguage, type CompanionMode, type User } from "../../api";
 import { backendEnabled, BackendError, call, session, SESSION_ENDED } from "../../api/backend";
@@ -85,9 +86,7 @@ export function useT() {
   return useCallback((en: string, vn: string) => (vi ? vn : en), [vi]);
 }
 
-/** The newest of a course's roadmaps (GET /courses/{id}/roadmaps), or null without one. */
-export const latestRoadmap = (list: Roadmap[]): Roadmap | null =>
-  [...list].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
+export { latestRoadmap };
 
 /** Accept only a known internal #hash route (never external URLs or #signin). */
 export function safeInternalRoute(hash: string): Route | null {

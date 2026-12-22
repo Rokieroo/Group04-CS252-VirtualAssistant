@@ -1,3 +1,4 @@
+import { latestRoadmap } from "./latestRoadmap";
 import { BackendError, call } from "./backend";
 import { fetchExerciseReview } from "./exercises";
 import { nodeMaterials } from "./materials";
@@ -61,7 +62,7 @@ export async function fileInventory(path: string): Promise<Inventory> {
     files.set(file.name, file);
   }
   if (!files.size) return { nodes: [], files: [], reservedNames };
-  const [latest] = await call<Roadmap[]>(path + "/roadmaps");
+  const latest = latestRoadmap(await call<Roadmap[]>(path + "/roadmaps"));
   const nodes = latest?.nodes.filter((n) => n.type === "topic") ?? [];
   const counted = new Set<string>();
   for (let start = 0; start < nodes.length; start += 4) {

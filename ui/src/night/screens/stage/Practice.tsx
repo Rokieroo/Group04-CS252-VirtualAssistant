@@ -652,17 +652,13 @@ export function Practice({
   useEffect(() => {
     if (startCheck && !locked) setChecking(true);
   }, [startCheck, locked]);
-  const ex = useAsync(
-    () =>
-      fetchNodeExercises(nodeId).then((r) => {
-        onCount?.(r.exercises.length);
-        return r;
-      }),
-    [nodeId],
-  );
-  const pointers = useAsync(() => fetchExercisePointers(nodeId).catch(() => []), [nodeId]);
+  const ex = useAsync(() => fetchNodeExercises(nodeId), [nodeId]);
+  useEffect(() => {
+    if (ex.data && !ex.loading && !ex.error) onCount?.(ex.data.exercises.length);
+  }, [ex.data, ex.loading, ex.error, onCount]);
+  const pointers = useAsync(() => fetchExercisePointers(nodeId), [nodeId]);
   // Past "Test me" checks (#524 R3); read again after each check ends.
-  const history = useAsync(checking ? null : () => fetchAssessmentHistory(nodeId).catch(() => []), [nodeId, checking]);
+  const history = useAsync(checking ? null : () => fetchAssessmentHistory(nodeId), [nodeId, checking]);
   const { vi } = useApp();
 
   if (checking) return <StageCheck nodeId={nodeId} onDone={onResult} onExit={() => setChecking(false)} onOpenSource={onOpenSource} onShowSources={onShowSources} />;
@@ -708,7 +704,12 @@ export function Practice({
         </div>
       </Card>
       {!locked && <AiPractice nodeId={nodeId} onOpenSource={onOpenSource} />}
-      {(history.data ?? []).length > 0 && (
+      {history.error && (
+        <Alert tone="red" action={<Button sm onClick={history.reload}>{L.retry}</Button>}>
+          {history.error}
+        </Alert>
+      )}
+      {!history.error && (history.data ?? []).length > 0 && (
         <Card>
           <div className="kicker">{L.pastChecks}</div>
           {history.data!.map((a) => (
@@ -722,7 +723,12 @@ export function Practice({
           ))}
         </Card>
       )}
-      {(pointers.data ?? []).length > 0 && (
+      {pointers.error && (
+        <Alert tone="red" action={<Button sm onClick={pointers.reload}>{L.retry}</Button>}>
+          {pointers.error}
+        </Alert>
+      )}
+      {!pointers.error && (pointers.data ?? []).length > 0 && (
         <Card>
           <div className="kicker">{L.pointers}</div>
           {(pointers.data ?? []).map((p) => (

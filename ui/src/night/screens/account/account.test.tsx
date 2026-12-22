@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useApp } from "../../data/AppData";
 import { useMina } from "../../shell/mina";
@@ -1349,4 +1349,25 @@ it("does not let a late reply from the previous session clear the new session's 
   await new Promise((r) => setTimeout(r, 20));
   expect(screen.getByText("From session B")).toBeTruthy();
   expect(screen.queryByText("Late A")).toBeNull();
+});
+
+it("ignores an older cost error when the time window changes (#640)", async () => {
+  let release!: (response: Response) => void;
+  const slow = new Promise<Response>((resolve) => { release = resolve; });
+  let requests = 0;
+  renderNight(<Costs />, {
+    route: "costs",
+    api: (_m, p) => {
+      if (p === "/me") return { ...adult, role: "admin" };
+      if (p === "/courses") return [];
+      if (p === "/admin/costs")
+        return ++requests === 1 ? slow : Response.json({ detail: "new window unavailable" }, { status: 500 });
+      return undefined;
+    },
+  });
+  await waitFor(() => expect(requests).toBe(1));
+  fireEvent.click(screen.getByRole("radio", { name: "90 days" }));
+  await screen.findByText("new window unavailable");
+  await act(async () => { release(Response.json({ detail: "old window unavailable" }, { status: 500 })); });
+  expect(screen.getByText("new window unavailable")).toBeTruthy();
 });

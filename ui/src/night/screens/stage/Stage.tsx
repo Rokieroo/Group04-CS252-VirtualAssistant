@@ -11,7 +11,7 @@ import { checkKey, readUnsaved } from "../../data/unsaved";
 import { useLivingGraph } from "../../graph/LivingGraph";
 import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
-import { Button, Card, Cite, Empty, Skeleton, Tabs, useToast } from "../../ui/kit";
+import { Alert, Button, Card, Cite, Empty, Skeleton, Tabs, useToast } from "../../ui/kit";
 import { stageTone } from "../roadmap/model";
 import { fetchSyllabus, recordOpen, setStageProgress, type AssessmentResult } from "./api";
 import { useLabels } from "./labels";
@@ -105,9 +105,9 @@ function StageView({
   }, [node.id, focus]);
 
   const sources = useStageSources(node.id, preview);
-  const exercises = useAsync(() => fetchNodeExercises(node.id).catch(() => null), [node.id]);
-  const files = useAsync(() => nodeMaterials(node.id).catch(() => []), [node.id]);
-  const syllabus = useAsync(courseId ? () => fetchSyllabus(courseId).catch(() => null) : null, [courseId]);
+  const exercises = useAsync(() => fetchNodeExercises(node.id), [node.id]);
+  const files = useAsync(() => nodeMaterials(node.id), [node.id]);
+  const syllabus = useAsync(courseId ? () => fetchSyllabus(courseId) : null, [courseId]);
 
   // Each progress write (Mark as studied, Undo, a stage check) bumps this; a reply from an
   // older write that lands after a newer one is ignored instead of overwriting it.
@@ -232,6 +232,11 @@ function StageView({
 
   return (
     <>
+      {[exercises, files, syllabus].map((request, index) => request.error && (
+        <Alert key={index} tone="red" action={<Button sm onClick={request.reload}>{L.retry}</Button>}>
+          {request.error}
+        </Alert>
+      ))}
       <div className="stage-hero">
         <div>
           <span className="legend">

@@ -9,6 +9,7 @@ const ACCOUNT_STORAGE_KEYS = [
   "pathly.night.minaMood",
   "pathly.night.guide.hidden",
   "pathly.night.hiddenCourses",
+  "pathly.night.program.kinds",
   "pathly.preview.tutorial-enrollment.v1",
 ] as const;
 

@@ -183,3 +183,13 @@ async function zip(name: string, content: string): Promise<Blob> {
   end.setUint32(16, centralAt, true);
   return new Blob([local.buffer, file, data, central.buffer, file, end.buffer]);
 }
+
+it("rejects incomplete document directories with a readable format error (#640)", async () => {
+  const file = await zip("word/document.xml", "Hello");
+  await expect(docxText(file.slice(0, -10))).rejects.toMatchObject({ status: 415 });
+});
+
+it("limits decoded document size (#640)", async () => {
+  const file = await zip("word/document.xml", "a".repeat(5 * 1024 * 1024 + 1));
+  await expect(docxText(file)).rejects.toMatchObject({ status: 413 });
+});

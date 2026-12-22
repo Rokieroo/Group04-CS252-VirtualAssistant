@@ -818,6 +818,18 @@ it("deduplicates repeated prompts newest-first in avoid across practice sets", a
   ]);
 });
 
+it.each(["materials", "exercises", "exercise-pointers"])("can retry failed %s requests (#640)", async (route) => {
+  let failed = true;
+  setup((_m, path) => {
+    if (path.endsWith("/" + route) && failed) return Response.json({ detail: "temporarily unavailable" }, { status: 500 });
+  });
+  if (route === "exercise-pointers") fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
+  const message = await screen.findByText(/temporarily unavailable/);
+  failed = false;
+  fireEvent.click(message.closest('[role="alert"]')!.querySelector("button")!);
+  await waitFor(() => expect(screen.queryByText(/temporarily unavailable/)).toBeNull());
+});
+
 it("enables Mark as studied on soft gating and keeps it disabled on strict gating (#588)", async () => {
   const softCalls = setup((_m, p) =>
     p === "/courses" ? [{ id: "c1", title: "Chess mastery", origin: "ai_draft", gating_mode: "soft" }] : undefined,
