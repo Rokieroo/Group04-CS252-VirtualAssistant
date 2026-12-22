@@ -554,7 +554,7 @@ def _extract_target_phrase(sentence: str) -> str | None:
     words = [w.strip(",.:;()[]{}\"'") for w in sentence.split()]
     # Prefer substantive domain terms/acronyms over arbitrary long words.
     candidates: list[tuple[int, int, str]] = []
-    for idx, w in enumerate(words):
+    for w in words:
         if (
             len(w) < 4
             or w.isdigit()
@@ -562,12 +562,10 @@ def _extract_target_phrase(sentence: str) -> str | None:
             or _is_filler_word(w)
         ):
             continue
-        is_acronym = w.isupper() and 2 <= len(w) <= 6
-        is_capitalized_term = idx > 0 and w[:1].isupper() and len(w) >= 4
-        # Slightly prefer nouns/terms (no -ing/-ed/-es verb endings) and acronyms.
+        is_acronym = w.isupper() and 4 <= len(w) <= 6
         low = w.casefold()
         is_verbish = low.endswith(("ing", "ed"))
-        score = 3 if is_acronym else (2 if is_capitalized_term else (0 if is_verbish else 1))
+        score = 2 if is_acronym else (0 if is_verbish else 1)
         candidates.append((score, len(w), w))
     if candidates:
         candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)

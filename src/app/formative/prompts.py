@@ -173,7 +173,7 @@ def _mix_hint(
 ) -> str:
     if higher_order_only:
         return (
-            " Level requirement: write ONLY apply and analyze questions (0 recall), "
+            " Level requirement: author ONLY apply and analyze items (0 recall), "
             "each backed by verbatim source_page and quote. "
             "Use multi-step calculations, broken-precondition scenarios, or flaw analysis."
         )

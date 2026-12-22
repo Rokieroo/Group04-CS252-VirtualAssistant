@@ -754,6 +754,7 @@ def generate_practice(
         raise HTTPException(404, "Roadmap node not found")
     _record_practice_prompts(db, user_id, node_id, [q["prompt"] for q in questions], now=now)
     return {
-        "node_id": node_id, "provider": made.provider, "check_tier": made.check_tier,
+        "node_id": node_id, "provider": made.provider,
+        "check_tier": getattr(made, "check_tier", "full" if made.provider == "llm" else "basic"),
         "fallback_reason": made.fallback_reason, "questions": questions,
     }
