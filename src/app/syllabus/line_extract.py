@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import itertools
 import re
-import unicodedata
 from collections.abc import Sequence
 
 from app.syllabus.anchors import SYLLABUS_HEADING
@@ -663,7 +662,6 @@ def _course_under_heading(pages: list[str]) -> dict:
 
 def _line_extract(pages: list[str]) -> dict:
     """Conservative offline fallback for explicitly labelled lines; no invented rows."""
-    pages = [unicodedata.normalize("NFC", page) for page in pages]  # some PDFs split accents off
     data: dict = {"course": {}, "outcomes": [], "weeks": [], "assessments": [], "textbooks": []}
     labels = {
         "code": r"(?:course code|course id|mã (?:môn|học phần|ngành))" + _LABEL_END + r"(.+)",

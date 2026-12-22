@@ -511,10 +511,16 @@ def _save_syllabus(
         )
         # A name the learner chose stays; a file name gives way to the subject's name.
         if file_named:
-            if info.title == course.title:  # an earlier save had only the file's name to store
-                info.title = blocks.course_info.title or info.title
-            if len(info.title) <= MAX_TITLE_CHARS:  # longer is a misread line, not a name
-                course.title = info.title
+            # An earlier save may have stored only the file's name, or a misread line too
+            # long to be one; then this syllabus names the course.
+            info.title = course.title = next(
+                (
+                    title
+                    for title in (info.title, blocks.course_info.title)
+                    if title and title != course.title and len(title) <= MAX_TITLE_CHARS
+                ),
+                course.title,
+            )
     elif info is None and course is not None:
         info = CourseInfo(
             course_id=course_id,

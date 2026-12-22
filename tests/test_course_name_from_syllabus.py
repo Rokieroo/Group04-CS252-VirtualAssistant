@@ -53,6 +53,13 @@ def test_the_offline_parser_reads_the_subject_from_common_headers(header, title,
     assert course.get("code", {}).get("value") == code
 
 
+def test_a_pdf_that_splits_off_every_accent_is_still_a_syllabus():
+    page = "ĐỀ CƯƠNG HỌC PHẦN\nĐẠI SỐ TUYẾN TÍNH" + WEEKS
+    parsed = preview_syllabus([unicodedata.normalize("NFD", page)], None).parsed
+    assert parsed == preview_syllabus([page], None).parsed
+    assert parsed["course"]["title"]["value"] == "ĐẠI SỐ TUYẾN TÍNH"
+
+
 FILE_NAMES = json.loads(
     (Path(__file__).parent / "fixtures" / "course_naming.json").read_text(encoding="utf-8")
 )
@@ -111,6 +118,7 @@ def test_a_later_import_names_a_course_whose_first_syllabus_had_no_title(client,
     for title, expected in [
         (None, "syllabus"),
         ("X" * 201, "syllabus"),  # longer than a course name may be: a misread line
+        ("Data Structures", "Data Structures"),  # which must not block a later clean import
     ]:
         _save(client, headers, course, title)
         assert client.get("/api/v1/courses", headers=headers).json()[0]["title"] == expected
