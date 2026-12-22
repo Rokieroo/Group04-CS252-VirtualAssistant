@@ -10,6 +10,7 @@ import { href } from "../../router";
 import { BLANK, domainOf, fetchAssessment, fetchAssessmentHistory, fetchHint, generatePractice, isGrounded, isHttp, kindOf, recordOpen, submitAssessment, submitAttempt, type PracticeQuestion, type AssessmentResult, type Hint, type StageAnswer, type StageAssessment, type StageQuestion } from "./api";
 import { useLabels } from "./labels";
 import type { SourceRef } from "./SourcePage";
+import type { SourceItem } from "./useStageSources";
 
 export function citeLabel(c: ExerciseCitation | { title?: string | null; page?: number | null }): string {
   const title = c.title?.trim() || "";
@@ -536,6 +537,48 @@ function QuestionInput({ q, value, onChange }: { q: StageQuestion; value: number
   );
 }
 
+/** An outside page, recorded as studied when it is opened. */
+function OpenLink({ nodeId, url, name }: { nodeId: string; url: string; name: string }) {
+  const L = useLabels();
+  return (
+    <a className="btn sm ghost" href={url} target="_blank" rel="noreferrer" onClick={() => recordOpen(nodeId)} onAuxClick={() => recordOpen(nodeId)}>
+      {L.open(name)}
+    </a>
+  );
+}
+
+/** A stage without exercises still offers something to study: its best sources (#558). */
+function ReadingInstead({ nodeId, sources, onOpenSource, onShowSources }: { nodeId: string; sources: SourceItem[]; onOpenSource: (s: SourceRef) => void; onShowSources: () => void }) {
+  const L = useLabels();
+  return (
+    <section aria-label={L.readInstead}>
+      <div className="row between">
+        <div className="kicker">{L.readInstead}</div>
+        <Button sm variant="ghost" onClick={onShowSources}>
+          {L.openSources}
+        </Button>
+      </div>
+      {sources.map((s) => (
+        <div className="pr-row" key={s.key}>
+          <span style={{ flex: 1 }}>
+            {s.title}
+            {s.domain && <span className="faint"> · {s.domain}</span>}
+          </span>
+          {isHttp(s.url) ? (
+            <OpenLink nodeId={nodeId} url={s.url} name={s.domain || "source"} />
+          ) : (
+            s.sourceId && (
+              <Button sm variant="ghost" onClick={() => onOpenSource({ sourceId: s.sourceId, page: s.pages[0] ?? null, label: citeLabel({ title: s.title, page: s.pages[0] }) })}>
+                {s.pages[0] ? L.openPage(s.pages[0]) : s.title}
+              </Button>
+            )
+          )}
+        </div>
+      ))}
+    </section>
+  );
+}
+
 /** Practice tab: cited exercises with hints, then the stage check. */
 export function Practice({
   nodeId,
@@ -545,8 +588,11 @@ export function Practice({
   onCount,
   onShowSources,
   startCheck,
+  sources,
 }: {
   nodeId: string;
+  /** The stage's sources, best first, as its Sources tab lists them. */
+  sources: SourceItem[];
   onShowSources: () => void;
   locked: boolean;
   /** Bumped by the stage header's "Test me": opens the stage check straight away. */
@@ -577,6 +623,7 @@ export function Practice({
   if (checking) return <StageCheck nodeId={nodeId} onDone={onResult} onExit={() => setChecking(false)} onOpenSource={onOpenSource} onShowSources={onShowSources} />;
 
   const items = ex.data?.exercises ?? [];
+  const reading = sources.filter((s) => s.group !== "other").slice(0, 3);
   return (
     <div className="stack">
       <Card>
@@ -596,7 +643,10 @@ export function Practice({
             ))}
           </div>
         ) : (
-          <Empty title={L.noExercises}>{L.noExercisesSub}</Empty>
+          <>
+            <Empty title={L.noExercises}>{L.noExercisesSub}</Empty>
+            {reading.length > 0 && <ReadingInstead nodeId={nodeId} sources={reading} onOpenSource={onOpenSource} onShowSources={onShowSources} />}
+          </>
         )}
         <div className="row between" style={{ marginTop: 14 }}>
           <span className="faint" style={{ fontSize: 12.5 }}>{L.practiceLine}</span>
@@ -636,11 +686,7 @@ export function Practice({
                 {p.exercises} · {p.section}
                 <span className="faint"> · {p.provider}</span>
               </span>
-              {isHttp(p.url) && (
-                <a className="btn sm ghost" href={p.url} target="_blank" rel="noreferrer" onClick={() => recordOpen(nodeId)} onAuxClick={() => recordOpen(nodeId)}>
-                  {L.open(p.provider)}
-                </a>
-              )}
+              {isHttp(p.url) && <OpenLink nodeId={nodeId} url={p.url} name={p.provider} />}
             </div>
           ))}
         </Card>

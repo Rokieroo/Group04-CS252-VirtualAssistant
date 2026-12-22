@@ -274,7 +274,7 @@ function StageView({
           </div>
           <div role="tabpanel" aria-label={L.tabs.practice} hidden={tab !== "practice"}>
             {opened.has("practice") && (
-              <Practice nodeId={node.id} locked={locked} startCheck={checkStart} onResult={onResult} onOpenSource={openSource} onCount={setExCount} onShowSources={() => openTab("sources")} />
+              <Practice nodeId={node.id} locked={locked} startCheck={checkStart} onResult={onResult} onOpenSource={openSource} onCount={setExCount} onShowSources={() => openTab("sources")} sources={sources.items} />
             )}
           </div>
           <div role="tabpanel" aria-label={L.tabs.files} hidden={tab !== "files"}>

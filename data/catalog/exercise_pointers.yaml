@@ -374,6 +374,26 @@ pointers:
     no_ai_ingest: true
     subjects: [os, os.process, os.memory, os.files]
 
+  # Networks: 6.263J's lectures cover framing, error detection, ARQ and LANs; 6.829's
+  # cover routing, congestion control and internet architecture (read 2026-12-22).
+  - provider: mit_ocw
+    title: "MIT 6.263J: Data Communication Networks"
+    url: https://ocw.mit.edu/courses/6-263j-data-communication-networks-fall-2002/pages/assignments/
+    section: Problem Sets 1-7
+    exercises: Link layer, LAN and routing problem sets
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [net, net.link]
+
+  - provider: mit_ocw
+    title: "MIT 6.829: Computer Networks"
+    url: https://ocw.mit.edu/courses/6-829-computer-networks-fall-2002/pages/assignments/
+    section: Problem Sets 1-3
+    exercises: Routing and congestion control problem sets
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [net, net.protocols]
+
   - provider: mit_ocw
     title: "MIT 6.034: Artificial Intelligence"
     url: https://ocw.mit.edu/courses/6-034-artificial-intelligence-fall-2010/pages/assignments/

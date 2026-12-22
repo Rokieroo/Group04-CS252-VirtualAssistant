@@ -447,6 +447,25 @@ it("saves a practice answer in the backend-free preview instead of failing", asy
   expect(r).toMatchObject({ exercise_id: exerciseId, correct: null });
 });
 
+it("offers the stage's own and verified sources when it has no exercises (#558)", async () => {
+  setup((_m, p) => (p === "/roadmap-nodes/n1/exercises" ? { node_id: "n1", count: 0, exercises: [] } : undefined));
+  fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
+  expect(await screen.findByText("No cited exercises for this stage yet")).toBeTruthy();
+  const reading = await screen.findByRole("region", { name: "Study from these sources meanwhile" });
+  expect(within(reading).getByRole("link", { name: /Open ocw.mit.edu/ }).getAttribute("href")).toBe("https://ocw.mit.edu/x");
+  expect(within(reading).getByRole("button", { name: "Open page 6" })).toBeTruthy();
+  expect(within(reading).queryByText("Merge sort in 5 minutes")).toBeNull(); // not verified
+  fireEvent.click(within(reading).getByRole("button", { name: "Open the sources" }));
+  expect(screen.getByRole("tab", { name: /Sources/ }).getAttribute("aria-selected")).toBe("true");
+});
+
+it("keeps the reading list out of the way when the stage has exercises", async () => {
+  setup();
+  fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
+  expect(await screen.findAllByText(/What does the merge step cost/)).not.toHaveLength(0);
+  expect(screen.queryByRole("region", { name: "Study from these sources meanwhile" })).toBeNull();
+});
+
 it("renders interactive radio choices for multiple-choice exercises and grades the chosen option", async () => {
   const calls = setup((m, p, b) => {
     if (p === "/roadmap-nodes/n1/exercises")
