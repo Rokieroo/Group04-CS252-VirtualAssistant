@@ -320,6 +320,27 @@ it("compares upload names as the backend stores them before reserving or replaci
   }
 });
 
+it("says when an upload changed nothing (#626)", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  try {
+    renderNight(<Library arg="mine" />, {
+      route: "library",
+      api: api([], (m, p) =>
+        p !== "/courses/c1/sources"
+          ? undefined
+          : m === "POST"
+            ? Response.json({ file_name: "deck.pptx", pages: 1, status: "processed", unchanged: true }, { status: 201 })
+            : [{ id: "p1", file_name: "deck.pptx", page: 1, kind: "material" }],
+      ),
+    });
+    await screen.findByText("deck.pptx");
+    await userEvent.upload(screen.getByLabelText("Upload materials", { selector: "input" }), new File(["x"], "deck.pptx"));
+    expect(await screen.findByText("Nothing new in deck.pptx, so everything stays as it was.")).toBeTruthy();
+  } finally {
+    confirm.mockRestore();
+  }
+});
+
 it("shows only the picked course's textbooks and opens that course's syllabus", async () => {
   let slow = false;
   let answer: (r: Response) => void = () => {};

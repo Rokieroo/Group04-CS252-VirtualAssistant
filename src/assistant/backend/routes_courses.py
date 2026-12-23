@@ -44,7 +44,11 @@ from app.llm import (
 from .catalog_models import Concept, ExerciseAttempt, Item, Placement, PointerReview
 from .dependencies import DB, CurrentUser
 from .llm_usage import track_llm_usage
-from .material_repository import delete_material, enqueue_mapping
+from .material_repository import (
+    delete_material,
+    enqueue_mapping,
+    is_mapped,
+)
 from .models import (
     Course,
     CoursePrereq,
@@ -91,6 +95,7 @@ from .schemas import (
     UploadOut,
 )
 from .services import course_insights
+from .source_repository import plan_upload, save_upload
 
 router = APIRouter(tags=["Courses and sources"])
 
@@ -222,7 +227,15 @@ def _sanitize_file_name(raw: str | None) -> str:
     "/courses/{course_id}/sources",
     response_model=UploadOut,
     status_code=201,
-    responses=rate_limit_response("PDF vision upload rate limit reached"),
+    responses={
+        409: {
+            "description": "`upload_loses_work`: the new version no longer has pages or "
+            "questions the learner worked on; `detail` counts what would go. Send "
+            "`confirm_loss=true` to replace the file anyway. `upload_in_progress`: the "
+            "same file is being uploaded by another request."
+        },
+        **rate_limit_response("PDF vision upload rate limit reached"),
+    },
 )
 def upload_source(
     course_id: str,
@@ -235,10 +248,14 @@ def upload_source(
     vision: Annotated[LLMClient, Depends(get_vision_client)],
     kind: Annotated[SourceKind, Form()] = "material",
     material_kind: Annotated[MaterialKind | None, Form()] = None,
+    confirm_loss: Annotated[bool, Form()] = False,
 ):
     """PDF, DOCX, PPTX, JPEG/PNG photo or UTF-8 .txt up to 20 MB; the type comes from name
-    and content, not the client. Material is then mapped onto the roadmap, and its
-    numbered exercises quoted, in a job."""
+    and content, not the client. Its numbered exercises are quoted at once; a job then maps
+    material onto the roadmap.
+
+    Uploading a stored file name again updates that file: stage links, answers and removed
+    quotes stay with the pages and questions it still has (#626)."""
     course = owned_course(db, course_id, user.id)
     name = _sanitize_file_name(file.filename)
     data = file.file.read(MAX_UPLOAD_BYTES + 1)
@@ -252,6 +269,8 @@ def upload_source(
     except InvalidDocument as exc:
         raise HTTPException(400, exc.code) from None
     pages = document.pages
+    plan = _agreed_plan(db, course, name, pages, kind, confirm_loss)
+    previous_notes = plan.notes(len(pages))
     # PDFs and photos have page images for the vision model to read.
     pdf = as_pdf(data, media_type)
     if pdf is not None and can_invoke_llm(vision):
@@ -262,7 +281,7 @@ def upload_source(
             per_day=SOURCE_VISION_PER_DAY,
             units=vision_units,
         ):
-            notes = _previous_notes(db, course_id, name, len(pages))
+            notes = previous_notes
             upload_provider = "offline"
             upload_fallback = "vision_chunk_exceeds_quota"
         else:
@@ -278,38 +297,29 @@ def upload_source(
             )
             with track_llm_usage(db, "source_upload", request.app.state.now()):
                 notes, upload_provider, upload_fallback = read_visuals_with_status(
-                    vision, pdf, len(pages), _previous_notes(db, course_id, name, len(pages))
+                    vision, pdf, len(pages), previous_notes
                 )
     else:
-        notes = _previous_notes(db, course_id, name, len(pages)) if pdf else [""] * len(pages)
+        notes = previous_notes if pdf else [""] * len(pages)
         upload_provider = "offline"
         upload_fallback = "not_configured" if pdf else "not_applicable"
-    # Re-uploading the same file name replaces its pages.
     now = request.app.state.now()
-    db.execute(
-        delete(Source).where(Source.course_id == course_id, Source.file_name == name)
-    )
-    db.add_all(
-        Source(
-            course_id=course_id,
-            file_name=name,
-            page=number,
-            text=text,
-            visual_notes=note or None,
-            kind=kind,
-            material_kind=material_kind,
-            created_at=now,
-        )
-        for number, (text, note) in enumerate(zip(pages, notes, strict=True), start=1)
-    )
-    db.flush()
-    # The mapping job quotes the file's numbered exercises once its pages are on nodes.
-    job = (
-        enqueue_mapping(db, course, now, file_name=name)
-        if kind == "material"
-        else None
-    )
     try:
+        # One upload at a time per course: the plan holds until it is stored. The learner
+        # may also have worked on the old version while the model was reading the new one.
+        row = select(Course.id).where(Course.id == course_id).with_for_update(key_share=True)
+        if db.scalar(row) is None:
+            raise HTTPException(404, "Course not found")  # deleted in the meantime
+        plan = _agreed_plan(db, course, name, pages, kind, confirm_loss)
+        changed, exercises = save_upload(
+            db, course, name, pages, notes, plan, kind=kind, material_kind=material_kind, now=now
+        )
+        # The same pages again keep the suggestions they already have.
+        job = (
+            enqueue_mapping(db, course, now, file_name=name)
+            if kind == "material" and (changed or not is_mapped(db, course_id, name))
+            else None
+        )
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -331,10 +341,20 @@ def upload_source(
         status="processed",
         warning=warning,
         unreadable_pages=unreadable,
+        exercise_count=len({exercise["id"] for exercise in exercises}),
+        unchanged=not changed,
         mapping_job_id=job.id if job else None,
         provider=upload_provider,
         fallback_reason=upload_fallback,
     )
+
+
+def _agreed_plan(db, course: Course, name: str, pages: list[str], kind: str, confirm_loss: bool):
+    """How the new version is stored; 409 when it would cost work nobody agreed to lose."""
+    plan = plan_upload(db, course, name, pages, kind)
+    if plan.lost and not confirm_loss:
+        raise HTTPException(409, {"code": "upload_loses_work", **plan.lost})
+    return plan
 
 
 @router.delete("/courses/{course_id}/sources/{file_name}", status_code=204)
@@ -345,16 +365,6 @@ def delete_source_file(course_id: str, file_name: str, db: DB, user: CurrentUser
         raise HTTPException(404, "File not found")
     db.commit()
     return Response(status_code=204)
-
-
-def _previous_notes(db, course_id: str, name: str, page_count: int) -> list[str]:
-    """A re-upload revises the notes kept from last time; a failed chunk keeps them."""
-    previous = [""] * page_count
-    for number, note in db.execute(select(Source.page, Source.visual_notes).where(
-            Source.course_id == course_id, Source.file_name == name)):
-        if number <= page_count:
-            previous[number - 1] = note or ""
-    return previous
 
 
 @router.post(

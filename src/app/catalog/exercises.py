@@ -19,6 +19,8 @@ from uuid import NAMESPACE_URL, uuid5
 
 from sqlalchemy import bindparam, text
 
+from app.catalog.requote import match_quotes, once_per_page
+
 # Line starts below skip spaces only, never line breaks: "^\s*" would rescan every blank
 # line of a run from each of them.
 # A numbered question at the start of a line: "Câu 1", "Câu 1:Tính", "Bài tập 2.3:",
@@ -429,79 +431,105 @@ def file_documents(db, course_id, file_names):
     return {name: document_text(texts)[0] for name, texts in pages.items()}
 
 
-def store_private(db, course_id, file_name, owner_id):
-    """Quote every numbered exercise of one file of the owner's material.
+def store_private(db, course_id, file_name, owner_id, *, leaving=(), drop_unprinted=False):
+    """Make the stored exercises of one file of the owner's material what it prints now.
 
-    Model-free and idempotent: an exercise's ID comes from its page and its words, so
-    a rerun inserts only what is new and keeps what the learner removed on review. A
-    question an older parser misread is corrected in its own row, attempts kept (#634).
+    Model-free and idempotent. A question keeps its row, and with it the learner's answers,
+    review cards and removal, when it moved to another page or is read better than before
+    (#626); a new one gets an ID from its page and its words. ``leaving`` are the IDs of
+    pages about to be deleted, whose questions move to the page that prints them now. A row
+    whose question is no longer printed goes when nothing hangs on it, or in any case with
+    ``drop_unprinted``: the learner agreed to lose that work.
     """
     owner = db.scalar(text("SELECT owner_id FROM courses WHERE id=:id"), {"id": course_id})
     if owner != owner_id:
         raise LookupError("Source not found")
-    pages = db.execute(
+    leaving = set(leaving)
+    rows = db.execute(
         text(
             "SELECT id, page, text FROM sources WHERE course_id=:course_id "
             "AND file_name=:file_name ORDER BY page"
         ),
         {"course_id": course_id, "file_name": file_name},
-    ).mappings().all()
-    items = extract_document([page["text"] for page in pages])
-    if not items:
-        return []
-
-    # (page, where the question starts) -> its row. The page's text never changes under
-    # its ID (a new upload makes new pages), so the same place is the same question.
-    stored = {}
-    lookup_stmt = text(
-        "SELECT id, source_id, quote_start, quote_hash FROM exercises "
-        "WHERE origin='user_material' AND source_id IN :ids"
-    ).bindparams(bindparam("ids", expanding=True))
-    page_ids = [page["id"] for page in pages]
-    for start in range(0, len(page_ids), 500):
-        for row in db.execute(lookup_stmt, {"ids": page_ids[start : start + 500]}):
-            stored[row.source_id, row.quote_start] = row
-    existing = {row.id for row in stored.values()}
-
-    page_hashes = {}
-    insert_rows, corrected_rows, candidates = [], [], []
-    for item in items:
+    ).mappings()
+    pages = [row for row in rows if row["id"] not in leaving]
+    hashes = {}
+    items = []
+    for item in extract_document([page["text"] for page in pages]):
         page = pages[item["page"] - 1]
-        identifier = str(uuid5(NAMESPACE_URL, page["id"] + ":" + item["quote_hash"]))
-        choices = json.dumps(item["choices"], ensure_ascii=False)
-        old = stored.get((page["id"], item["quote_start"]))
-        if old is not None and (old.quote_hash == item["quote_hash"] or identifier not in existing):
-            identifier = old.id
-            if old.quote_hash != item["quote_hash"]:
-                corrected_rows.append({**item, "id": identifier, "choices": choices})
-        candidates.append((identifier, page, item))
-        if identifier in existing:
-            continue
-        existing.add(identifier)
-        if page["id"] not in page_hashes:
-            page_hashes[page["id"]] = hashlib.sha256(page["text"].encode()).hexdigest()
-        insert_rows.append(
+        if page["id"] not in hashes:
+            hashes[page["id"]] = hashlib.sha256(page["text"].encode()).hexdigest()
+        items.append(
             {
                 **item,
-                "id": identifier,
                 "source_id": page["id"],
-                "page": page["page"],
-                "owner_id": owner_id,
-                "source_hash": page_hashes[page["id"]],
-                "choices": choices,
+                "page": page["page"],  # the stored number: a file may not start at page 1
+                "source_hash": hashes[page["id"]],
             }
         )
+    # The file's own exercises, and quotes the learner removed from the course's other files.
+    stored, removed_elsewhere = [], set()
+    for row in db.execute(
+        text(
+            "SELECT e.id, e.source_id, e.page, e.quote_hash, e.source_hash, e.location, "
+            "e.prompt, e.choices, e.quote_start, e.quote_end, s.file_name "
+            "FROM exercises e JOIN sources s ON s.id=e.source_id "
+            "WHERE s.course_id=:course_id AND e.owner_id=:owner_id "
+            "AND (s.file_name=:file_name OR e.verification_status='rejected') "
+            "ORDER BY s.page, e.quote_start, e.id"
+        ),
+        {"course_id": course_id, "owner_id": owner_id, "file_name": file_name},
+    ).mappings():
+        if row["file_name"] == file_name:
+            stored.append({**row, "choices": json.loads(row["choices"] or "[]")})
+        else:
+            removed_elsewhere.add(row["quote_hash"])
 
-    if corrected_rows:
-        db.execute(
-            text(
-                "UPDATE exercises SET type=:type, prompt=:prompt, choices=:choices, answer=:answer, "
-                "location=:location, quote_hash=:quote_hash, quote_end=:quote_end, "
-                "difficulty=:difficulty, bloom_level=:bloom_level WHERE id=:id"
-            ),
-            corrected_rows,
+    printed = once_per_page(items)
+    matched = match_quotes(stored, printed)
+    for old, new in matched.same + matched.reread:
+        printed[new]["id"] = stored[old]["id"]
+    moved = [
+        printed[new]
+        for old, new in matched.same
+        if any(stored[old][key] != printed[new][key] for key in _PLACE)
+    ]
+    if moved:
+        db.execute(text(f"UPDATE exercises SET {_assign(_PLACE)} WHERE id=:id"), moved)
+    reread = [
+        {**printed[new], "choices": json.dumps(printed[new]["choices"], ensure_ascii=False)}
+        for _, new in matched.reread
+    ]
+    if reread:
+        db.execute(text(f"UPDATE exercises SET {_assign(_PLACE + _WORDS)} WHERE id=:id"), reread)
+    changed = [*moved, *(printed[new] for _, new in matched.reread)]
+    if changed:
+        _follow(db, changed)
+    unprinted = [stored[old]["id"] for old in matched.gone]
+    if unprinted:
+        _drop(db, unprinted, owner_id, everything=drop_unprinted)
+
+    taken = {row["id"] for row in stored}
+    fresh = []
+    for index in matched.new:
+        item = printed[index]
+        # A row that was read differently before may have kept the ID these words would get.
+        name = item["source_id"] + ":" + item["quote_hash"]
+        identifier = str(uuid5(NAMESPACE_URL, name))
+        while identifier in taken:
+            name += "+"
+            identifier = str(uuid5(NAMESPACE_URL, name))
+        taken.add(identifier)
+        item["id"] = identifier
+        fresh.append(
+            {
+                **item,
+                "owner_id": owner_id,
+                "choices": json.dumps(item["choices"], ensure_ascii=False),
+                "status": "rejected" if item["quote_hash"] in removed_elsewhere else "verified",
+            }
         )
-    if insert_rows:
+    if fresh:
         db.execute(
             text(
                 "INSERT INTO exercises (id,origin,source_id,page,owner_id,type,prompt,choices,answer,"
@@ -509,12 +537,65 @@ def store_private(db, course_id, file_name, owner_id):
                 "bloom_level,verification_status) "
                 "VALUES (:id,'user_material',:source_id,:page,:owner_id,:type,:prompt,:choices,:answer,"
                 ":location,:quote_hash,:source_hash,:quote_start,:quote_end,'private',:difficulty,"
-                ":bloom_level,'verified')"
+                ":bloom_level,:status)"
             ),
-            insert_rows,
+            fresh,
+        )
+    ids = {(item["source_id"], item["quote_hash"]): item["id"] for item in printed}
+    return [{**item, "id": ids[item["source_id"], item["quote_hash"]]} for item in items]
+
+
+# Where a quote sits, and what it says: the columns a new version of its file may change.
+_PLACE = ("source_id", "page", "source_hash", "quote_start", "quote_end")
+_WORDS = (
+    "type", "prompt", "choices", "answer", "location", "quote_hash", "difficulty", "bloom_level",
+)
+
+
+def _assign(columns):
+    return ", ".join(f"{column}=:{column}" for column in columns)
+
+
+def _follow(db, exercises):
+    """Review items repeat their exercise's words and are shown only while both agree."""
+    lookup = text("SELECT DISTINCT exercise_id FROM items WHERE exercise_id IN :ids").bindparams(
+        bindparam("ids", expanding=True)
+    )
+    ids, reviewed = [exercise["id"] for exercise in exercises], set()
+    for start in range(0, len(ids), 500):
+        reviewed.update(db.scalars(lookup, {"ids": ids[start : start + 500]}))
+    if reviewed:
+        db.execute(
+            text(
+                "UPDATE items SET source_id=:source_id, type=:type, prompt=:prompt, "
+                "choices=:choices, answer=:answer WHERE exercise_id=:id"
+            ),
+            [
+                {
+                    **exercise,
+                    "choices": json.dumps(exercise["choices"], ensure_ascii=False),
+                    "answer": exercise["answer"] or "",
+                }
+                for exercise in exercises
+                if exercise["id"] in reviewed
+            ],
         )
 
-    return [
-        {**item, "id": identifier, "source_id": page["id"], "page": page["page"]}
-        for identifier, page, item in candidates
-    ]
+
+def _drop(db, exercise_ids, owner_id, *, everything):
+    """Delete exercises their file no longer prints; unless ``everything``, only those the
+    learner never answered, removed or put in review."""
+    unused = (
+        ""
+        if everything
+        else " AND verification_status<>'rejected'"
+        " AND NOT EXISTS (SELECT 1 FROM exercise_attempts a"
+        " WHERE a.user_id=:owner_id AND a.exercise_id=exercises.id)"
+        " AND NOT EXISTS (SELECT 1 FROM items i WHERE i.exercise_id=exercises.id)"
+    )
+    statement = text(f"DELETE FROM exercises WHERE id IN :ids{unused}").bindparams(
+        bindparam("ids", expanding=True)
+    )
+    for start in range(0, len(exercise_ids), 500):
+        ids = {"ids": exercise_ids[start : start + 500]}
+        db.execute(statement, ids if everything else {**ids, "owner_id": owner_id})

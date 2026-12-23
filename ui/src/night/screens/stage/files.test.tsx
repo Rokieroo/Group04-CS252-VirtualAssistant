@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { BackendError } from "../../../api/backend";
 import { renderNight } from "../../test/renderNight";
-import { useLabels } from "./labels";
+import { formatUploadError, stageLabels, useLabels } from "./labels";
 import { MyFiles } from "./MyFiles";
 import { SourcePage } from "./SourcePage";
 import { Sources } from "./Sources";
@@ -245,6 +246,52 @@ it("warns when an uploaded photo returns scanned_pdf instead of showing plain Ad
   }
 });
 
+it("keeps the old version of a file when the learner says no to losing work on it (#626)", async () => {
+  vi.stubEnv("VITE_BACKEND_MODE", "api");
+  vi.resetModules();
+  try {
+    const backend = await import("../../../api/backend");
+    backend.installSampleTransport(undefined, false);
+    backend.session.set("tok-kept");
+    const posts: string[] = [];
+    vi.stubGlobal("confirm", vi.fn(() => false));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const p = new URL(String(url), "http://x").pathname.split("/api/v1")[1] ?? "";
+        if (init?.method === "POST") posts.push(p);
+        if (p === "/courses/c1/sources")
+          return Response.json({ detail: { code: "upload_loses_work", answers: 1, stages: [] } }, { status: 409 });
+        const answers: Record<string, unknown> = { "/me": ME, "/courses": COURSES, "/courses/c1/roadmaps": [], "/roadmap-nodes/n1/materials": { files: [] } };
+        return p in answers ? Response.json(answers[p]) : Response.json({ detail: "not_found" }, { status: 404 });
+      }),
+    );
+    const { AppDataProvider } = await import("../../data/AppData");
+    const { ToastProvider } = await import("../../ui/kit");
+    const { MyFiles: LiveMyFiles } = await import("./MyFiles");
+    render(
+      <AppDataProvider>
+        <ToastProvider>
+          <LiveMyFiles nodeId="n1" />
+        </ToastProvider>
+      </AppDataProvider>,
+    );
+    await waitFor(() => expect((screen.getByRole("button", { name: "Choose files" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.change(screen.getByLabelText("Choose files"), { target: { files: [new File(["x"], "exam.txt", { type: "text/plain" })] } });
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Kept the old version of exam.txt."));
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("Replacing it loses: 1 saved answer."));
+    expect(posts).toEqual(["/courses/c1/sources"]); // not sent again, nothing attached
+  } finally {
+    vi.resetModules();
+  }
+});
+
+it("does not blame our 20 MB limit when the host refuses a smaller file (#634)", () => {
+  const refused = new BackendError(413, "Request failed (413)");
+  expect(formatUploadError(refused, "deck.pptx", stageLabels(false))).toBe("This server does not accept a file this large. Compress it or split it.");
+  expect(formatUploadError(new BackendError(413, "file_too_large"), "deck.pptx", stageLabels(false))).toContain("20 MB");
+});
+
 it("sends Source Report to POST /roadmap-nodes/{node_id}/sources:feedback with reason and only shows toast on success", async () => {
   const calls: Call[] = [];
   let failReport = true;
@@ -346,6 +393,9 @@ it("warns with exact unreadable page/slide numbers for PPTX and DOCX uploads (#6
     backend.installSampleTransport(undefined, false);
     backend.session.set("tok-pptx");
     let attachedFiles: unknown[] = [];
+    let unread = [2, 4];
+    let unchanged = false;
+    let attached = 0;
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string, init?: RequestInit) => {
@@ -364,8 +414,9 @@ it("warns with exact unreadable page/slide numbers for PPTX and DOCX uploads (#6
               file_name: "slides.pptx",
               pages: 4,
               status: "processed",
-              warning: "unreadable_pages",
-              unreadable_pages: [2, 4],
+              warning: unread.length ? "unreadable_pages" : null,
+              unreadable_pages: unread,
+              unchanged,
             },
             { status: 201 },
           );
@@ -373,7 +424,10 @@ it("warns with exact unreadable page/slide numbers for PPTX and DOCX uploads (#6
         if (p === "/courses/c1/sources" && m === "GET") {
           return Response.json([{ id: "s1", file_name: "slides.pptx", kind: "material", page: 1, text: "Slide 1" }]);
         }
-        if (p === "/roadmap-nodes/n1/materials" && m === "POST") return Response.json({ ok: true }, { status: 201 });
+        if (p === "/roadmap-nodes/n1/materials" && m === "POST") {
+          attached++;
+          return Response.json({ ok: true }, { status: 201 });
+        }
         return Response.json({ detail: "not_found" }, { status: 404 });
       }),
     );
@@ -398,6 +452,16 @@ it("warns with exact unreadable page/slide numbers for PPTX and DOCX uploads (#6
     expect(warn.textContent).toContain(
       "Saved, but these pages have no readable text and will not be used for questions: slides.pptx (p.2, 4).",
     );
+    // A version that can be read replaces it: the warning goes.
+    unread = [];
+    fireEvent.change(input, { target: { files: [file] } });
+    await waitFor(() => expect(screen.queryByTestId("unreadable-warning")).toBeNull());
+    // The same file once more: its pages on this stage are left as they are.
+    unchanged = true;
+    const before = attached;
+    fireEvent.change(input, { target: { files: [file] } });
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Nothing new in slides.pptx"));
+    expect(attached).toBe(before);
   } finally {
     vi.resetModules();
   }

@@ -590,7 +590,7 @@ function MyMaterials({
         const effectiveKind = matKind || toApiMaterialKind(guessKind(name));
         const res = await uploadMaterial(id, file, name, effectiveKind);
         rememberJob(path, key, res.mapping_job_id);
-        toast(L("Uploaded. Pathly is indexing it page by page.", "Đã tải lên. Pathly đang lập chỉ mục từng trang."));
+        toast(res.unchanged ? labels.unchanged(key) : L("Uploaded. Pathly is indexing it page by page.", "Đã tải lên. Pathly đang lập chỉ mục từng trang."));
         const bad = unreadablePages(res);
         if (bad) msgs.push(unreadableNote({ [res.file_name || key]: bad }, labels));
       } catch (e) {

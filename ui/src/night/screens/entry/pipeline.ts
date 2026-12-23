@@ -17,6 +17,7 @@ import { readPages } from "../../../api/demoParser";
 import { renameCourse, syllabusError, validateDraft } from "../../../api/syllabus";
 import { applySyllabusChanges, fetchSyllabusChanges } from "../../../api/syllabusUpdate";
 import type { Roadmap } from "../../../api/types";
+import { postSource } from "../../../api/uploads";
 import type { Level } from "../../../auth";
 import { latestRoadmap, type Course } from "../../data/AppData";
 import { generateRoadmap, withEdges } from "../../data/generate";
@@ -249,10 +250,7 @@ export async function runCoursePipeline(
       body.append("file", input);
       body.append("kind", "syllabus");
       guard.check();
-      const up = await call<{ file_name: string; pages: number; warning?: string | null }>(
-        `/courses/${encodeURIComponent(course.id)}/sources`,
-        { method: "POST", body },
-      );
+      const up = await postSource<{ file_name: string; pages: number; warning?: string | null }>(course.id, body);
       if (up.warning === "scanned_pdf") throw new BackendError(422, "scanned_pdf");
       storedAs = up.file_name;
       pages = up.pages;

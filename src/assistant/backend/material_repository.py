@@ -108,6 +108,19 @@ def enqueue_mapping(db, course: Course, now: datetime, *, file_name=None) -> Job
     return enqueue(db, MAP_JOB, payload, now=now, user_id=course.owner_id)
 
 
+def is_mapped(db, course_id: str, file_name: str) -> bool:
+    """Whether a mapping run or the learner has already placed any page of this file."""
+    return (
+        db.scalar(
+            select(NodeMaterial.source_id)
+            .join(Source, Source.id == NodeMaterial.source_id)
+            .where(Source.course_id == course_id, Source.file_name == file_name)
+            .limit(1)
+        )
+        is not None
+    )
+
+
 @handler(MAP_JOB)
 def map_materials(db, payload: dict, now: datetime) -> dict:
     """Suggest a node for every page of the course's material (or of one file)."""

@@ -9,6 +9,7 @@ import { liveCoreService, type SyllabusDraft } from "../../../api/core";
 import { fetchRoadmapGraph } from "../../../api/graph";
 import { checkSyllabusInput, uploadSyllabus } from "../../../api/syllabus";
 import type { Syllabus } from "../../../api/types";
+import { postSource } from "../../../api/uploads";
 import { generateRoadmap } from "../../data/generate";
 import { dropDraft, readDraft } from "../entry/drafts";
 
@@ -109,7 +110,7 @@ export async function addSyllabus(courseId: string, file: File, guard: Guard = n
   const body = new FormData();
   body.append("file", file);
   body.append("kind", "syllabus");
-  const up = await call<{ file_name: string }>(`/courses/${enc(courseId)}/sources`, { method: "POST", body });
+  const up = await postSource<{ file_name: string }>(courseId, body);
   guard.check();
   return uploadSyllabus(new File(["stored"], up.file_name), { courseId, storedAs: up.file_name });
 }

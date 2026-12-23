@@ -567,7 +567,7 @@
           "Courses and sources"
         ],
         "summary": "Upload Source",
-        "description": "PDF, DOCX, PPTX, JPEG/PNG photo or UTF-8 .txt up to 20 MB; the type comes from name\nand content, not the client. Material is then mapped onto the roadmap, and its\nnumbered exercises quoted, in a job.",
+        "description": "PDF, DOCX, PPTX, JPEG/PNG photo or UTF-8 .txt up to 20 MB; the type comes from name\nand content, not the client. Its numbered exercises are quoted at once; a job then maps\nmaterial onto the roadmap.\n\nUploading a stored file name again updates that file: stage links, answers and removed\nquotes stay with the pages and questions it still has (#626).",
         "operationId": "upload_source_api_v1_courses__course_id__sources_post",
         "security": [
           {
@@ -605,6 +605,9 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "`upload_loses_work`: the new version no longer has pages or questions the learner worked on; `detail` counts what would go. Send `confirm_loss=true` to replace the file anyway. `upload_in_progress`: the same file is being uploaded by another request."
           },
           "429": {
             "description": "PDF vision upload rate limit reached",
@@ -8225,6 +8228,11 @@
               }
             ],
             "title": "Material Kind"
+          },
+          "confirm_loss": {
+            "type": "boolean",
+            "title": "Confirm Loss",
+            "default": false
           }
         },
         "type": "object",
@@ -18417,6 +18425,16 @@
             },
             "type": "array",
             "title": "Unreadable Pages"
+          },
+          "exercise_count": {
+            "type": "integer",
+            "title": "Exercise Count",
+            "default": 0
+          },
+          "unchanged": {
+            "type": "boolean",
+            "title": "Unchanged",
+            "default": false
           },
           "mapping_job_id": {
             "anyOf": [

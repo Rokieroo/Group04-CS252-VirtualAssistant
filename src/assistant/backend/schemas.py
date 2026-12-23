@@ -648,7 +648,11 @@ class UploadOut(Output):
     created_at: Timestamp | None = None
     status: Literal["processed"]
     warning: Literal["scanned_pdf", "unreadable_pages"] | None = None
+    # Pages with no text, or with a big picture that could not be read (#634).
     unreadable_pages: list[int] = Field(default_factory=list)
+    exercise_count: int = 0  # numbered exercises quoted from the file
+    # The file was stored already with the same words: everything stays as it was (#626).
+    unchanged: bool = False
     # The job that maps this material onto the roadmap (GET /jobs/{id}); None when
     # there is no roadmap yet: generating one maps every uploaded file.
     mapping_job_id: str | None = None
