@@ -742,7 +742,7 @@ def submit_stage_assessment(
             for q in short_questions
             if q.id in answer_map
         ]
-        short_specs = [spec for spec in short_specs if needs_model_grading(*spec[1:])]
+        short_specs = [spec for spec in short_specs if needs_model_grading(*spec[1:3])]
         if short_specs:
             db.rollback()
             if allow_model is not None and not allow_model(len(short_specs)):
