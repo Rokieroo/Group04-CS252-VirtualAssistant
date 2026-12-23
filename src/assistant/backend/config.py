@@ -19,6 +19,32 @@ def _flag(value: str) -> bool:
     raise ValueError("RUN_MIGRATIONS must be 1/0, true/false, yes/no or on/off")
 
 
+# Written out in full: tests/test_deploy.py looks for these names in both compose files.
+_BACKUP_MODEL_SETTINGS = (
+    (
+        "COMPANION_LLM_BACKUP_BASE_URL",
+        "COMPANION_LLM_BACKUP_API_KEY",
+        "COMPANION_LLM_BACKUP_MODEL",
+    ),
+    (
+        "COMPANION_LLM_BACKUP2_BASE_URL",
+        "COMPANION_LLM_BACKUP2_API_KEY",
+        "COMPANION_LLM_BACKUP2_MODEL",
+    ),
+)
+
+
+def _backup_models() -> tuple[tuple[str, str, str], ...]:
+    models = []
+    for names in _BACKUP_MODEL_SETTINGS:
+        values = tuple(os.getenv(name, "").strip() for name in names)
+        if any(values) and not all(values):
+            raise ValueError(f"Set {', '.join(names)} together, or leave all three empty")
+        if all(values):
+            models.append(values)
+    return tuple(models)
+
+
 @dataclass(frozen=True)
 class Settings:
     database_url: str = "sqlite:///./local.db"
@@ -30,10 +56,8 @@ class Settings:
     llm_api_key: str = field(default="", repr=False)
     llm_model: str = ""
     llm_timeout_seconds: float = 15
-    # Asked only when the main chat model fails; any OpenAI-compatible service.
-    llm_backup_base_url: str = ""
-    llm_backup_api_key: str = field(default="", repr=False)
-    llm_backup_model: str = ""
+    # (base URL, API key, model) of each backup, asked in order once the main model fails.
+    llm_backups: tuple[tuple[str, str, str], ...] = field(default=(), repr=False)
     girlfriend_enabled: bool = False
     # Search providers for the resource finder (spec 11.2); empty disables them.
     youtube_api_key: str = field(default="", repr=False)
@@ -58,12 +82,6 @@ class Settings:
         if bool(self.llm_api_key) != bool(self.llm_model):
             raise ValueError(
                 "Set both COMPANION_LLM_API_KEY and COMPANION_LLM_MODEL, or leave both empty"
-            )
-        backup = (self.llm_backup_base_url, self.llm_backup_api_key, self.llm_backup_model)
-        if any(backup) and not all(backup):
-            raise ValueError(
-                "Set COMPANION_LLM_BACKUP_BASE_URL, COMPANION_LLM_BACKUP_API_KEY and "
-                "COMPANION_LLM_BACKUP_MODEL together, or leave all three empty"
             )
         if not 1 <= self.db_pool_size <= 100:
             raise ValueError("DB_POOL_SIZE must be between 1 and 100")
@@ -99,9 +117,7 @@ class Settings:
             llm_api_key=os.getenv("COMPANION_LLM_API_KEY", ""),
             llm_model=os.getenv("COMPANION_LLM_MODEL", ""),
             llm_timeout_seconds=float(os.getenv("COMPANION_LLM_TIMEOUT_SECONDS", "15")),
-            llm_backup_base_url=os.getenv("COMPANION_LLM_BACKUP_BASE_URL", "").strip(),
-            llm_backup_api_key=os.getenv("COMPANION_LLM_BACKUP_API_KEY", "").strip(),
-            llm_backup_model=os.getenv("COMPANION_LLM_BACKUP_MODEL", "").strip(),
+            llm_backups=_backup_models(),
             youtube_api_key=youtube_api_key(),
             web_search_api_key=web_search_api_key(),
             web_search_api_url=web_search_api_url(),

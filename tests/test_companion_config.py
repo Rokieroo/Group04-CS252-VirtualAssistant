@@ -83,14 +83,25 @@ def test_backup_chat_model_is_used_only_beside_a_main_one(monkeypatch):
     monkeypatch.setenv("COMPANION_LLM_API_KEY", "main-key")
     monkeypatch.setenv("COMPANION_LLM_MODEL", "main-model")
     provider = create_app(Settings.from_env()).state.companion.provider
-    assert (provider.main.model, provider.backup.model) == ("main-model", "backup-model")
-    assert provider.backup.url == "https://backup.example/v1/chat/completions"
-    assert provider.backup.api_key == "backup-key"
+    main, backup = provider.providers
+    assert (main.model, backup.model) == ("main-model", "backup-model")
+    assert backup.url == "https://backup.example/v1/chat/completions"
+    assert backup.api_key == "backup-key"
 
-
-@pytest.mark.parametrize("missing", BACKUP)
-def test_backup_chat_model_needs_all_three_settings(monkeypatch, missing):
     for name, value in BACKUP.items():
-        monkeypatch.setenv(name, "" if name == missing else value)
-    with pytest.raises(ValueError, match="COMPANION_LLM_BACKUP_"):
+        monkeypatch.setenv(name.replace("BACKUP", "BACKUP2"), value.replace("backup", "second"))
+    provider = create_app(Settings.from_env()).state.companion.provider
+    assert [item.model for item in provider.providers] == [
+        "main-model",
+        "backup-model",
+        "second-model",
+    ]
+
+
+@pytest.mark.parametrize("slot", ["BACKUP", "BACKUP2"])
+@pytest.mark.parametrize("missing", BACKUP)
+def test_backup_chat_model_needs_all_three_settings(monkeypatch, missing, slot):
+    for name, value in BACKUP.items():
+        monkeypatch.setenv(name.replace("BACKUP", slot), "" if name == missing else value)
+    with pytest.raises(ValueError, match=f"COMPANION_LLM_{slot}_"):
         Settings.from_env()

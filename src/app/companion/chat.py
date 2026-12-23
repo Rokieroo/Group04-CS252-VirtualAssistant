@@ -8,7 +8,7 @@ import json
 import logging
 import re
 import threading
-from contextlib import contextmanager, nullcontext
+from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from time import monotonic
@@ -66,7 +66,7 @@ __all__ = [
     "MOOD_NOTES_VI",
     "OFFLINE_SHORT_REPLIES",
     "ChatProvider",
-    "ChatProviderWithBackup",
+    "ChatProviderChain",
     "Companion",
     "CompanionContext",
     "CompanionReply",
@@ -299,37 +299,40 @@ class ChatProvider:
         return content.strip()
 
 
-class ChatProviderWithBackup:
-    """Asks the main provider, and the backup only for a turn the main one fails."""
+class ChatProviderChain:
+    """Asks the main provider, and each backup in turn only when those before it fail."""
 
-    def __init__(self, main: ChatProvider, backup: ChatProvider):
-        self.main = main
-        self.backup = backup
+    def __init__(self, main: ChatProvider, *backups: ChatProvider):
+        self.providers = (main, *backups)
         self._last_asked = threading.local()
 
     @property
     def last_usage(self) -> tuple[int, int, float | None] | None:
-        return getattr(self._last_asked, "provider", self.main).last_usage
+        return getattr(self._last_asked, "provider", self.providers[0]).last_usage
 
     @contextmanager
     def connection_pool(self):
-        with self.main.connection_pool(), self.backup.connection_pool():
+        with ExitStack() as pools:
+            for provider in self.providers:
+                pools.enter_context(provider.connection_pool())
             yield
 
     def complete(self, messages: list[dict]) -> str:
-        self._last_asked.provider = self.main
-        try:
-            return self.main.complete(messages)
-        except ProviderUnavailable as exc:
-            logger.warning("Main companion provider unavailable (%s); asking the backup", exc)
-        self._last_asked.provider = self.backup
-        return self.backup.complete(messages)
+        *earlier, last = self.providers
+        for provider in earlier:
+            self._last_asked.provider = provider
+            try:
+                return provider.complete(messages)
+            except ProviderUnavailable as exc:
+                logger.warning("Companion model %s failed (%s); asking the next", provider.model, exc)
+        self._last_asked.provider = last
+        return last.complete(messages)
 
 
 class Companion:
     """Answers through the provider when one is configured, otherwise offline."""
 
-    def __init__(self, provider: ChatProvider | ChatProviderWithBackup | None = None):
+    def __init__(self, provider: ChatProvider | ChatProviderChain | None = None):
         self.provider = provider
 
     def reply(self, context: CompanionContext, message: str, *, require_live: bool = False) -> CompanionReply:

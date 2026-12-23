@@ -8,7 +8,7 @@ import pytest
 
 from app.companion import (
     ChatProvider,
-    ChatProviderWithBackup,
+    ChatProviderChain,
     Companion,
     CompanionContext,
     NextSession,
@@ -252,8 +252,9 @@ def test_chat_provider_retries_transient_failure_within_original_budget(
         assert read_timeouts == [5]
 
 
-def _with_backup(main, backup):
-    """Two models behind one fake network; also returns the models asked, in order."""
+def _with_backup(main, backup, backup2=None):
+    """The models behind one fake network; also returns the models asked, in order."""
+    answers = {"main": main, "backup": backup, "backup2": backup2}
     asked = []
 
     def send(request):
@@ -261,7 +262,7 @@ def _with_backup(main, backup):
         assert request.url.host == f"{model}.test"
         assert request.headers["authorization"] == f"Bearer {model}-key"
         asked.append(model)
-        answer = {"main": main, "backup": backup}[model]
+        answer = answers[model]
         if isinstance(answer, Exception):
             raise answer
         return answer
@@ -269,9 +270,10 @@ def _with_backup(main, backup):
     transport = httpx.MockTransport(send)
     providers = [
         ChatProvider(f"https://{model}.test/v1", f"{model}-key", model, 5, transport)
-        for model in ("main", "backup")
+        for model, answer in answers.items()
+        if answer is not None
     ]
-    return ChatProviderWithBackup(*providers), asked
+    return ChatProviderChain(*providers), asked
 
 
 def _answer(content, tokens):
@@ -298,10 +300,22 @@ def test_backup_model_answers_when_the_main_one_fails(failure):
 
 def test_backup_model_is_not_asked_while_the_main_one_answers():
     provider, asked = _with_backup(_answer("Good luck with your test.", 3), _answer("No", 7))
-    provider.backup.complete([])  # its usage must not be mistaken for the next turn's
+    provider.providers[1].complete([])  # its usage must not be mistaken for the next turn's
     reply = Companion(provider).reply(context(), "Wish me luck")
     assert (reply.text, reply.input_tokens) == ("Good luck with your test.", 3)
     assert asked == ["backup", "main"]
+
+
+def test_second_backup_is_asked_only_after_the_first_one_fails_too():
+    down, answer = httpx.Response(429), _answer("Good luck with your test.", 9)
+    provider, asked = _with_backup(down, httpx.ReadTimeout("slow"), answer)
+    reply = Companion(provider).reply(context(), "Wish me luck", require_live=True)
+    assert (reply.text, reply.input_tokens) == ("Good luck with your test.", 9)
+    assert asked == ["main", "backup", "backup2"]
+
+    provider, asked = _with_backup(down, answer, httpx.Response(500))
+    Companion(provider).reply(context(), "Wish me luck", require_live=True)
+    assert asked == ["main", "backup"]
 
 
 def test_backup_reply_passes_the_same_safety_check():
@@ -317,10 +331,10 @@ def test_both_models_failing_is_reported_or_answered_offline():
     assert Companion(provider).reply(context(), "Hi").fallback_reason == "provider_unavailable"
 
 
-def test_connection_pool_covers_both_models():
+def test_connection_pool_covers_every_model():
     provider, _ = _with_backup(_answer("Hi", 1), _answer("Hi", 1))
     with provider.connection_pool():
-        clients = [provider.main._client, provider.backup._client]
+        clients = [item._client for item in provider.providers]
     assert all(client.is_closed for client in clients)
 
 
