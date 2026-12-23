@@ -24,7 +24,6 @@ pytesseract~=0.3.13       # OCR ảnh chụp/scan để trích nguyên văn bài
 
 # --- Security (#14) ---
 argon2-cffi~=25.1         # hash mật khẩu
-pyjwt~=2.15               # JWT đăng nhập
 
 # --- AI: retrieval và ôn tập (#11, tuần 2) ---
 rank-bm25~=0.2
