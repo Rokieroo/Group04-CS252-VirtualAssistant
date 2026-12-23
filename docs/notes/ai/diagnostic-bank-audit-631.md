@@ -47,8 +47,8 @@ All 8 families are registered as `use: source`, `method: manual`, `automated: fa
 - `nist` (`US-GOV-PUBLIC-DOMAIN`, `verbatim: true`) — https://www.nist.gov/open/copyright-fair-use-and-licensing-statements-srd-data-software-and-technical-series-publications
 - `doe_handbooks` (`US-GOV-PUBLIC-DOMAIN`, `verbatim: true`) — https://www.energy.gov/web-policies
 - `scrum_guide` (`CC-BY-SA-4.0`, `verbatim: true`) — https://scrumguides.org/scrum-guide.html
-- `green_tea_press` (`CC-BY-NC-3.0`, `verbatim: false`) — https://greenteapress.com/wp/think-python-2e/
-- `dr_chuck` (`CC-BY-NC-SA-3.0`, `verbatim: false`) — https://www.py4e.com/book *(note: `pythonlearn.pdf` p.2 states CC BY-NC-SA 3.0 Unported; the newer web edition at `py4e.com/book` lists CC BY 4.0 — registered conservatively under `CC-BY-NC-SA-3.0`)*
+- `green_tea_press` (`per_item`: `CC-BY-NC-3.0`, `CC-BY-NC-SA-4.0`) — https://greenteapress.com/wp/think-python-2e/ *(covers both Think Python 2e and Little Book of Semaphores in `manual.yaml`)*
+- `dr_chuck` (`per_item`: `CC-BY-4.0`, `CC-BY-NC-SA-3.0`) — https://www.py4e.com/book *(covers both `py4e.com` web edition in `computer_science.yaml` and `pythonlearn.pdf` p.2)*
 - `w3c` (`W3C-DOCUMENT-LICENSE`, `verbatim: false`) — https://www.w3.org/copyright/document-license/
 - `project_gutenberg` (`PUBLIC-DOMAIN`, `verbatim: true`) — https://www.gutenberg.org/policy/license.html
 

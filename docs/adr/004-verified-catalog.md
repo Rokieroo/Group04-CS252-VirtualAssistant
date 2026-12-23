@@ -56,8 +56,8 @@ Nguồn chuẩn là [`data/policy/catalog_sources.yaml`](../../data/policy/catal
 | `nist` | `US-GOV-PUBLIC-DOMAIN` (17 U.S.C. § 105; lưu ý ngoại lệ SRD và bên thứ ba) | Thêm tay | Không truy cập tự động | Ghi công NIST; cần 2 người duyệt (#631) | Diagnostic (#631) |
 | `doe_handbooks` | `US-GOV-PUBLIC-DOMAIN` (công bố của Bộ Năng lượng Hoa Kỳ) | Thêm tay | Không truy cập tự động | Ghi công U.S. Department of Energy; cần 2 người duyệt (#631) | Diagnostic (#631) |
 | `scrum_guide` | CC BY-SA 4.0 | Thêm tay | Không truy cập tự động | Ghi công & link giấy phép; cần 2 người duyệt (#631) | Diagnostic (#631) |
-| `green_tea_press` | CC BY-NC 3.0 Unported (*Think Python 2e*) | Thêm tay | Không truy cập tự động | Phi thương mại, ghi công; cần 2 người duyệt (#631) | Diagnostic (#631) |
-| `dr_chuck` | CC BY-NC-SA 3.0 Unported (`pythonlearn.pdf` p.2; bản web py4e.com ghi CC BY 4.0) | Thêm tay | Không truy cập tự động | Ghi công; cần 2 người duyệt (#631) | Diagnostic (#631) |
+| `green_tea_press` | Theo từng sách: CC BY-NC 3.0 (*Think Python 2e*), CC BY-NC-SA 4.0 (*Little Book of Semaphores*) | Thêm tay | Không truy cập tự động | Phi thương mại, ghi công; cần 2 người duyệt (#631) | Diagnostic (#631) |
+| `dr_chuck` | Theo từng bản: CC BY 4.0 (`py4e.com`), CC BY-NC-SA 3.0 (`pythonlearn.pdf` p.2) | Thêm tay | Không truy cập tự động | Ghi công; cần 2 người duyệt (#631) | Diagnostic (#631) |
 | `w3c` | `W3C-DOCUMENT-LICENSE` (cho phép sao chép kèm thông báo, không tạo phái sinh) | Thêm tay | Không truy cập tự động | Giữ link & copyright notice; cần 2 người duyệt (#631) | Diagnostic (#631) |
 | `project_gutenberg` | `PUBLIC-DOMAIN` (văn bản phạm vi công cộng tại Mỹ; nhãn hiệu PG theo quy định riêng) | Thêm tay | Không truy cập tự động | Không dùng tên PG khi chỉnh sửa; cần 2 người duyệt (#631) | Diagnostic (#631) |
 

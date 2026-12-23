@@ -348,16 +348,17 @@ providers:
     checked_on: 2026-12-23
 
   - id: green_tea_press
-    name: Green Tea Press (Think Python 2e)
+    name: Green Tea Press (Think Python 2e, Little Book of Semaphores)
     use: source
     levels: [k12, undergrad]
     domains: [greenteapress.com]
-    license: CC-BY-NC-3.0
+    license: per_item
+    item_licenses: [CC-BY-NC-3.0, CC-BY-NC-SA-4.0]
     method: manual
     endpoint: null
     automated: false
     rate_limit_per_sec: null
-    attribution: "{title}, Allen B. Downey, Green Tea Press, {url}. CC BY-NC 3.0."
+    attribution: "{title}, Allen B. Downey, Green Tea Press, {url}. {license}."
     evidence: https://greenteapress.com/wp/think-python-2e/
     checked_on: 2026-12-23
 
@@ -366,12 +367,13 @@ providers:
     use: source
     levels: [k12, undergrad]
     domains: [dr-chuck.com, py4e.com]
-    license: CC-BY-NC-SA-3.0
+    license: per_item
+    item_licenses: [CC-BY-4.0, CC-BY-NC-SA-3.0]
     method: manual
     endpoint: null
     automated: false
     rate_limit_per_sec: null
-    attribution: "{title}, Charles R. Severance, {url}. CC BY-NC-SA 3.0."
+    attribution: "{title}, Charles R. Severance, {url}. {license}."
     evidence: https://www.py4e.com/book
     checked_on: 2026-12-23
 
