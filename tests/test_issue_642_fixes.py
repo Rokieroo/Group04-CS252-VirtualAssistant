@@ -1,6 +1,7 @@
 """Regression tests for backend audit fixes in issue #642."""
 
 import gc
+import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -11,6 +12,8 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
 from assistant.backend import personalize_repository, rate_limit
+from assistant.backend.companion_context import course_insights
+from assistant.backend.companion_service import companion_status
 from assistant.backend.config import Settings
 from assistant.backend.gating_repository import stage_task_statuses
 from assistant.backend.main import create_app
@@ -21,13 +24,27 @@ from assistant.backend.models import (
     Course,
     Roadmap,
     RoadmapNode,
+    RoadmapProposal,
     ScheduleEntry,
     Task,
     User,
 )
+from assistant.backend.personalize_repository import (
+    _snapshot_hash,
+    accept_course_roadmap,
+)
 from assistant.backend.planning_service import schedule_roadmap
-from assistant.backend.schemas import AssessmentSubmitIn, ProgramImportIn
+from assistant.backend.program_repository import _schedule_term_start
+from assistant.backend.schemas import (
+    AssessmentSubmitIn,
+    DiagnosticSubmitIn,
+    ProgramImportIn,
+    RoadmapAcceptIn,
+    RoadmapGenerateIn,
+    SyllabusIn,
+)
 from assistant.backend.syllabus_repository import _tasks as syllabus_tasks
+from assistant.backend.syllabus_repository import _term_start
 from assistant.backend.today_repository import today_plan
 
 
@@ -169,6 +186,8 @@ def test_a_cancelled_task_is_not_replaced_by_scheduling_or_offered_today():
         ("cancelled", "pending", "t-newer"),
         ("completed", "cancelled", "t-older"),
         ("pending", "pending", "t-newer"),
+        # Read through the (assignee, status) index, the wrong task comes last here too.
+        ("pending", "completed", "t-newer"),
     ],
 )
 def test_every_lookup_picks_the_live_then_newest_task_of_a_node(older, newer, chosen):
@@ -177,6 +196,7 @@ def test_every_lookup_picks_the_live_then_newest_task_of_a_node(older, newer, ch
     now = datetime(2026, 12, 22, 9, 0, tzinfo=UTC)
     with Session(engine) as db:
         user, roadmap, node = _seed(db, now)
+        db.add(Availability(user_id=user.id, starts_at=now, ends_at=now + timedelta(hours=2)))
         # The newer task is stored first, so row order alone gives the wrong answer.
         db.add(_task(user, node, "t-newer", newer, now))
         db.flush()
@@ -188,7 +208,61 @@ def test_every_lookup_picks_the_live_then_newest_task_of_a_node(older, newer, ch
         assert [task.id for task in scheduled] == [chosen]
         assert syllabus_tasks(db, user, [node.id])[node.id].id == chosen
         assert stage_task_statuses(db, user.id, [node.id]) == {node.id: scheduled[0].status}
+        assert _schedule_term_start(db, user.id, [node]) == _term_start([node], {node.id: scheduled[0]})
+        offered = [item.node_id for item in today_plan(db, user, now.date(), now).items]
+        assert offered == ([node.id] if scheduled[0].status == "pending" else [])
+        done = int(scheduled[0].status == "completed")
+        assert course_insights(db, user, roadmap.course_id, now).self_marked_count == done
+        assert companion_status(db, user, now, False).unlocks.done_nodes == done
+
+        change = {"node_id": node.id, "action": "adjust_minutes", "to_value": 30}
+        db.add(
+            RoadmapProposal(
+                user_id=user.id,
+                course_id=roadmap.course_id,
+                proposal_id="p-642",
+                roadmap_id=roadmap.id,
+                proposal=json.dumps({"changes": [change]}),
+                snapshot_hash=_snapshot_hash([node]),
+                applied_indices="[]",
+                created_at=now,
+                expires_at=now + timedelta(hours=1),
+            )
+        )
+        db.flush()
+        accept_course_roadmap(db, user, roadmap.course_id, proposal_id="p-642", now=now)
+        assert db.scalars(select(Task.id).where(Task.duration_minutes == 30)).all() == [chosen]
     engine.dispose()
+
+
+def test_replan_plans_the_open_task_of_a_node_that_also_has_a_cancelled_one():
+    now = datetime(2026, 12, 22, 9, 0, tzinfo=UTC)
+    app = create_app(Settings(database_url="sqlite://"), now=lambda: now)
+    with TestClient(app) as client:
+        account = register(client)
+        with app.state.database.sessions() as db:
+            user = db.get(User, account["user"]["id"])
+            course = Course(owner_id=user.id, title="CS101")
+            db.add(course)
+            db.flush()
+            roadmap = Roadmap(course_id=course.id, user_id=user.id, title="CS101")
+            db.add(roadmap)
+            db.flush()
+            node = RoadmapNode(roadmap_id=roadmap.id, type="topic", title="Intro", week=1)
+            window = Availability(user_id=user.id, starts_at=now, ends_at=now + timedelta(hours=2))
+            db.add_all([node, window])
+            db.flush()
+            db.add(_task(user, node, "t-open", "pending", now))
+            db.flush()
+            db.add(_task(user, node, "t-cancelled", "cancelled", now - timedelta(days=1)))
+            db.commit()
+            roadmap_id = roadmap.id
+        response = client.post(
+            f"/api/v1/roadmaps/{roadmap_id}:replan",
+            headers={"Authorization": f"Bearer {account['access_token']}"},
+        )
+    assert response.status_code == 200, response.text
+    assert {session["task_id"] for session in response.json()["sessions"]} == {"t-open"}
 
 
 @pytest.mark.parametrize(
@@ -229,6 +303,8 @@ def test_every_adult_check_uses_the_learners_own_date(timezone, now, adult):
         mode = "girlfriend" if adult else "buddy"
         assert call("GET", "/me").json()["companion_mode"] == mode
         assert call("GET", "/ai/status").json()["mode"] == mode
+        story = call("GET", "/ai/companion/story").json()
+        assert story["route"] == ("romance" if adult else "friendship")
         assert call("POST", "/ai/chat", json={"message": "Hello Mina"}).status_code == 200
         with app.state.database.sessions() as db:
             assert set(db.scalars(select(ChatMessage.mode))) == {mode}
@@ -244,6 +320,25 @@ def test_list_inputs_are_bounded():
         AssessmentSubmitIn(answers=[answer] * 51)
     with pytest.raises(ValidationError, match="at most 2000"):
         ProgramImportIn(edges=[edge] * 2001)
+
+
+@pytest.mark.parametrize(
+    ("model", "field", "item", "limit"),
+    [
+        (DiagnosticSubmitIn, "answers", {"question_id": "q"}, 50),
+        (RoadmapAcceptIn, "accepted_change_indices", 0, 1000),
+        (RoadmapGenerateIn, "nodes", {"title": "Intro"}, 500),
+        (SyllabusIn, "learning_outcomes", "Explain it", 500),
+        (SyllabusIn, "outcomes", "Explain it", 500),
+        (SyllabusIn, "assessments", "Quiz", 500),
+        (SyllabusIn, "textbooks", "Book", 500),
+    ],
+)
+def test_every_list_a_learner_posts_is_bounded(model, field, item, limit):
+    extra = {"proposal_id": "p"} if model is RoadmapAcceptIn else {}
+    assert len(getattr(model(**extra, **{field: [item] * limit}), field)) == limit
+    with pytest.raises(ValidationError, match=f"at most {limit}"):
+        model(**extra, **{field: [item] * (limit + 1)})
 
 
 def test_local_locks_do_not_pile_up():

@@ -6,6 +6,7 @@ due "week 8"/parsed{...}); this module reduces them to one shape. No web or ORM 
 from __future__ import annotations
 
 import json
+import math
 import re
 from dataclasses import dataclass, replace
 from datetime import date
@@ -92,7 +93,7 @@ def integer(value: Any) -> int | None:
     if value is None or isinstance(value, bool):
         return None
     if isinstance(value, int | float):
-        return int(value)
+        return int(value) if math.isfinite(value) else None  # json.loads accepts NaN, Infinity
     match = re.search(r"-?\d+", str(value))
     return int(match.group()) if match else None
 

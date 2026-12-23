@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useApp, useT } from "../../data/AppData";
+import { courseOfNode } from "../../data/courseOfNode";
 import { navigate } from "../../router";
 import { SourcePage } from "../stage/SourcePage";
-import { courseOfNode, recordLibraryOpen, safeUrl } from "./api";
+import { recordLibraryOpen, safeUrl } from "./api";
 
 /** Pick English or Vietnamese copy for the learner's active UI language. */
 export const useL = useT;

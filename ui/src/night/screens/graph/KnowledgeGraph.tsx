@@ -6,6 +6,7 @@ import { fetchRoadmapGraph } from "../../../api/graph";
 import type { Roadmap } from "../../../api/types";
 import { createsCycle, type Prereq } from "../../../concepts";
 import { latestRoadmap, useApp, type Course } from "../../data/AppData";
+import { courseOfNode } from "../../data/courseOfNode";
 import { useAsync } from "../../data/useAsync";
 import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
@@ -151,10 +152,18 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
     return n ? statusLabel(n.tone, vi, STATUS_LABEL) : "";
   }, [vi]);
 
-  // A selection that is not in the graph any more (other scope, stale link) is dropped.
+  // A selection that is not in the graph any more (other scope, stale link) is dropped. The node
+  // in the address may belong to another course: that course is looked up and selected first.
+  const { setCourseId } = app;
+  const lost = Boolean(sel && !loadingGraph && !(one.error && !oneData) && !all.loading && !model.byId.has(sel));
+  const named = lost && sel === arg ? arg : undefined;
+  const owner = useAsync(named ? () => courseOfNode(named, (app.courses ?? []).map((c) => c.id)) : null, [named]);
+  const shownCourse = app.roadmap?.course_id;
   useEffect(() => {
-    if (sel && model.nodes.length && !model.byId.has(sel) && !one.loading && !all.loading) setSel(null);
-  }, [sel, model, one.loading, all.loading]);
+    if (!lost || (named && owner.data === undefined && !owner.error)) return;
+    if (named && owner.data && owner.data !== shownCourse) setCourseId(owner.data);
+    else setSel(null);
+  }, [lost, named, owner.data, owner.error, shownCourse, setCourseId]);
 
   // Selection, search, filter and scope: classes in place, never a new svg.
   useLayoutEffect(() => {

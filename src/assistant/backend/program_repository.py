@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from collections.abc import Collection
 from datetime import datetime
 from types import SimpleNamespace
 
@@ -113,16 +114,17 @@ def _course_progress_and_status(statuses: dict[str, str]) -> tuple[float, str]:
     return progress_pct, "available"
 
 
-def build_program_map(db, user: User, now: datetime) -> dict:
-    """Build the learner's tiered Program Map in O(1) batched SQL queries."""
+def build_program_map(
+    db, user: User, now: datetime, *, course_ids: Collection[str] | None = None
+) -> dict:
+    """Build the learner's tiered Program Map in O(1) batched SQL queries.
+
+    ``course_ids`` narrows the map to those of the learner's courses."""
     track = "k12_vn" if user.account_level == "k12" else "it_cs"
-    courses = list(
-        db.scalars(
-            select(Course)
-            .where(Course.owner_id == user.id)
-            .order_by(Course.created_at, Course.id)
-        )
-    )
+    query = select(Course).where(Course.owner_id == user.id)
+    if course_ids is not None:
+        query = query.where(Course.id.in_(course_ids))
+    courses = list(db.scalars(query.order_by(Course.created_at, Course.id)))
     if not courses:
         return {
             "track": track,
@@ -793,6 +795,14 @@ def _match_course_entry(
     by_title: dict,
     by_norm_title: dict,
 ):
+    """The learner's course a curriculum or goal entry names, or None.
+
+    Same code, else same title. A title match is the same course only if the codes do not
+    disagree, or if both were generated from that title (a re-import under a newer scheme).
+    Only a synthetic entry may take over an older generated code or match a title without
+    its accents ("Tin học 10" stored as TINHOC10): an explicit code (CS402) never claims
+    another course.
+    """
     code = str(item.get("code") or "").strip()
     title = str(item.get("title") or "").strip()
     course = by_code.get(code.casefold()) if code else None
@@ -950,45 +960,9 @@ def import_program_curriculum(
         title = str(item.get("title") or "").strip()
         if not title:
             continue
-        course = by_code.get(code.casefold()) if code else None
-        if course is None:
-            same_title = by_title.get(title.casefold())
-            # A title match is the same course only if the codes do not disagree,
-            # or if the existing code is the legacy synthetic arrow-chain code for this title.
-            if same_title is not None:
-                if not (
-                    code and same_title.code and same_title.code.casefold() != code.casefold()
-                ):
-                    course = same_title
-                elif is_generated_course_code(title, code) and is_generated_course_code(
-                    title, same_title.code
-                ):
-                    # Both codes were derived from this title by the syllabus extractor
-                    # (the readable base, a truncated base, a title hash or a -2 suffix), so
-                    # a re-import under a newer code scheme keeps the existing course.
-                    course = same_title
-                    by_code[code.casefold()] = same_title
-                elif item.get("synthetic"):
-                    # Only a generated arrow-chain code may take over an older generated
-                    # code; an explicit curriculum code (CS402) never claims another course.
-                    legacy_code = legacy_arrow_course_code(title)
-                    if legacy_code and same_title.code.strip().casefold() == legacy_code.casefold():
-                        course = same_title
-                        by_code[code.casefold()] = same_title
-            elif item.get("synthetic"):
-                # Accent-folded legacy synthetic match (e.g. "Tin học 10" stored as TINHOC10).
-                norm_key = comparison_key(title)
-                candidates = by_norm_title.get(norm_key, []) if norm_key else []
-                if len(candidates) == 1:
-                    cand = candidates[0]
-                    legacy_code = legacy_arrow_course_code(title)
-                    cand_code = (cand.code or "").strip()
-                    if not cand_code or (
-                        legacy_code and cand_code.casefold() == legacy_code.casefold()
-                    ):
-                        course = cand
-                        if code:
-                            by_code[code.casefold()] = cand
+        course = _match_course_entry(item, by_code, by_title, by_norm_title)
+        if course is not None and code:
+            by_code.setdefault(code.casefold(), course)
         item_lang = item.get("language") if item.get("language") in {"vi", "en"} else None
         title_lang = detect_language(title)
         lang = item_lang or taught_lang or (title_lang if title_lang in {"vi", "en"} else fallback_lang)

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BackendError } from "../../../api/backend";
@@ -212,6 +213,28 @@ describe("Upload pipeline failures", () => {
 });
 
 describe("Upload", () => {
+  it("sends the whole of a pasted text whose accents are stored apart from their letters (#638)", async () => {
+    let sent = "";
+    renderNight(<Upload />, {
+      route: "upload",
+      api: (m, p, body) => {
+        if (m === "POST" && p === "/courses") return COURSE;
+        if (p.endsWith("/syllabus:parse")) {
+          sent = (body as { text: string }).text;
+          return Response.json({ detail: "not_a_syllabus" }, { status: 422 });
+        }
+      },
+    });
+    const text = `Tuần 1\n${"ệ".repeat(60000)}`.normalize("NFD"); // 180,000 characters, 60,000 once joined
+    fireEvent.click(screen.getByRole("radio", { name: "One course" }));
+    fireEvent.click(screen.getByText("Or paste the text"));
+    await userEvent.click(screen.getByLabelText("Syllabus text"));
+    await userEvent.paste(text);
+    fireEvent.click(screen.getByRole("button", { name: "Map this text" }));
+    expect(await screen.findByText("This doesn’t look like a syllabus.")).toBeTruthy();
+    expect(sent.normalize("NFC")).toBe(text.normalize("NFC"));
+  });
+
   it("runs the pipeline, plays genesis and opens the new roadmap", async () => {
     let created = false;
     const roadmap = { ...ROADMAP, course_id: "c1" };
@@ -486,6 +509,17 @@ describe("Course cards and Today stages", () => {
         if (p === "/courses/c1/roadmaps") return [{ id: "rm1", course_id: "c1", created_at: "2026-12-01", nodes }];
       },
     });
+
+  it("marks the stages that do not fit today, so the card never suggests them for today (#679)", async () => {
+    const stage = (title: string, minutes: number, node_id: string) => ({ kind: "study", title, minutes, reason: "", node_id });
+    renderNight(<Courses />, {
+      api: (_m, p) => (p === "/me" ? ME : p === "/today" ? { ...today([stage("Arrays", 120, "n0")]), free_minutes: 300, deferred: [stage("Graphs", 275, "n1")] } : []),
+    });
+    const region = await screen.findByRole("region", { name: "Today" });
+    const row = async (title: string) => (await within(region).findByText(title)).closest("a")!.textContent;
+    expect(await row("Arrays")).toBe("Arrays120 min");
+    expect(await row("Graphs")).toBe("Graphs275 min · later");
+  });
 
   it("marks a saved AI outline as an unverified draft (#588)", async () => {
     renderNight(<Courses />, {

@@ -54,6 +54,7 @@ function labels(vi: boolean) {
     cards: (n: number) => (vi ? `${n} thẻ` : `${n} card${n === 1 ? "" : "s"}`),
     week: (n: number) => (vi ? `Tuần ${n}` : `Week ${n}`),
     min: vi ? "phút" : "min",
+    later: vi ? "để sau" : "later",
     guide: vi ? "Bắt đầu" : "Getting started",
     of: (a: number, b: number) => (vi ? `${a} / ${b}` : `${a} of ${b}`),
     steps: vi ? ["Tải đề cương lên", "Xem bản đồ", "Đặt giờ rảnh", "Học một chặng"] : ["Upload a syllabus", "Check the map", "Set free time", "Study a stage"],
@@ -224,6 +225,8 @@ export function TodayCard({ L, vi, milestones, roadmaps }: { L: Labels; vi: bool
               <span className="wiki en-ellipsis">{a.title}</span>
               <span className="faint">
                 {a.minutes} {L.min}
+                {/* Without free time nothing is planned, and the list is simply what comes next. */}
+                {day.data!.free_minutes > 0 && day.data!.deferred?.includes(a) ? ` · ${L.later}` : ""}
               </span>
             </a>
           ))}

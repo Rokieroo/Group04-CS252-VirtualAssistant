@@ -441,8 +441,8 @@ export function Mina({
 
   useEffect(() => { redraw.current?.(); }, [menu, pose, typing, mood]);
 
-  // Poll at 250ms only while walking; when seated/standing or under reduced motion, re-check on
-  // scroll, resize and #view DOM changes instead of ticking continuously. Skipped while dragged or menu open.
+  // Re-check on scroll, resize and #view DOM changes; while walking also every 250ms, since she
+  // moves herself. Skipped while dragged or menu open.
   useEffect(() => {
     if (!launcherMode) return;
     const rail = path.current;
@@ -519,28 +519,25 @@ export function Mina({
         check();
       });
     };
-    check();
-    const polling = pose === "walking" && !reduced?.matches;
-    let timer = 0;
+    // Once her drawing has loaded, wait for the frame that gives her its size and saved spot.
+    if (ready) scheduleCheck();
+    else check();
+    const timer = pose === "walking" && !reduced?.matches ? window.setInterval(check, OVERLAP_INTERVAL_MS) : 0;
+    window.addEventListener("scroll", scheduleCheck, { passive: true, capture: true });
+    window.addEventListener("resize", scheduleCheck, { passive: true });
     let observer: MutationObserver | null = null;
-    if (polling) {
-      timer = window.setInterval(check, OVERLAP_INTERVAL_MS);
-    } else {
-      window.addEventListener("scroll", scheduleCheck, { passive: true, capture: true });
-      window.addEventListener("resize", scheduleCheck, { passive: true });
-      if (document.body && typeof MutationObserver === "function") {
-        observer = new MutationObserver((records) => {
-          const currentRail = path.current;
-          if (currentRail && records.every((r) => currentRail.contains(r.target))) return;
-          scheduleCheck();
-        });
-        observer.observe(document.body, {
-          childList: true,
-          subtree: true,
-          attributes: true,
-          attributeFilter: ["hidden", "open", "aria-hidden"],
-        });
-      }
+    if (document.body && typeof MutationObserver === "function") {
+      observer = new MutationObserver((records) => {
+        const currentRail = path.current;
+        if (currentRail && records.every((r) => currentRail.contains(r.target))) return;
+        scheduleCheck();
+      });
+      observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["hidden", "open", "aria-hidden"],
+      });
     }
     return () => {
       if (timer) window.clearInterval(timer);
@@ -549,7 +546,7 @@ export function Mina({
       window.removeEventListener("scroll", scheduleCheck, true);
       window.removeEventListener("resize", scheduleCheck);
     };
-  }, [launcherMode, launcher, menu, pose]);
+  }, [launcherMode, launcher, menu, pose, ready]);
 
   useEffect(() => {
     if (!menu) return;

@@ -63,6 +63,13 @@ describe("curriculum import", () => {
     expect(posts).toEqual([]);
   });
 
+  it("does not count accents stored apart from their letters toward the limit (#638)", async () => {
+    const split = "Đại số tuyến tính\n".repeat(10000).normalize("NFD"); // 180,000 characters once joined
+    expect(split.length).toBeGreaterThan(200000);
+    await runCurriculumPipeline(new File([split], "curriculum.txt", { type: "text/plain" }), { level: "university" }, () => {});
+    expect(posts).toEqual(["/program-map:import"]);
+  });
+
   it("sends nothing once the session that started it has ended", async () => {
     const guard = bindSession(() => false);
     const err = await runCurriculumPipeline("CS101 Intro\nCS102 Next", { level: "university", guard }, () => {}).catch((e) => e);

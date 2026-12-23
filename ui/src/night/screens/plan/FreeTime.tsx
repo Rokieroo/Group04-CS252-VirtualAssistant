@@ -4,6 +4,7 @@ import { errorMessage } from "../../../api/backend";
 import { Alert, Button, Modal } from "../../ui/kit";
 import { FREE_TIME_KEY, readUnsaved, useUnsaved } from "../../data/unsaved";
 import { putAvailability } from "./api";
+import { roundHours, type LearningPreferences } from "../account/studyTime";
 import { useL } from "./common";
 import { addDays, dayOf, formatClock, minutesOfDay, parseClock, parts, zonedTimeToUtcMs } from "./when";
 
@@ -193,11 +194,13 @@ const withIds = (pattern: WeeklyPattern): EditableRange[][] =>
 export function FreeTimeModal({
   windows,
   tz,
+  prefs,
   onClose,
   onSaved,
 }: {
   windows: FreeWindow[];
   tz?: string;
+  prefs?: LearningPreferences | null;
   onClose: () => void;
   onSaved: (cleared: boolean) => void;
 }) {
@@ -217,6 +220,16 @@ export function FreeTimeModal({
   const dayErrors = useMemo(() => days.map((ranges) => validateDayRanges(ranges)), [days]);
   const hasErrors = dayErrors.some(Boolean);
   const totalRanges = days.reduce((n, r) => n + r.length, 0);
+
+  // Free time says when, the Settings limits say how much (#679): more than them is fine, but explained.
+  const dayMinutes = days.map((ranges) => ranges.reduce((n, r) => n + (parseClock(r.end) ?? 0) - (parseClock(r.start) ?? 0), 0));
+  const [daily, weekly] = [prefs?.max_daily_minutes, prefs?.weekly_hours];
+  const exceeded = hasErrors
+    ? []
+    : [
+        daily != null && Math.max(...dayMinutes) > daily && L(`${roundHours(daily / 60)} h a day`, `${roundHours(daily / 60)} giờ mỗi ngày`),
+        weekly != null && dayMinutes.reduce((a, b) => a + b, 0) > weekly * 60 && L(`${weekly} h a week`, `${weekly} giờ mỗi tuần`),
+      ].filter(Boolean);
 
   const errorText = (code: DayValidationCode) => {
     if (code === "incomplete") return L("Enter both a start and end time.", "Hãy nhập đủ giờ bắt đầu và kết thúc.");
@@ -352,6 +365,15 @@ export function FreeTimeModal({
             );
           })}
         </div>
+
+        {exceeded.length > 0 && (
+          <p role="status" className="muted">
+            {L(
+              `This is more than your study limit in Settings (${exceeded.join(", ")}). You can still save it: Pathly plans only up to the limit.`,
+              `Giờ rảnh này nhiều hơn giới hạn học trong Cài đặt (${exceeded.join(", ")}). Bạn vẫn lưu được: Pathly chỉ xếp lịch trong giới hạn đó.`,
+            )}
+          </p>
+        )}
 
         {totalRanges * DEFAULT_HORIZON_WEEKS > MAX_AVAILABILITY_WINDOWS && (
           <p role="status" className="muted">

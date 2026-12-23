@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CompanionAction } from "../../api";
+import { BackendError } from "../../api/backend";
 import { applyCompanionAction, type ActionRequester } from "./applyAction";
 import { MinaActionCard } from "./MinaActionCard";
 
@@ -88,6 +89,16 @@ describe("MinaActionCard", () => {
     expect((await screen.findByRole("status")).textContent).toBe("Applied");
     expect(onApply).toHaveBeenCalledTimes(2);
   });
+});
+
+it.each([
+  ["en", "Apply", /Raise the daily limit or lower the weekly hours/],
+  ["vi", "Áp dụng", /Hãy tăng giới hạn mỗi ngày hoặc giảm số giờ mỗi tuần/],
+] as const)("explains a study budget the server refuses in %s (#678)", async (language, apply, copy) => {
+  render(<MinaActionCard action={prefAction} language={language}
+    onApply={() => Promise.reject(new BackendError(422, "weekly_hours_over_daily_limit"))} />);
+  fireEvent.click(screen.getByRole("button", { name: apply }));
+  expect((await screen.findByRole("alert")).textContent).toMatch(copy);
 });
 
 it("says so when a replan placed no session instead of claiming a new plan", async () => {

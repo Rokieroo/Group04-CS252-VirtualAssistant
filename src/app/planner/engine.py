@@ -31,6 +31,11 @@ class PlanLimits(Protocol):
     def daily_limit_minutes(self) -> int: ...
 
 
+def most_weekly_hours(max_daily_minutes: int) -> int:
+    """The whole hours a week can hold under a daily limit; also builds the SQL for a column."""
+    return max_daily_minutes * 7 // 60
+
+
 @dataclass(frozen=True)
 class WorkItem:
     """Work to place. The defaults keep a plain task unconstrained.

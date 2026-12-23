@@ -151,11 +151,12 @@ def test_a_course_plan_heading_past_the_title_area_reaches_the_model():
     assert [w["topics"] for w in draft.parsed["weeks"]] == [["Dao động điều hoà"], ["Sóng cơ"]]
 
 
-def test_a_week_past_the_last_one_is_dropped_not_fatal():
+@pytest.mark.parametrize("bad_week", [53, float("inf"), float("nan")])  # json accepts them (#641)
+def test_a_week_past_the_last_one_is_dropped_not_fatal(bad_week):
     from app.syllabus import preview_syllabus
 
     units = [dict(week(n, topic, page=1), estimated=True)
-             for n, topic in ((1, "DAO ĐỘNG"), (2, "SÓNG"), (53, "SÓNG"))]
+             for n, topic in ((1, "DAO ĐỘNG"), (2, "SÓNG"), (bad_week, "SÓNG"))]
     data = answer(course=course(code=None, credits=None, term_start=None, term_end=None),
                   outcomes=[], assessments=[], weeks=units)
     draft = preview_syllabus([UNIT_SYLLABI["k12"]], FakeLLM({"<document_text>": data}))

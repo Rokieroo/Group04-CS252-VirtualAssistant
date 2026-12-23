@@ -8,7 +8,7 @@ import json
 import logging
 import re
 import threading
-from contextlib import ExitStack, contextmanager, nullcontext
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from time import monotonic
@@ -252,8 +252,9 @@ class ChatProvider:
             if self._client is None:
                 self._client = self._new_client()
             self._pool_users += 1
+            client = self._client
         try:
-            yield
+            yield client
         finally:
             with self._pool_lock:
                 self._pool_users -= 1
@@ -264,12 +265,11 @@ class ChatProvider:
     def complete(self, messages: list[dict]) -> str:
         # Per-thread usage slot avoids cross-request races on a shared worker singleton (#503).
         self._usage_local.value = None
-        usage: tuple[int, int, float | None] | None = None
         headers = {"Authorization": "Bearer " + self.api_key}
         body = {"model": self.model, "messages": messages}
         try:
-            pooled = self._client  # read once: the pool may end in another thread
-            with nullcontext(pooled) if pooled is not None else self._new_client() as client:
+            # Joining the pool keeps its client open until this answer is read.
+            with self.connection_pool() as client:
                 deadline = monotonic() + self.timeout_seconds
                 response = client.post(self.url, headers=headers, json=body)
                 remaining = deadline - monotonic()
@@ -285,6 +285,9 @@ class ChatProvider:
                 payload = response.json()
                 usage = self._extract_usage(payload)
                 self._usage_local.value = usage
+                # Before the answer is read: an unusable one is billed too (#433, #641).
+                in_tok, out_tok, cost = usage or (0, 0, None)
+                record_usage(LLMResult("", in_tok, out_tok, cost or 0.0))
                 content = payload["choices"][0]["message"]["content"]
         except httpx.TimeoutException as exc:
             raise ProviderTimeout(type(exc).__name__) from exc
@@ -294,8 +297,6 @@ class ChatProvider:
             raise ProviderUnavailable(type(exc).__name__) from exc
         if not isinstance(content, str) or not content.strip():
             raise ProviderUnavailable("EmptyResponse")
-        in_tok, out_tok, cost = usage or (0, 0, None)
-        record_usage(LLMResult(content, in_tok, out_tok, cost or 0.0))  # cost by feature (#433)
         return content.strip()
 
 
