@@ -7,7 +7,7 @@ import httpx
 import pytest
 from google.genai import errors
 
-from app.companion.chat import ChatProvider
+from app.companion.chat import ChatProvider, ProviderUnavailable
 from app.companion.offline import _progress_note
 from app.llm.gemini import GeminiClient
 from app.llm.usage import metered_feature
@@ -217,6 +217,38 @@ def test_overlapping_connection_pools_share_a_client_until_the_last_one_ends():
     assert provider.complete([{"role": "user", "content": "Hi"}]) == "Hi"
     second.__exit__(None, None, None)
     assert provider._client is None and client.is_closed
+
+
+def test_a_chat_retry_survives_the_end_of_the_pool_it_started_in():
+    answers = [
+        httpx.Response(503),
+        httpx.Response(200, json={"choices": [{"message": {"content": "Hi"}}]}),
+    ]
+
+    def reply(request):
+        if len(answers) == 2:
+            pool.__exit__(None, None, None)
+        return answers.pop(0)
+
+    provider = ChatProvider(
+        "https://example.invalid/v1", "k", "m", 5.0, httpx.MockTransport(reply)
+    )
+    pool = provider.connection_pool()
+    pool.__enter__()
+    assert provider.complete([{"role": "user", "content": "Hi"}]) == "Hi"
+    assert provider._client is None
+
+
+@pytest.mark.parametrize("choices", [[], [{"message": {"content": ""}}]])
+def test_chat_meters_tokens_of_an_unusable_answer(choices):
+    body = {"choices": choices, "usage": {"prompt_tokens": 10, "completion_tokens": 5}}
+    provider = ChatProvider(
+        "https://example.invalid/v1", "k", "m", 5.0,
+        httpx.MockTransport(lambda request: httpx.Response(200, json=body)),
+    )
+    with metered_feature("test") as meter, pytest.raises(ProviderUnavailable):
+        provider.complete([{"role": "user", "content": "Hi"}])
+    assert (meter.calls, meter.input_tokens, meter.output_tokens) == (1, 10, 5)
 
 
 def test_split_accents_do_not_count_toward_the_syllabus_length_limit():
