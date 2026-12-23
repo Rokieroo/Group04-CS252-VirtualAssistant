@@ -221,6 +221,37 @@ describe("Mina control avoidance, modals, and lift reset", () => {
     }
   });
 
+  it("lets go of a control that scrolls under her while she walks, without waiting for the next poll (#683)", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    localStorage.setItem("pathly.mina.launcher", JSON.stringify({ pose: "walking", x: 50 }));
+    const rect = (left: number, top: number, width: number, height: number) =>
+      ({ left, top, right: left + width, bottom: top + height, width, height, x: left, y: top, toJSON: () => {} }) as DOMRect;
+    const view = document.createElement("main");
+    view.id = "view";
+    const target = document.createElement("button");
+    view.appendChild(target);
+    document.body.appendChild(view);
+    vi.spyOn(view, "getBoundingClientRect").mockReturnValue(rect(0, 0, 1000, 800));
+    const place = vi.spyOn(target, "getBoundingClientRect").mockReturnValue(rect(400, 100, 120, 44));
+    const { container, unmount } = render(<Mina onOpen={vi.fn()} />);
+    try {
+      const rail = container.querySelector(".mina-path") as HTMLElement;
+      vi.spyOn(rail, "getBoundingClientRect").mockReturnValue(rect(100, 760, 800, 0));
+      vi.spyOn(screen.getByRole("button", { name: "Mina’s options" }), "getBoundingClientRect").mockReturnValue(rect(410, 620, 100, 140));
+      vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
+        cb(0);
+        return 1;
+      });
+      vi.stubGlobal("cancelAnimationFrame", vi.fn());
+      place.mockReturnValue(rect(400, 650, 120, 44));
+      view.dispatchEvent(new Event("scroll"));
+      expect(rail.dataset.avoiding).toBe("true");
+    } finally {
+      unmount();
+      view.remove();
+    }
+  });
+
   it("does not poll via setInterval while seated and re-checks on #view DOM mutations (#24)", async () => {
     localStorage.setItem("pathly.mina.launcher", JSON.stringify({ pose: "seated", x: 50 }));
     const rect = (left: number, top: number, width: number, height: number) =>
