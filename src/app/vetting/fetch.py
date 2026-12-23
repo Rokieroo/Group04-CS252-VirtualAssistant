@@ -161,7 +161,8 @@ class DomainThrottle:
     ADR 004); hosts under no listed domain get ``default`` (1 req/s when a
     provider publishes no limit). Waits count toward a page's timeout. With
     ``per_hour``, a request that would make more than that many on one domain
-    within an hour raises :class:`RateBudgetExceeded` instead of waiting.
+    within an hour raises :class:`RateBudgetExceeded` instead of waiting. A wait
+    that would end after ``deadline`` (on ``clock``) raises ``timeout`` at once.
     """
 
     def __init__(
@@ -202,9 +203,7 @@ class DomainThrottle:
                     k: dq for k, dq in self._sent.items() if dq and dq[-1] > cutoff
                 }
                 self._next_prune = now + 60.0
-            start = max(now, self._next.get(host_key, now))
-            if deadline is not None and start > deadline:
-                raise FetchError("timeout")
+            sent = None
             if self.per_hour is not None:
                 domain = self._domain(host_key)
                 sent = self._sent.setdefault(domain, deque())
@@ -212,6 +211,10 @@ class DomainThrottle:
                     sent.popleft()
                 if len(sent) >= self.per_hour:
                     raise RateBudgetExceeded(domain)
+            start = max(now, self._next.get(host_key, now))
+            if deadline is not None and start > deadline:
+                raise FetchError("timeout")  # nothing is sent, so no slot is used
+            if sent is not None:
                 sent.append(now)
             self._next[host_key] = start + self.interval(host_key)
         if start > now:

@@ -58,7 +58,7 @@ def untracked() -> Iterator[None]:
 
 
 def record_usage(result: LLMResult) -> LLMResult:
-    """Called by provider adapters after a successful call; failed calls are not billed."""
+    """Called by provider adapters once the provider answered, even with an unusable answer."""
     meter = _ACTIVE.get()
     if meter is not None:
         meter.add(result)
