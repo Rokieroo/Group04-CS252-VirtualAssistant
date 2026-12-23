@@ -117,13 +117,14 @@ def post_program_map_import(
             now_fn=request.app.state.now,
         )
     try:
-        return import_program_curriculum(
-            db,
-            user,
-            payload,
-            request.app.state.now(),
-            llm=llm,
-        )
+        with track_llm_usage(db, "program_import", request.app.state.now()):
+            return import_program_curriculum(
+                db,
+                user,
+                payload,
+                request.app.state.now(),
+                llm=llm,
+            )
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None
 
@@ -160,7 +161,8 @@ def post_program_prereqs_propose(
                 detail="Prerequisite proposal rate limit reached",
                 now_fn=request.app.state.now,
             )
-    return propose_and_save_course_prereqs(db, user, llm=llm, persist=persist)
+    with track_llm_usage(db, "program_prereqs", request.app.state.now()):
+        return propose_and_save_course_prereqs(db, user, llm=llm, persist=persist)
 
 
 @router.get("/courses/{course_id}/workspace", response_model=CourseWorkspaceOut)
@@ -170,7 +172,11 @@ def get_course_workspace(course_id: str, request: Request, db: DB, user: Current
     return build_course_workspace(db, course, user, request.app.state.now())
 
 
-@router.get("/roadmap-nodes/{node_id}/assessment", response_model=StageAssessmentOut)
+@router.get(
+    "/roadmap-nodes/{node_id}/assessment",
+    response_model=StageAssessmentOut,
+    responses=rate_limit_response("Assessment generation rate limit reached"),
+)
 def get_stage_assessment(
     node_id: str,
     request: Request,

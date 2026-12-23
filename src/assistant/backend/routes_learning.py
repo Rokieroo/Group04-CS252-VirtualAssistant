@@ -43,7 +43,12 @@ from .models import (
     Source,
 )
 from .pointer_repository import pointers_for_node, review_pointer
-from .rate_limit import ASK_PER_DAY, ASK_PER_MINUTE, enforce_rate_limit
+from .rate_limit import (
+    ASK_PER_DAY,
+    ASK_PER_MINUTE,
+    enforce_rate_limit,
+    rate_limit_response,
+)
 from .roadmap_repository import (
     owned_node,
 )
@@ -558,7 +563,11 @@ class HintOut(BaseModel):
     citation: ExerciseCitationOut
 
 
-@router.post("/roadmap-nodes/{node_id}/ask", response_model=AnswerOut)
+@router.post(
+    "/roadmap-nodes/{node_id}/ask",
+    response_model=AnswerOut,
+    responses=rate_limit_response("Ask rate limit reached"),
+)
 def ask(node_id: str, body: AskIn, db: DB, user: CurrentUser, request: Request):
     """Answer from the learner's own pages, every claim quoted verbatim (issue #163)."""
     node, roadmap, course = _node(db, node_id, user.id)

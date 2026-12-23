@@ -275,9 +275,10 @@ def upload_source(
                 now_fn=request.app.state.now,
                 units=vision_units,
             )
-            notes, upload_provider, upload_fallback = read_visuals_with_status(
-                vision, pdf, len(pages), _previous_notes(db, course_id, name, len(pages))
-            )
+            with track_llm_usage(db, "source_upload", request.app.state.now()):
+                notes, upload_provider, upload_fallback = read_visuals_with_status(
+                    vision, pdf, len(pages), _previous_notes(db, course_id, name, len(pages))
+                )
     else:
         notes = _previous_notes(db, course_id, name, len(pages)) if pdf else [""] * len(pages)
         upload_provider = "offline"
@@ -346,7 +347,11 @@ def _previous_notes(db, course_id: str, name: str, page_count: int) -> list[str]
     return previous
 
 
-@router.post("/courses/{course_id}/concepts:propose", response_model=ConceptGraphOut)
+@router.post(
+    "/courses/{course_id}/concepts:propose",
+    response_model=ConceptGraphOut,
+    responses=rate_limit_response("Concept proposal rate limit reached"),
+)
 def propose_concepts(
     course_id: str,
     request: Request,

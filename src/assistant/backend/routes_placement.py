@@ -26,6 +26,7 @@ from .rate_limit import (
     DIAGNOSTIC_START_PER_DAY,
     DIAGNOSTIC_START_PER_MINUTE,
     enforce_rate_limit,
+    rate_limit_response,
 )
 from .routes_core import _owned_roadmap
 from .routes_learning import AttemptOut, ExerciseOut, _node
@@ -134,7 +135,11 @@ def known(node_id: str, body: KnownIn, db: DB, user: CurrentUser):
     return {"node_id": node.id, "known": node.known, "changed": changed}
 
 
-@router.post("/onboarding/diagnostic:start", response_model=DiagnosticStartOut)
+@router.post(
+    "/onboarding/diagnostic:start",
+    response_model=DiagnosticStartOut,
+    responses=rate_limit_response("Diagnostic start rate limit reached"),
+)
 def onboarding_diagnostic_start(
     data: DiagnosticStartIn, request: Request, db: DB, user: CurrentUser
 ):
@@ -167,9 +172,9 @@ def onboarding_diagnostic_start(
     _ = (user.id, user.account_level, user.weekly_hours)
     db.expunge(user)
     db.close()
-    try:
-        with track_llm_usage(db, "diagnostic_start", now):
-            return start_onboarding_diagnostic(
+    with track_llm_usage(db, "diagnostic_start", now):
+        try:
+            started = start_onboarding_diagnostic(
                 user,
                 track=data.track,
                 goal_text=data.goal_text,
@@ -180,8 +185,11 @@ def onboarding_diagnostic_start(
                 llm=llm,
                 db=db,
             )
-    except GoalNotCoveredError:
-        raise HTTPException(422, "goal_not_covered") from None
+        except GoalNotCoveredError:
+            started = None  # raised below: the model answered, so its call is still logged
+    if started is None:
+        raise HTTPException(422, "goal_not_covered")
+    return started
 
 
 @router.post(

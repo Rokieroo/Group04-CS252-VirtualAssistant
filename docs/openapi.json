@@ -732,6 +732,18 @@
               }
             }
           },
+          "429": {
+            "description": "Concept proposal rate limit reached",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -1569,6 +1581,18 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RoadmapOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Roadmap generation rate limit reached",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -4724,6 +4748,18 @@
               }
             }
           },
+          "429": {
+            "description": "Ask rate limit reached",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -5580,6 +5616,18 @@
               }
             }
           },
+          "429": {
+            "description": "Diagnostic start rate limit reached",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1.0
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -5896,6 +5944,18 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StageAssessmentOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Assessment generation rate limit reached",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
