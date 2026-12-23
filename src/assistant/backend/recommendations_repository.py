@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.catalog.proficiency import target_proficiency_from_learner
 from app.curator import Curation
-from app.recommend import ENOUGH, NO_FEEDBACK, VERIFICATION, Feedback, recommend
+from app.recommend import ENOUGH, VERIFICATION, Feedback, recommend
 from app.search import canonical_url
 from app.vetting import Node
 
@@ -30,6 +30,7 @@ from .models import (
     ExternalResult,
     Job,
     LearningOutcome,
+    NodeResource,
     Recommendation,
     RecommendationEvent,
     Resource,
@@ -727,11 +728,16 @@ def _feedback_by_node(
         .order_by(RecommendationEvent.created_at.desc())
         .limit(UNHELPFUL_MEMORY)
     ).all()
-    if not answers:
-        return {node_id: (NO_FEEDBACK, None) for node_id in node_ids}
     shown = enrich_recommendations(db, [rec for rec, _ in answers])
     titles = tuple(out.title for out in shown if out.title)
     rejected_by_node: dict[str, set[str]] = defaultdict(set)
+    # A web page disliked in the stage's source list is still in the shared cache (#627).
+    for node_id, url in db.execute(
+        select(NodeResource.node_id, Resource.canonical_url)
+        .join(Resource, Resource.id == NodeResource.resource_id)
+        .where(NodeResource.node_id.in_(node_ids), NodeResource.status == "replaced")
+    ):
+        rejected_by_node[node_id].add(canonical_url(url))
     latest_by_node: dict[str, datetime] = {}
     for (rec, at), out in zip(answers, shown, strict=True):
         if rec.node_id not in node_ids:

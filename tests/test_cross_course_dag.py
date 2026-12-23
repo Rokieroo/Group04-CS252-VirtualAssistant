@@ -940,3 +940,23 @@ def test_program_map_import_rejects_empty_payload_without_mutating_user(app, cli
     program_map = client.get("/api/v1/program-map", headers=headers)
     assert program_map.status_code == 200
     assert program_map.json()["program"]["name"] is None
+
+
+def test_program_import_limits_the_number_of_courses(client):
+    """A list longer than any real curriculum is refused before a row is written (#638)."""
+    reg = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "too_many_courses@example.com",
+            "password": "Password123",
+            "name": "Many",
+            "account_level": "university",
+            "birth_year": 2002,
+        },
+    )
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+    courses = [{"code": f"C{n}", "title": f"Course {n}"} for n in range(501)]
+    res = client.post("/api/v1/program-map:import", headers=headers, json={"courses": courses})
+    assert res.status_code == 422
+    assert res.json()["detail"][0]["loc"] == ["body", "courses"]
+    assert client.get("/api/v1/courses", headers=headers).json() == []

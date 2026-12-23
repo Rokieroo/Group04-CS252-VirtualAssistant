@@ -25,10 +25,10 @@ describe("validateAuth", () => {
     expect(validateAuth({ ...ok, birthYear: "1900" }, "register", now)).toEqual({});
     expect(validateAuth({ ...ok, birthYear: "2026" }, "register", now).birthYear).toBeUndefined();
   });
-  it("requires parental consent under 18 by calendar year, as the backend does", () => {
-    expect(validateAuth({ ...ok, birthYear: "2009" }, "register", now).parentalConsent).toBeTruthy();
-    expect(validateAuth({ ...ok, birthYear: "2009", parentalConsent: true }, "register", now)).toEqual({});
-    expect(validateAuth({ ...ok, birthYear: "2008" }, "register", now)).toEqual({});
+  it("requires parental consent for learners 18 or under by calendar year, as the backend does", () => {
+    expect(validateAuth({ ...ok, birthYear: "2008" }, "register", now).parentalConsent).toBeTruthy();
+    expect(validateAuth({ ...ok, birthYear: "2008", parentalConsent: true }, "register", now)).toEqual({});
+    expect(validateAuth({ ...ok, birthYear: "2007" }, "register", now)).toEqual({});
   });
   it("does not require a birth year to log in", () => {
     expect(validateAuth({ ...ok, birthYear: "" }, "login", now)).toEqual({});
@@ -37,8 +37,9 @@ describe("validateAuth", () => {
 
 it("uses the UTC year at New Year and hides consent for invalid years", () => {
   const beforeUtcMidnight = new Date("2027-01-01T00:15:00+07:00");
-  expect(isMinor("2009", beforeUtcMidnight)).toBe(true);
-  expect(isMinor("2009", new Date("2027-01-01T00:00:00Z"))).toBe(false);
+  expect(isMinor("2008", beforeUtcMidnight)).toBe(true);
+  expect(isMinor("2008", new Date("2027-01-01T00:00:00Z"))).toBe(false);
+  expect(isMinor("2009", new Date("2027-01-01T00:00:00Z"))).toBe(true);
   for (const year of ["2027", "2009.5", "1899", ""])
     expect(isMinor(year, beforeUtcMidnight)).toBe(false);
 });

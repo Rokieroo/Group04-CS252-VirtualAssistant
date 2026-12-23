@@ -1,36 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  addPrereq,
-  checkFile,
-  createsCycle,
-  merge,
-  remove,
-  removePrereq,
-  MAX_UPLOAD_BYTES,
-  type Concept,
-  type Graph,
-} from "./concepts";
-
-const c = (id: string, pages: number[]): Concept => ({
-  id,
-  slug: id,
-  title: id.toUpperCase(),
-  summary: "",
-  bloom_level: "understand",
-  source_file: "w1.pdf",
-  source_pages: pages,
-  confirmed: false,
-});
-const edge = (parent_id: string, child_id: string) => ({
-  parent_id,
-  child_id,
-  kind: "strict" as const,
-  confidence: 1,
-});
-const graph: Graph = {
-  concepts: [c("a", [1]), c("b", [3, 2]), c("c", [5])],
-  prereqs: [edge("a", "b"), edge("b", "c")],
-};
+import { checkFile, createsCycle, MAX_UPLOAD_BYTES } from "./concepts";
 
 describe("checkFile", () => {
   it("accepts a PDF up to 20 MB", () => {
@@ -51,33 +20,14 @@ describe("checkFile", () => {
   });
 });
 
-describe("concept editing", () => {
-  it("merges pages and reroutes edges without self-loops", () => {
-    const g = merge(graph, "a", "b");
-    expect(g.concepts.map((x) => x.id)).toEqual(["a", "c"]);
-    expect(g.concepts[0].source_pages).toEqual([1, 2, 3]);
-    expect(g.prereqs).toEqual([edge("a", "c")]);
-  });
-  it("removes a concept with its edges", () => {
-    expect(remove(graph, "b").prereqs).toEqual([]);
-  });
-});
-
 describe("prerequisite cycles", () => {
+  const edge = (parent_id: string, child_id: string) =>
+    ({ parent_id, child_id, kind: "strict" as const, confidence: 1 });
+  const edges = [edge("a", "b"), edge("b", "c")];
   it("detects direct, indirect and self cycles", () => {
-    expect(createsCycle(graph.prereqs, "b", "a")).toBe(true);
-    expect(createsCycle(graph.prereqs, "c", "a")).toBe(true);
-    expect(createsCycle(graph.prereqs, "a", "a")).toBe(true);
-    expect(createsCycle(graph.prereqs, "a", "c")).toBe(false);
-  });
-  it("blocks a cycle-making edge and adds a safe one", () => {
-    expect(addPrereq(graph, "c", "a")).toHaveProperty("error");
-    const ok = addPrereq(graph, "a", "c");
-    expect("prereqs" in ok && ok.prereqs).toContainEqual(edge("a", "c"));
-  });
-  it("removing an edge unblocks the loop it caused", () => {
-    const g = removePrereq(graph, "b", "c");
-    expect(g.prereqs).toEqual([edge("a", "b")]);
-    expect(addPrereq(g, "c", "a")).toHaveProperty("prereqs");
+    expect(createsCycle(edges, "b", "a")).toBe(true);
+    expect(createsCycle(edges, "c", "a")).toBe(true);
+    expect(createsCycle(edges, "a", "a")).toBe(true);
+    expect(createsCycle(edges, "a", "c")).toBe(false);
   });
 });

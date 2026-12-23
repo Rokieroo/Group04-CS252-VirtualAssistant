@@ -12,6 +12,7 @@ import { BUILTIN_PREPARED_ID, enrollPreparedCourse, fetchPreparedCourses, leaveP
 import { ResourceLink, SourceReader, useL } from "./common";
 import { LibrarySaved } from "./LibrarySaved";
 import { guessKind, toApiMaterialKind, type ApiMaterialKind } from "../program/model";
+import { unreadableNote, unreadablePages, useLabels } from "../stage/labels";
 
 type Tab = "saved" | "mine" | "books" | "prepared";
 const TABS: Tab[] = ["saved", "mine", "books", "prepared"];
@@ -484,6 +485,7 @@ function MyMaterials({
   onCourseCount: (courseId: string, n: number) => void;
 }) {
   const L = useL();
+  const labels = useLabels();
   const toast = useToast();
   const { id, all, setPicked, courses } = useCoursePick();
   const path = "/courses/" + encodeURIComponent(id);
@@ -500,6 +502,14 @@ function MyMaterials({
   const [matKind, setMatKind] = useState<"" | ApiMaterialKind>("");
   const input = useRef<HTMLInputElement>(null);
   const loads = useRef(0);
+  /** False once the learner has left this page; an upload can still be running then. */
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   /** Job polls since the last course pick, upload or refresh; stops at MAX_POLLS. */
   const polls = useRef(0);
   const [stalled, setStalled] = useState(false);
@@ -582,7 +592,8 @@ function MyMaterials({
           const res = await uploadMaterial(id, file, name, effectiveKind);
           rememberJob(path, key, res.mapping_job_id);
           toast(L("Uploaded. Pathly is indexing it page by page.", "Đã tải lên. Pathly đang lập chỉ mục từng trang."));
-          if (res.warning === "scanned_pdf") msgs.push(L("The scan has little readable text. Check the extracted pages.", "Bản quét có ít chữ đọc được. Hãy kiểm tra các trang đã trích xuất."));
+          const bad = unreadablePages(res);
+          if (bad) msgs.push(unreadableNote({ [res.file_name || key]: bad }, labels));
         } catch (e) {
           msgs.push(errorMessage(e, L("Upload failed. Check the file and retry.", "Tải lên thất bại. Kiểm tra tệp và thử lại.")));
         }
@@ -592,6 +603,8 @@ function MyMaterials({
     }
     setReplace(undefined);
     setNotice(msgs);
+    // The alert above is gone with the page, so say it where the learner is now (#285).
+    if (!here.current && msgs.length) toast(msgs.join(" "));
     if (sent) refresh();
   }
 

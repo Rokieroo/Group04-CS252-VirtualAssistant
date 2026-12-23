@@ -25,6 +25,7 @@ def to_utc(value: datetime):
 
 Timestamp = Annotated[AwareDatetime, AfterValidator(to_utc)]
 MAX_TITLE_CHARS = 200
+MAX_PROGRAM_COURSES = 500  # far above a real curriculum: the full one in our tests has 71
 Title = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_TITLE_CHARS)
 ]
@@ -1775,7 +1776,7 @@ class AnswerSubmitIn(Input):
 
 
 class AssessmentSubmitIn(Input):
-    answers: list[AnswerSubmitIn] = Field(default_factory=list)
+    answers: list[AnswerSubmitIn] = Field(default_factory=list, max_length=50)
 
 
 class QuestionResultOut(Output):
@@ -1916,8 +1917,10 @@ class ProgramImportIn(FlexibleInput):
     source_file: str | None = Field(default=None, max_length=255)
     level: AccountLevel = "university"
     language: Literal["vi", "en"] = "vi"
-    courses: list[ProgramImportCourseIn] = Field(default_factory=list)
-    edges: list[ProgramImportEdgeIn] = Field(default_factory=list)
+    courses: list[ProgramImportCourseIn] = Field(
+        default_factory=list, max_length=MAX_PROGRAM_COURSES
+    )
+    edges: list[ProgramImportEdgeIn] = Field(default_factory=list, max_length=2000)
     auto_link_prereqs: bool = True
 
 

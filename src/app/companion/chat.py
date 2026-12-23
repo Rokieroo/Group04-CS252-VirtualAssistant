@@ -207,6 +207,8 @@ class ChatProvider:
         self.timeout_seconds = timeout_seconds
         self.transport = transport
         self._client: httpx.Client | None = None
+        self._pool_lock = threading.Lock()
+        self._pool_users = 0
         self._usage_local = threading.local()
 
     @property
@@ -244,12 +246,19 @@ class ChatProvider:
 
     @contextmanager
     def connection_pool(self):
-        with self._new_client() as client:
-            self._client = client
-            try:
-                yield
-            finally:
-                self._client = None
+        """Share one client between requests; it closes when the last overlapping pool ends."""
+        with self._pool_lock:
+            if self._client is None:
+                self._client = self._new_client()
+            self._pool_users += 1
+        try:
+            yield
+        finally:
+            with self._pool_lock:
+                self._pool_users -= 1
+                if not self._pool_users:
+                    self._client.close()
+                    self._client = None
 
     def complete(self, messages: list[dict]) -> str:
         # Per-thread usage slot avoids cross-request races on a shared worker singleton (#503).
@@ -258,7 +267,8 @@ class ChatProvider:
         headers = {"Authorization": "Bearer " + self.api_key}
         body = {"model": self.model, "messages": messages}
         try:
-            with nullcontext(self._client) if self._client is not None else self._new_client() as client:
+            pooled = self._client  # read once: the pool may end in another thread
+            with nullcontext(pooled) if pooled is not None else self._new_client() as client:
                 deadline = monotonic() + self.timeout_seconds
                 response = client.post(self.url, headers=headers, json=body)
                 remaining = deadline - monotonic()

@@ -1,3 +1,4 @@
+import { courseTitle } from "../../data/courseTitle";
 import { useEffect, useRef, useState } from "react";
 import { call, errorMessage } from "../../../api/backend";
 import { fetchDueReviews } from "../../../api/reviews";
@@ -273,7 +274,7 @@ function CourseCard({ course, L, onHide, progress, rm }: { course: Course; L: La
     navigate("roadmap");
   };
   const code = course.code || (course.level === "k12" ? "K-12" : vi ? "MÔN HỌC" : "COURSE");
-  const title = course.code ? course.title.replace(/^.*?·\s*/, "") : course.title;
+  const title = courseTitle(course);
   const draftLabel = aiDraftLabel(course.origin, vi);
   return (
     <div className="card hover course-card en-course">
@@ -297,7 +298,7 @@ function CourseCard({ course, L, onHide, progress, rm }: { course: Course; L: La
         </Alert>
       ) : (
         <>
-          <Bar value={pct / 100} />
+          <Bar value={pct / 100} label={title} />
           <div className="row between" style={{ fontSize: 13, flexWrap: "nowrap" }}>
             <span className="muted en-ellipsis">{!rm.data ? L.noRoadmap : next ? `${L.next}: ${next.title}` : stagesLeft.length ? L.lockedRest : L.allDone}</span>
             <span className="mono" style={{ fontSize: 12 }}>

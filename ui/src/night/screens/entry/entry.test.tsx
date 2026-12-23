@@ -65,6 +65,17 @@ describe("SignIn", () => {
     expect(calls).toContain("POST /auth/login");
   });
 
+  it("asks a learner who turns 18 this year for consent, and says why (#628)", () => {
+    renderNight(<SignIn />, { route: "signin", api: () => undefined });
+    fireEvent.click(screen.getByRole("tab", { name: "Create account" }));
+    const year = new Date().getUTCFullYear();
+    const birthYear = screen.getByLabelText("Birth year");
+    fireEvent.change(birthYear, { target: { value: String(year - 18) } });
+    expect(screen.getByLabelText(/My parent or guardian agrees.*turn 18 this year/)).toBeTruthy();
+    fireEvent.change(birthYear, { target: { value: String(year - 19) } });
+    expect(screen.queryByLabelText(/My parent or guardian agrees/)).toBeNull();
+  });
+
   it("explains a wrong password", async () => {
     renderNight(<SignIn />, {
       route: "signin",

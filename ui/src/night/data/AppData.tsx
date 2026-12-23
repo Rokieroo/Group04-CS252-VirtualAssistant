@@ -231,22 +231,14 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         end(false);
       }
     };
-    const readSharedSession = (fallback: () => string | null): string | null => {
-      try {
-        if (typeof localStorage !== "undefined") return localStorage.getItem("pathly.session");
-      } catch {
-        /* localStorage unavailable or blocked */
-      }
-      return fallback();
-    };
     const onStorage = (e: StorageEvent) => {
       if (e.key !== "pathly.session") return;
-      adopt(readSharedSession(() => e.newValue) || null);
+      adopt(session.readShared(() => e.newValue) || null);
     };
     // A frozen (sleeping) tab can miss the storage event of a sign-in or sign-out made in
     // another tab: re-read the shared token when it is shown again (#529).
     const onShow = () => {
-      if (!document.hidden) adopt(readSharedSession(() => session.get()) || null);
+      if (!document.hidden) adopt(session.readShared(() => session.get()) || null);
     };
     window.addEventListener(SESSION_ENDED, onExpired);
     window.addEventListener("storage", onStorage);

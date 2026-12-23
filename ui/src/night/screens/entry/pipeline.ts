@@ -2,9 +2,8 @@
  * The upload pipeline behind the first-run page and "Add a course" (#336, #417).
  *
  * One course: create the course → store the file as its syllabus source → parse a draft →
- * confirm it → generate the roadmap → save its edges. This is the classic CoreJourney flow
- * (liveCoreService) without the review step; a draft with blocking warnings stops before the
- * confirm so the learner can fix it on the syllabus page.
+ * confirm it → generate the roadmap → save its edges. There is no review step, but a draft
+ * with blocking warnings stops before the confirm so the learner can fix it on the syllabus page.
  *
  * Whole curriculum: read the document's text in the browser (api/demoParser.readPages) and send
  * it to POST /program-map:import, which extracts the courses and their prerequisites.

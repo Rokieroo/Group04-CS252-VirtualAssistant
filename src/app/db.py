@@ -18,6 +18,8 @@ from sqlalchemy import create_engine, event, inspect
 from sqlalchemy.engine import Connection, Engine, make_url
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.db_url import psycopg_url
+
 DEFAULT_DATABASE_URL = "sqlite:///./local.db"
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_PATH = ROOT / "db" / "schema.sql"
@@ -121,14 +123,6 @@ def get_database_url() -> str:
     psycopg2, which is not installed, so they point at psycopg 3 instead.
     """
     return psycopg_url(os.getenv("DATABASE_URL", DEFAULT_DATABASE_URL))
-
-
-def psycopg_url(database_url: str) -> str:
-    """``postgres://`` / ``postgresql://`` -> ``postgresql+psycopg://``; others unchanged."""
-    for prefix in ("postgres://", "postgresql://"):
-        if database_url.startswith(prefix):
-            return "postgresql+psycopg://" + database_url.removeprefix(prefix)
-    return database_url
 
 
 def _as_url(database_url: str | Path | None) -> str:

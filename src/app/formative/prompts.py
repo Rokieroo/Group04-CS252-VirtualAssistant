@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Protocol
 
@@ -199,6 +200,10 @@ def _mix_hint(
     return ""
 
 
+# A line, or up to 200 characters of a longer one (a PDF paragraph without line breaks).
+_LINE_PART = re.compile(r".{1,200}(?:\s|$)|.{1,200}")
+
+
 def select_topic_excerpt(text: str, topic_title: str, *, max_chars: int = 1200) -> str:
     """Return a verbatim slice of ``text`` centered on lines most relevant to ``topic_title`` (#634).
 
@@ -209,14 +214,11 @@ def select_topic_excerpt(text: str, topic_title: str, *, max_chars: int = 1200) 
     if len(raw) <= max_chars:
         return raw
     topic_tokens = tokenize_content(topic_title or "")
-    lines: list[tuple[int, int, str]] = []
-    pos = 0
-    for chunk in raw.splitlines(keepends=True):
-        end = pos + len(chunk)
-        stripped = chunk.strip()
-        if stripped:
-            lines.append((pos, end, stripped))
-        pos = end
+    lines = [
+        (part.start(), part.end(), part.group().strip())
+        for part in _LINE_PART.finditer(raw)
+        if part.group().strip()
+    ]
     if not lines:
         return raw[:max_chars]
 
@@ -235,9 +237,6 @@ def select_topic_excerpt(text: str, topic_title: str, *, max_chars: int = 1200) 
     # Pick the single best line anchor, then expand outward with adjacent lines up to max_chars.
     best_idx = max(range(len(lines)), key=lambda i: (scores[i], -i))
     lo = hi = best_idx
-    if lines[best_idx][1] - lines[best_idx][0] >= max_chars:
-        start = lines[best_idx][0]
-        return raw[start : start + max_chars]
     while True:
         expanded = False
         if hi + 1 < len(lines) and (lines[hi + 1][1] - lines[lo][0]) <= max_chars:

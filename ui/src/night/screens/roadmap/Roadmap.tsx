@@ -3,6 +3,7 @@
  * assessments, textbooks) from GET /courses/{id}/workspace, with a Weeks ↔ Graph morph,
  * placement test, syllabus update and AI proposals.
  */
+import { courseTitle } from "../../data/courseTitle";
 import "./preview";
 import "./roadmap.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -71,7 +72,7 @@ function CourseSwitch({ label }: { label: string }) {
     >
       {courses.map((c) => (
         <option key={c.id} value={c.id}>
-          {c.code ? `${c.code} · ${c.title.replace(/^.*?·\s*/, "")}` : c.title}
+          {c.code ? `${c.code} · ${courseTitle(c)}` : c.title}
         </option>
       ))}
     </select>

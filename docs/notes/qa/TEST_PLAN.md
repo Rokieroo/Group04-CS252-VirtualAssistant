@@ -104,10 +104,9 @@ Aligned with [`docs/contracts/pathly-v1.md`](../../contracts/pathly-v1.md) and [
 
 | Project | Target Scope | Mode / Backend Boundary |
 | --- | --- | --- |
-| `desktop-demo` / `mobile-demo` | `demo.spec.ts` | Legacy demo mode (`VITE_BACKEND_MODE=legacy-demo`) |
-| `api-contract` | `api.spec.ts` | Contract fixture checks |
-| `night` | `night.spec.ts` (and Alpha specs `#318`) | Pathly Night UI preview / `FakeLLM` fixtures |
-| `backend-ui` / `backend-ui-mobile` | `concepts`, `syllabus`, `graph`, `courses`, `root`, plus `mina.courses` & `study-tabs.courses` (`#507` / PR `#508`) | Full UI + backend integration |
+| `night` | `night`, `gate1`, `gate2`, `gating`, `custom-topic`, `schedule`, `companion` | Night UI preview (recorded sample data, no server) |
+| `night-api` | `*.api.spec.ts`: `night`, `syllabus`, `graph`, `courses`, `study-tabs`, `mina` | Night UI with the real FastAPI backend and `FakeLLM`, desktop |
+| `night-api-mobile` | `syllabus`, `graph`, `courses`, `study-tabs` (`.api.spec.ts`) | Same backend, phone (390×844) |
 
 ### 6.2. `#318` E2E Coverage Matrix (Target Specs)
 

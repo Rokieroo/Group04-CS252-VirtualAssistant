@@ -14,6 +14,7 @@ import os
 import threading
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from weakref import WeakValueDictionary
 
 from fastapi import HTTPException
 from sqlalchemy import delete, event, func, select
@@ -35,7 +36,10 @@ SOURCE_VISION_PER_DAY = 40
 
 LLM_DAILY_QUOTA_ENV = "LLM_DAILY_QUOTA"
 
-_LOCAL_LOCKS: dict[str, threading.Lock] = {}
+# Weak: a key's lock lives while a request holds or waits for it, then goes away, so the
+# map cannot grow. Not striped: one admission holds up to three keys, and two on the same
+# stripe would deadlock it.
+_LOCAL_LOCKS: WeakValueDictionary[str, threading.Lock] = WeakValueDictionary()
 _LOCAL_LOCKS_GUARD = threading.Lock()
 _LOCAL_LOCK_TIMEOUT_SECONDS = 60
 _HELD_LOCKS_KEY = "_held_rate_limit_locks"

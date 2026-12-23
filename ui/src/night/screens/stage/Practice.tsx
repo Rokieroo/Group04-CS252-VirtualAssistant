@@ -791,7 +791,7 @@ export function Practice({
         </div>
       ))}
       <Card>
-        {ex.loading ? (
+        {ex.loading && !ex.data ? (
           <div className="stack" aria-busy="true">
             <Skeleton height={36} />
             <Skeleton height={36} />

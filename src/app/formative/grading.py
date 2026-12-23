@@ -243,21 +243,21 @@ def _deterministic_short_answer_match(
     norm_exp = normalize_answer(expected_answer)
     if not norm_ans or not norm_exp:
         return False, True
+    if norm_ans == norm_exp:
+        return True, False
     if _looks_like_keyword_list(answer_text):
         return False, True
     if has_negation(answer_text) != has_negation(expected_answer):
         return False, True
     if _has_contradiction(answer_text, expected_answer, quote):
         return False, True
-    if norm_ans == norm_exp:
-        return True, False
     if len(norm_exp) >= 6 and norm_exp in norm_ans:
         return True, False
 
     exp_tokens = tokenize_content(expected_answer)
     ans_tokens = tokenize_content(answer_text)
     if not exp_tokens:
-        return norm_ans == norm_exp, False
+        return False, False
     if len(exp_tokens) >= 2 and len(ans_tokens) < 2:
         return False, True
 

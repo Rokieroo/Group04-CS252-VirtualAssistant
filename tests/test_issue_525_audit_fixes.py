@@ -6,7 +6,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import sys
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -177,6 +177,32 @@ def test_alembic_psycopg_url_normalizes_postgres_schemes(monkeypatch, raw_url, e
     assert configured_urls == [expected]
 
 
+@pytest.mark.parametrize("dialect", ["postgresql", "sqlite"])
+def test_alembic_locks_inside_the_transaction_before_reading_revisions(monkeypatch, dialect):
+    """``_run_on`` serves the API's startup and ``alembic upgrade head`` alike (#637)."""
+    module, _ = _load_alembic_env(monkeypatch)
+    steps: list[str] = []
+
+    @contextmanager
+    def transaction():
+        steps.append("begin")
+        yield
+        steps.append("commit")
+
+    monkeypatch.setattr(module.context, "configure", lambda **_kwargs: None)
+    monkeypatch.setattr(module.context, "begin_transaction", transaction)
+    monkeypatch.setattr(module.context, "run_migrations", lambda: steps.append("migrate"))
+    module._run_on(
+        SimpleNamespace(
+            dialect=SimpleNamespace(name=dialect), execute=lambda sql: steps.append(str(sql))
+        )
+    )
+
+    locks = [step for step in steps if "pg_advisory_xact_lock" in step]
+    assert len(locks) == (dialect == "postgresql")
+    assert steps == ["begin", *locks, "migrate", "commit"]
+
+
 class _FakeDialectSession:
     """Minimal Session stand-in that records compiled SQL for a chosen dialect."""
 
@@ -282,3 +308,15 @@ def test_unknown_email_lockout_on_sqlite_counts_and_triggers_429(app, client, cl
         row = db.get(UnknownLoginLockout, key)
         assert row.failed_attempts == 0
         assert row.locked_until == active_until
+
+
+def test_bare_alembic_ignores_the_database_in_dotenv(monkeypatch):
+    """``alembic upgrade head`` migrates only what the real environment names."""
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delitem(sys.modules, "app.db", raising=False)
+    monkeypatch.setattr(
+        "dotenv.load_dotenv",
+        lambda *_args, **_kwargs: monkeypatch.setenv("DATABASE_URL", "postgresql://shared/prod"),
+    )
+    module, _ = _load_alembic_env(monkeypatch)
+    assert module.DATABASE_URL == "sqlite:///./local.db"

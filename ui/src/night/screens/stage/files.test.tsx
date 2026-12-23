@@ -394,7 +394,10 @@ it("warns with exact unreadable page/slide numbers for PPTX and DOCX uploads (#6
     });
     fireEvent.change(input, { target: { files: [file] } });
     const warn = await screen.findByTestId("unreadable-warning");
-    expect(warn.textContent).toContain("slides.pptx (p.2, 4)");
+    // Two of four slides: the other two are still used, so the file is not called unreadable.
+    expect(warn.textContent).toContain(
+      "Saved, but these pages have no readable text and will not be used for questions: slides.pptx (p.2, 4).",
+    );
   } finally {
     vi.resetModules();
   }

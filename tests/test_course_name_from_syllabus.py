@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from app.syllabus import preview_syllabus
-from assistant.backend.models import Course
+from assistant.backend.models import Course, CourseInfo
 from assistant.backend.routes_syllabus import _named_after_file
 
 WEEKS = "\nTuần 1: Mảng động.\nTuần 2: Danh sách liên kết.\n"
@@ -128,3 +128,25 @@ def test_a_later_import_names_a_course_whose_first_syllabus_had_no_title(client,
     _save(client, headers, second, "Data Structures")
     titles = {c["id"]: c["title"] for c in client.get("/api/v1/courses", headers=headers).json()}
     assert titles[second] == "Data Structures"
+
+
+def test_a_misread_title_never_reaches_the_info_of_a_renamed_course(app, client, headers):
+    """A title over the limit is ignored whether it arrives or is already stored (#638)."""
+    course = client.post("/api/v1/courses", headers=headers, json={"title": "Renamed"}).json()["id"]
+    url = f"/api/v1/courses/{course}/syllabus"
+
+    def info_title() -> str:
+        return client.get(url, headers=headers).json()["course_info"]["title"]
+
+    _save(client, headers, course, "X" * 201)
+    assert info_title() == "Renamed"
+    # Stored by an earlier version: the next save that brings course details drops it.
+    for title, expected in [("Y" * 201, "Renamed"), ("Algorithms", "Algorithms")]:
+        with app.state.database.sessions() as db:
+            db.get(CourseInfo, course).title = "X" * 201
+            db.commit()
+        _save(client, headers, course, title)
+        assert info_title() == expected
+    # A good stored title is not lost to a later misread.
+    _save(client, headers, course, "Z" * 201)
+    assert info_title() == "Algorithms"

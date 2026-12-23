@@ -10,7 +10,7 @@
 1. Toàn bộ lỗi **P0** từ [Lượt 2 Lifecycle QA](./reports/lifecycle-round-2-2026-12-15.md) đã được sửa (`#502`, `#504` đã merge; còn `#505` và `#514`) và xác nhận re-test trước khi mời Alpha Tester.
 2. **Tách biệt tài khoản hoàn toàn (theo `sprint-3.md`):**
    - Mỗi Alpha Tester dùng một tài khoản riêng (`alpha_itcs_01..`, `alpha_k12_01..`), tuyệt đối **không** dùng chung `demo_itcs`, `demo_k12` hay fixture tài khoản E2E.
-   - Tài khoản THPT (`< 18` tuổi) bắt buộc bật `account_level = k12`, nhập đúng `birth_year` và tick xác nhận **có sự đồng ý của phụ huynh**.
+   - Tài khoản THPT (`< 18` tuổi, kể cả người tròn 18 tuổi trong năm nay) bắt buộc bật `account_level = k12`, nhập đúng `birth_year` và tick xác nhận **có sự đồng ý của phụ huynh**.
 
 ---
 

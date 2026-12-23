@@ -841,6 +841,69 @@ def test_delete_account_keeps_other_members_tasks_in_an_owned_team(app, client):
         assert db.get(Team, "team-shared") is None
 
 
+def test_delete_account_hands_assigned_tasks_back_to_their_owner(app, client):
+    """The leaver's own data goes; a task someone else owns goes back to that owner (#638)."""
+    users = {}
+    for name in ("leaver", "mate"):
+        reg = client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": f"assign_{name}@example.com",
+                "password": "Password123",
+                "name": name,
+                "account_level": "university",
+                "birth_year": 2002,
+            },
+        )
+        assert reg.status_code == 201
+        users[name] = (reg.json()["access_token"], reg.json()["user"]["id"])
+    leaver, mate = users["leaver"][1], users["mate"][1]
+    start = datetime.now(UTC)
+    with app.state.database.sessions() as db:
+        # The team belongs to the mate, so it outlives the leaver.
+        db.add(Team(id="team-mate", owner_id=mate, name="Shared"))
+        db.add(Goal(id="leaver-goal", owner_id=leaver, title="Mine"))
+        db.flush()
+        for task_id, owner, assignee in [
+            ("mate-to-leaver", mate, leaver),
+            ("leaver-to-mate", leaver, mate),
+            ("leaver-own", leaver, leaver),
+        ]:
+            db.add(
+                Task(
+                    id=task_id,
+                    owner_id=owner,
+                    assignee_id=assignee,
+                    team_id="team-mate",
+                    goal_id="leaver-goal",
+                    title=task_id,
+                    duration_minutes=60,
+                    completed_minutes=20,
+                    due_at=start,
+                )
+            )
+        db.flush()
+        for task_id, user_id in [("mate-to-leaver", leaver), ("leaver-to-mate", mate)]:
+            db.add(
+                ScheduleEntry(
+                    user_id=user_id,
+                    task_id=task_id,
+                    starts_at=start,
+                    ends_at=start + timedelta(hours=1),
+                )
+            )
+        db.commit()
+
+    deleted = client.delete("/api/v1/me?confirm=true", headers=_auth(users["leaver"][0]))
+    assert deleted.status_code == 204
+
+    with app.state.database.sessions() as db:
+        [task] = db.query(Task).all()
+        assert (task.id, task.owner_id, task.assignee_id) == ("mate-to-leaver", mate, mate)
+        assert (task.team_id, task.goal_id, task.completed_minutes) == ("team-mate", None, 20)
+        assert db.query(ScheduleEntry).count() == 0
+
+
 def test_k12_protective_guidance_does_not_mask_isolation_directive():
     """Protective adult warning passes for K-12, while mixed isolation directives stay blocked."""
     from app.companion import Companion, CompanionContext, NextSession

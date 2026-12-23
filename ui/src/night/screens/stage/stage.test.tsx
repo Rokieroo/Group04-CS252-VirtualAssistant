@@ -1040,16 +1040,22 @@ it("offers attach for suggested files with exercises, paginates, removes/restore
       return { ...exItem(1), answer: "42", removed };
     }
     if (m === "POST" && p === "/roadmap-nodes/n1/practice:generate") {
-      return { node_id: "n1", provider: "offline", check_tier: "basic", fallback_reason: "rate_limited", questions: [] };
+      return { node_id: "n1", provider: "offline", check_tier: "basic", fallback_reason: "provider_rate_limit", questions: [] };
     }
     return undefined;
   });
 
+  // My files was opened first: it must follow what the learner then attaches from Practice.
+  fireEvent.click(await screen.findByRole("tab", { name: /My files/ }));
+  const files = screen.getByRole("tabpanel", { name: /My files/ });
+  expect(await within(files).findByRole("button", { name: "Attach" })).toBeTruthy();
   fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
   const banner = await screen.findByTestId("suggested-exercises-banner");
   expect(banner.textContent).toContain("25 exercises found in exam25.pdf, attach?");
   fireEvent.click(within(banner).getByRole("button", { name: "Attach" }));
   await waitFor(() => expect(calls.some((c) => c.method === "PUT" && c.path === "/roadmap-nodes/n1/materials/s1")).toBe(true));
+
+  await waitFor(() => expect(within(files).queryByRole("button", { name: "Attach", hidden: true })).toBeNull());
 
   // Pagination button loads remaining exercise
   const moreBtn = await screen.findByTestId("load-more-exercises");
@@ -1066,5 +1072,36 @@ it("offers attach for suggested files with exercises, paginates, removes/restore
 
   // Specific fallback reason in AI practice
   fireEvent.click(screen.getByRole("button", { name: "Create practice questions" }));
-  expect((await screen.findByTestId("ai-practice-empty")).textContent).toContain("Too many AI requests right now.");
+  expect((await screen.findByTestId("ai-practice-empty")).textContent).toContain("The AI has too many requests");
+});
+
+it("keeps an answer being typed when another quote is removed (#634)", async () => {
+  let removed = false;
+  const item = (id: string) => ({
+    id,
+    origin: "user_material",
+    location: id,
+    type: "short",
+    prompt: `Question ${id}?`,
+    choices: [],
+    citation: { source_id: "s1", resource_id: null, title: "exam.pdf", page: 1, url: null, institution: null, license: "private" },
+  });
+  setup((m, p) => {
+    if (m === "GET" && p === "/roadmap-nodes/n1/exercises") {
+      const exercises = removed ? [item("b")] : [item("a"), item("b")];
+      const reply = { node_id: "n1", count: exercises.length, total: exercises.length, exercises };
+      return removed ? new Promise((r) => setTimeout(() => r(reply), 30)) : reply;
+    }
+    if (m === "PUT" && p === "/roadmap-nodes/n1/exercises/a/review") {
+      removed = true;
+      return { ...item("a"), answer: null, removed };
+    }
+    return undefined;
+  });
+  fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
+  await waitFor(() => expect(screen.getAllByLabelText("Your answer")).toHaveLength(2));
+  fireEvent.change(screen.getAllByLabelText("Your answer")[1], { target: { value: "half done" } });
+  fireEvent.click(screen.getAllByTestId("remove-quote-btn")[0]);
+  await waitFor(() => expect(screen.getAllByLabelText("Your answer")).toHaveLength(1));
+  expect((screen.getByLabelText("Your answer") as HTMLInputElement).value).toBe("half done");
 });
