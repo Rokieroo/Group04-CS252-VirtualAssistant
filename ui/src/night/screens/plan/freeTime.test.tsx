@@ -281,6 +281,48 @@ it("warns before the weekly plan would exceed the API window limit", () => {
   expect(screen.getByText(/Later weeks may be skipped/)).toBeTruthy();
 });
 
+it("says when the chosen hours are above the study limits in Settings (#679)", () => {
+  const windows = [{ id: "w", starts_at: "2026-12-21T17:00:00Z", ends_at: "2026-12-21T19:00:00Z" }];
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-21T03:00:00.000Z"));
+  const limits = { guide_enabled: true, weekly_reminder: true, weekly_hours: 6, max_daily_minutes: 120 };
+  const show = (prefs?: typeof limits) =>
+    renderNight(<FreeTimeModal windows={windows} tz="UTC" prefs={prefs} onClose={vi.fn()} onSaved={vi.fn()} />,
+      { route: "schedule", api: makeScheduleApi([], { windows }) });
+  const view = show(limits);
+  const end = () => screen.getByLabelText("Monday range 1 end");
+  const save = () => screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
+  expect(screen.queryByText(/study limit/)).toBeNull(); // 2 h on Monday fits both
+
+  fireEvent.change(end(), { target: { value: "20:00" } });
+  expect(screen.getByText(/study limit/).textContent).toBe("This is more than your study limit in Settings (2 h a day). You can still save it: Pathly plans only up to the limit.");
+  expect(save().disabled).toBe(false);
+
+  fireEvent.click(screen.getByRole("button", { name: "Copy to weekdays" }));
+  expect(screen.getByText(/study limit/).textContent).toContain("(2 h a day, 6 h a week)");
+  view.unmount();
+
+  show();
+  fireEvent.change(end(), { target: { value: "23:00" } });
+  expect(screen.queryByText(/study limit/)).toBeNull();
+});
+
+it("opens the free time form with the learner's limits, in Vietnamese (#679)", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-21T03:00:00.000Z"));
+  const state = { windows: [{ id: "w1", starts_at: "2026-12-21T12:00:00.000Z", ends_at: "2026-12-21T15:00:00.000Z" }] };
+  const api = makeScheduleApi([], state);
+  renderNight(<Schedule arg="free-time" />, {
+    route: "schedule",
+    api: (method, path, body) => {
+      if (path === "/me") return { ...(api(method, path, body) as object), language: "vi" };
+      if (path === "/me/learning-preferences") return { guide_enabled: true, weekly_reminder: true, weekly_hours: 2, max_daily_minutes: 90 };
+      return api(method, path, body);
+    },
+  });
+  expect(await screen.findByText("Giờ rảnh này nhiều hơn giới hạn học trong Cài đặt (1.5 giờ mỗi ngày, 2 giờ mỗi tuần). Bạn vẫn lưu được: Pathly chỉ xếp lịch trong giới hạn đó.")).toBeTruthy();
+});
+
 it("keeps the availability editor open while saving", async () => {
   let finish!: () => void;
   const pending = new Promise<void>((resolve) => { finish = resolve; });

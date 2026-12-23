@@ -341,6 +341,7 @@ export default function Schedule({ arg }: { arg?: string }) {
         <FreeTimeModal
           windows={data.windows}
           tz={tz}
+          prefs={prefs.data}
           onClose={closeFreeTime}
           onSaved={(cleared) => {
             closeFreeTime();
