@@ -191,5 +191,10 @@ it("rejects incomplete document directories with a readable format error (#640)"
 
 it("limits decoded document size (#640)", async () => {
   const file = await zip("word/document.xml", "a".repeat(5 * 1024 * 1024 + 1));
-  await expect(docxText(file)).rejects.toMatchObject({ status: 413 });
+  await expect(docxText(file)).rejects.toMatchObject({ status: 413, code: "document_too_large" });
+});
+
+it("reads a document with stray bytes after its directory, as the server does (#640)", async () => {
+  const file = await zip("word/document.xml", "<w:p>Hello</w:p>");
+  expect(await docxText(new Blob([file, "\n\n"]))).toContain("Hello");
 });

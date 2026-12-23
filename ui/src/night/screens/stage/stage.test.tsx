@@ -818,16 +818,26 @@ it("deduplicates repeated prompts newest-first in avoid across practice sets", a
   ]);
 });
 
-it.each(["materials", "exercises", "exercise-pointers"])("can retry failed %s requests (#640)", async (route) => {
+it.each(["materials", "exercises", "syllabus", "exercise-pointers", "attempts"])("can retry failed %s requests (#640)", async (route) => {
   let failed = true;
   setup((_m, path) => {
     if (path.endsWith("/" + route) && failed) return Response.json({ detail: "temporarily unavailable" }, { status: 500 });
   });
-  if (route === "exercise-pointers") fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
+  if (route === "exercise-pointers" || route === "attempts") fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
   const message = await screen.findByText(/temporarily unavailable/);
   failed = false;
   fireEvent.click(message.closest('[role="alert"]')!.querySelector("button")!);
   await waitFor(() => expect(screen.queryByText(/temporarily unavailable/)).toBeNull());
+});
+
+it("shows no error for a goal-first course, which has no syllabus (#640)", async () => {
+  const calls = setup((_m, path) =>
+    path === "/courses/c1/syllabus" ? Response.json({ detail: "Syllabus not found" }, { status: 404 }) : undefined,
+  );
+  await screen.findByRole("heading", { level: 1, name: "Merge sort" });
+  await waitFor(() => expect(calls.some((c) => c.path === "/courses/c1/syllabus")).toBe(true));
+  await act(async () => {});
+  expect(screen.queryByText("Syllabus not found")).toBeNull();
 });
 
 it("enables Mark as studied on soft gating and keeps it disabled on strict gating (#588)", async () => {

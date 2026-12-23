@@ -1,7 +1,7 @@
 import "./preview";
 import "./stage.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { errorMessage } from "../../../api/backend";
+import { BackendError, errorMessage } from "../../../api/backend";
 import { fetchNodeExercises } from "../../../api/exercises";
 import { nodeMaterials } from "../../../api/materials";
 import { DEFAULT_PASS_THRESHOLD_PCT, type RoadmapNode } from "../../../api/types";
@@ -107,7 +107,17 @@ function StageView({
   const sources = useStageSources(node.id, preview);
   const exercises = useAsync(() => fetchNodeExercises(node.id), [node.id]);
   const files = useAsync(() => nodeMaterials(node.id), [node.id]);
-  const syllabus = useAsync(courseId ? () => fetchSyllabus(courseId) : null, [courseId]);
+  // A goal-first course has a roadmap but no syllabus: 404 is an answer, not a failure.
+  const syllabus = useAsync(
+    courseId
+      ? () =>
+          fetchSyllabus(courseId).catch((e: unknown) => {
+            if (e instanceof BackendError && e.status === 404) return null;
+            throw e;
+          })
+      : null,
+    [courseId],
+  );
 
   // Each progress write (Mark as studied, Undo, a stage check) bumps this; a reply from an
   // older write that lands after a newer one is ignored instead of overwriting it.

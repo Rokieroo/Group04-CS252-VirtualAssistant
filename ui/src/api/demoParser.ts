@@ -378,7 +378,7 @@ async function inflateDocument(data: Uint8Array<ArrayBuffer>): Promise<string> {
       bytes += value.byteLength;
       if (bytes > MAX_DOCUMENT_BYTES) {
         await reader.cancel();
-        throw new BackendError(413, "file_too_large");
+        throw new BackendError(413, "document_too_large");
       }
       text += decoder.decode(value, { stream: true });
     }
@@ -398,7 +398,7 @@ async function unzipEntry(buffer: ArrayBuffer, name: string): Promise<string> {
   const first = Math.max(0, buffer.byteLength - 22 - 65535);
   let end = buffer.byteLength - 22;
   while (end >= first) {
-    if (view.getUint32(end, true) === 0x06054b50 && end + 22 + view.getUint16(end + 20, true) === buffer.byteLength) break;
+    if (view.getUint32(end, true) === 0x06054b50 && end + 22 + view.getUint16(end + 20, true) <= buffer.byteLength) break;
     end--;
   }
   if (end < first) throw invalid();
@@ -421,7 +421,7 @@ async function unzipEntry(buffer: ArrayBuffer, name: string): Promise<string> {
       const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
       if (start + size > directory) throw invalid();
       if (view.getUint32(at + 24, true) > MAX_DOCUMENT_BYTES || (method === 0 && size > MAX_DOCUMENT_BYTES))
-        throw new BackendError(413, "file_too_large");
+        throw new BackendError(413, "document_too_large");
       const data = new Uint8Array(buffer, start, size);
       return method === 0 ? decoder.decode(data) : inflateDocument(data);
     }
