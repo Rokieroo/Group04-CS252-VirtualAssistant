@@ -278,8 +278,10 @@ describe("Upload", () => {
 
 describe("Courses", () => {
   it("shows stages due, reviews due and upcoming milestones, and opens a course", async () => {
+    const asked: string[] = [];
     renderNight(<Courses />, {
       api: (_m, p) => {
+        asked.push(p);
         if (p === "/me") return ME;
         if (p === "/courses") return [COURSE];
         if (p === "/today")
@@ -300,7 +302,6 @@ describe("Courses", () => {
               ],
             },
           ];
-        if (p === "/availability") return [];
       },
     });
     const today = await screen.findByRole("region", { name: "Today" });
@@ -310,10 +311,9 @@ describe("Courses", () => {
     // An undated Final sits at its resolved_week, never at the raw week 1.
     expect(within(today).getByText("Week 15")).toBeTruthy();
     expect(within(today).queryByText("Week 1")).toBeNull();
-    expect(screen.getByText(/Getting started/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Hide" }));
     expect(screen.queryByText(/Getting started ·/)).toBeNull();
-    expect(localStorage.getItem("pathly.night.guide.hidden")).toBe("true");
+    expect(localStorage.getItem("pathly.night.guide.hidden")).toBeNull();
+    expect(asked).not.toContain("/availability");
     expect(await screen.findByText("50%")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Data Structures" }));
     expect(location.hash).toBe("#roadmap");
