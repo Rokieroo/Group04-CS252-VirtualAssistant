@@ -335,11 +335,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Sun (light) or crescent moon (dark) glyph shared by the topbar toggle and Settings. */
+/** Theme glyph shared by the topbar toggle and Settings. */
 export function ThemeIcon({ mode }: { mode: ThemeMode }) {
   return (
     <svg viewBox="0 0 20 20" aria-hidden="true">
-      {mode === "dark" ? (
+      {mode === "cyber" ? (
+        <path d="M10 1 17 9 10 19 3 9Z M3 9H17 M10 1V19" />
+      ) : mode === "dark" ? (
         <path d="M15.8 12.6A6.5 6.5 0 0 1 7.4 4.2a6.5 6.5 0 1 0 8.4 8.4z" />
       ) : (
         <>

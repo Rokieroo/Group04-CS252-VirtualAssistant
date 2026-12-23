@@ -1,3 +1,4 @@
+import { mountFlybys } from "./flybys";
 import { useApp } from "../data/AppData";
 import {
   createContext,
@@ -111,6 +112,7 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     engine.mount(host.current!);
+    const removeFlybys = mountFlybys(host.current!);
     const off = engine.subscribe(() => {
       setSize(engine.nodes.length);
       setMode(engine.mode);
@@ -119,6 +121,7 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
       off();
       document.body.classList.remove("building", "exploring");
       engine.setFit("off");
+      removeFlybys();
       engine.unmount();
     };
   }, [engine]);

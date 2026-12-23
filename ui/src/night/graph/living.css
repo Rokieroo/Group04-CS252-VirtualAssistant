@@ -1,5 +1,28 @@
 /* Living graph pieces that are not in the shared theme (night.css). */
 .gn-skip kbd{font:500 10.5px var(--mono);padding:1px 6px;border-radius:6px;border:1px solid var(--line);color:var(--faint);background:var(--surface-subtle)}
+/* Keep the ambient backdrop quiet outside the programme and graph views. */
+.course-star{display:none}
+body:is(.building,.exploring,[data-screen="program"]) .gx.course.s-built{
+  .halo{display:none}
+  .course-star{display:inline;opacity:.86}
+  .dot{fill:color-mix(in srgb,var(--teal),var(--mint) 42%);stroke:var(--teal);stroke-width:1}
+  &.hl .course-star{opacity:1}
+  &.hl .dot{fill:var(--hub-core)}
+}
+.course-star path{fill:#dcffed;opacity:.23;transform-origin:0 0}
+:root[data-theme="light"] .course-star path{fill:var(--teal)}
+@media (prefers-reduced-motion:no-preference){
+  .backdrop svg:not(.dense) .course-star circle{animation:courseBreathe 5.7s ease-in-out var(--phase) infinite}
+  .backdrop svg:not(.dense) .course-star path{animation:courseTwinkle 11s ease-in-out var(--phase) infinite}
+}
+@keyframes courseBreathe{
+  0%,100%{opacity:.68}
+  50%{opacity:1}
+}
+@keyframes courseTwinkle{
+  0%,37%,48%,100%{opacity:.1;transform:scale(.64)}
+  41%{opacity:.97;transform:scale(1)}
+}
 /* Week nodes group the concepts of a busy week (hub → week → concept). */
 .gx.week .dot{fill:var(--bg);stroke:var(--graph-link-spoke);stroke-width:1.2}
 .gx.week .halo{opacity:0}
@@ -9,3 +32,113 @@
 .gx-keys{position:fixed;inset:0;z-index:45;pointer-events:none}
 .gx-key{position:fixed;left:0;top:0;width:30px;height:30px;min-height:0;margin:0;padding:0;border-radius:50%;border:2px solid var(--text);background:transparent;opacity:0;pointer-events:none;will-change:transform}
 .gx-key:focus-visible{opacity:1;outline:none;border-radius:50%;box-shadow:0 0 0 5px color-mix(in srgb,var(--lav) 35%,transparent)}
+
+/* Programme artwork follows the existing node transforms, including pins. */
+.sky-island{display:none}
+:root[data-theme="light"] body:is([data-screen="program"],.exploring) .backdrop:has([data-island="kingdom"]){
+  background:url("./clouds.svg") center/100% 100% no-repeat,linear-gradient(#509ee7,#8bd2fa 55%,#dbf6ff);
+  .sky-island{display:inline;pointer-events:none}
+  [data-island] :is(.course-star,.halo,.glow,.dot){display:none}
+  .gx:is(.course,.hub) :is(.lbl,.lbl2){transform:translateY(12px)}
+  .gx.hub :is(.lbl,.lbl2){transform:translateY(20px)}
+  .gx :is(.lbl,.lbl2){
+    fill:#142f56;stroke:#effaff;stroke-width:3px;stroke-linejoin:round;opacity:1
+  }
+  .gx.concept .lbl{font:600 12px var(--sans)}
+  .gl:not(.pre){stroke:#fff;stroke-width:1.7}
+  .gl.pre{stroke:#276399}
+  .gl.hl{stroke:var(--lav);stroke-width:2.5}
+  .gx.hl .sky-island{filter:drop-shadow(0 0 5px white)}
+  .gx.concept .dot{stroke:white;stroke-width:2px}
+  .gx.concept:is(.s-new,.s-available) .dot{fill:#008365}
+  svg.dense .sky-island{transform:scale(.72)}
+}
+:root[data-theme="light"] body.exploring .backdrop:has([data-island="kingdom"]){opacity:1}
+
+.cyber-station{display:none}
+:root[data-theme="cyber"] .backdrop{
+  background:
+    radial-gradient(ellipse at 0 20%,#106a8640,transparent 36%),
+    radial-gradient(ellipse at 100% 86%,#5934ab38,transparent 38%),
+    radial-gradient(circle,#a7ecff66 .8px,transparent 1px) 0 0/113px 97px,
+    radial-gradient(circle,#bfd6ff59 .7px,transparent 1px) 23px 13px/67px 89px,
+    radial-gradient(circle,#8fc6fe40 .9px,transparent 1px) 4px 52px/151px 61px,
+    var(--bg);
+}
+:root[data-theme="cyber"] body:is(.exploring,[data-screen="program"],.building) .backdrop:has([data-island="kingdom"]){
+  .cyber-station{display:inline;pointer-events:none;color:var(--lav);filter:drop-shadow(0 0 4px color-mix(in srgb,currentColor 42%,transparent))}
+  [data-island="lock"] .cyber-station{color:var(--amber)}
+  [data-island="stack"] .cyber-station{color:#c195ff}
+  [data-island] :is(.course-star,.halo,.glow,.dot){display:none}
+  .gx.course :is(.lbl,.lbl2){transform:translateY(7px)}
+  .gx.hub :is(.lbl,.lbl2){transform:translateY(30px)}
+  .gx .lbl2{fill:var(--muted);font:500 12px var(--sans)}
+  .gx.concept .lbl{font:500 12px var(--sans);fill:var(--text);opacity:1;transform:translateY(-29px)}
+  .gx.concept .halo{
+    clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+    transform:scale(.55);fill:var(--lav);opacity:.9
+  }
+  .gx.concept .dot{stroke:var(--text);stroke-width:1.4px}
+  .gl.in:not(.pre){stroke:var(--lav);stroke-width:1.6;opacity:.72}
+  .gl.pre{stroke:var(--amber);stroke-dasharray:2 5;stroke-linecap:round}
+  .gl.in.hl{opacity:1;stroke-width:2.5;filter:drop-shadow(0 0 3px var(--lav))}
+  svg.dense .cyber-station{filter:none;transform:scale(.7)}
+}
+:root[data-theme="cyber"] body.exploring .backdrop{opacity:1}
+@media(prefers-reduced-motion:no-preference){
+  :root[data-theme="cyber"] body.exploring svg:not(.dense) .orbital-float{animation:orbitalHover 4s ease-in-out infinite}
+}
+@keyframes orbitalHover{50%{transform:translateY(-3px)}}
+
+/* Fixed screen-space scenery, behind the SVG and independent of graph pan and zoom. */
+:root[data-theme="light"] .backdrop:has([data-island="kingdom"]){
+  overflow:clip;
+  &::before,&::after{
+    content:"";position:absolute;z-index:-1;pointer-events:none;
+    left:0;background:center/contain no-repeat;
+    width:clamp(100px,17vw,270px);aspect-ratio:3;
+    background-image:url("./drifting-cloud.svg");
+    opacity:.42;top:8%;transform:translateX(12vw);
+  }
+  &::after{top:69%;opacity:.29;width:clamp(130px,23vw,360px);transform:translateX(72vw)}
+}
+@media(prefers-reduced-motion:no-preference){
+  :root[data-theme="light"] .backdrop:has([data-island="kingdom"]){
+    &::before{animation:skyDrift 112s linear -30s infinite}
+    &::after{animation:skyDrift 155s linear -41s infinite reverse}
+  }
+}
+@keyframes skyDrift{
+  from{transform:translateX(-105%)}
+  to{transform:translateX(101vw)}
+}
+
+.cyber-flight{display:none}
+@media(prefers-reduced-motion:no-preference){
+  :root[data-theme="cyber"] .backdrop:has([data-island="kingdom"]){
+    overflow:clip;
+    .cyber-flight{
+      display:block;position:absolute;z-index:-1;pointer-events:none;
+      max-height:18vh;translate:0 -50%;left:0;width:clamp(76px,9vw,144px);aspect-ratio:160/78;
+      background:url("./meteor.svg") center/contain no-repeat;
+      opacity:.62;animation-name:flyby;animation-timing-function:linear;animation-fill-mode:both;
+    }
+    .cyber-flight[data-craft="comet"]{
+      background-image:url("./comet.svg");width:clamp(96px,12vw,190px);aspect-ratio:210/80;
+    }
+    .cyber-flight[data-craft="shuttle"]{
+      background-image:url("./shuttle.svg");aspect-ratio:9/4;
+      width:clamp(65px,8vw,126px);opacity:.42;
+    }
+    /* Alternate names so even two consecutive passes in one direction restart. */
+    .cyber-flight.next-pass{animation-name:flybyNext}
+  }
+}
+@keyframes flyby{
+  from{transform:translateX(-100%) scaleX(var(--heading))}
+  to{transform:translateX(100vw) scaleX(var(--heading))}
+}
+@keyframes flybyNext{
+  from{transform:translateX(-100%) scaleX(var(--heading))}
+  to{transform:translateX(100vw) scaleX(var(--heading))}
+}

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 80">
+  <defs>
+    <linearGradient id="ice">
+      <stop stop-color="#fff"/><stop offset=".27" stop-color="#60faff"/><stop offset=".65" stop-color="#8e83ff"/><stop offset="1" stop-color="#ad69ff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="halo"><stop stop-color="#cbffff"/><stop offset="1" stop-color="#47bdff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <circle cx="40" cy="40" r="40" fill="url(#halo)"/>
+  <path fill="url(#ice)" d="M32 25Q74 21 200 9L83 30 210 27 85 43 187 59 41 54Q11 49 32 25Z"/>
+  <path fill="#137af1" stroke="#92faff" stroke-width="3" d="M18 41L29 24 46 22 60 39 49 56 30 58Z"/>
+  <path fill="#62f7ff" d="M18 41L34 32 46 22 43 41 30 58Z"/>
+  <path fill="#fff" d="M38 14Q40 38 64 39Q40 42 38 64Q36 42 13 39Q36 38 38 14M88 51l3 6 6 3-6 2-3 7-2-7-7-2 7-3ZM124 8l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z"/>
+</svg>

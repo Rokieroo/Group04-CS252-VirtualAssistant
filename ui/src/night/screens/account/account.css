@@ -133,6 +133,7 @@ body[data-screen="chat"] #view{padding-bottom:22px}
 .acc-hint{font-size:12.5px}
 .acc-side{position:sticky;top:0}
 .acc-themes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.acc-theme-btn:last-child:nth-child(odd){grid-column:1/-1}
 .acc-theme-btn{display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:12px;border:1px solid var(--line2);background:transparent;color:var(--text);text-align:left;cursor:pointer;transition:border-color .15s,background .15s,box-shadow .15s}
 .acc-theme-btn:hover{border-color:var(--line-hover);background:var(--surface-subtle)}
 .acc-theme-btn[aria-pressed="true"]{border-color:var(--lav);background:color-mix(in srgb,var(--lav) 10%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--lav) 12%,transparent)}

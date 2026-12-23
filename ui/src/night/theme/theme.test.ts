@@ -75,6 +75,27 @@ describe("theme mode and accent controller", () => {
     expect(document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content).toBe(THEME_COLORS.dark);
   });
 
+  it("persists Cyber and preserves custom accents on theme changes", () => {
+    setThemeMode("cyber");
+    expect(readThemeMode()).toBe("cyber");
+    expect(document.documentElement.dataset.theme).toBe("cyber");
+    expect(accentSwatch(ACCENTS[0], "cyber")).toBe("#1ccfe5");
+    setAccent("yellow");
+    expect(document.documentElement.style.getPropertyValue("--lav")).toBe("#ffe477");
+    setThemeMode("light");
+    expect(document.documentElement.style.getPropertyValue("--lav")).toBe("#896600");
+  });
+
+  it("keeps yellow selected when switching from day to night", () => {
+    setThemeMode("light");
+    setAccent("yellow");
+    const root = document.documentElement;
+    expect(root.style.getPropertyValue("--lav")).toBe("#896600");
+    setThemeMode("dark");
+    expect(root.dataset.accent).toBe("yellow");
+    expect(root.style.getPropertyValue("--lav")).toBe("#ffe477");
+  });
+
   it("re-calibrates active accents between dark and light pairs and tracks data-accent", () => {
     setThemeMode("dark");
     setAccent("ocean");
@@ -162,7 +183,7 @@ describe("theme mode and accent controller", () => {
     });
     expect(controller.readThemeMode()).toBe("dark");
     expect(controller.readAccent()).toBe("violet");
-    expect(THEMES.map((t) => t.id)).toEqual(["dark", "light"]);
+    expect(THEMES.map((t) => t.id)).toEqual(["dark", "light", "cyber"]);
     expect(accentSwatch(ACCENTS[0], "dark")).toBe(ACCENTS[0].dark.violet);
     expect(accentSwatch(ACCENTS[0], "light")).toBe(ACCENTS[0].light.lav);
   });

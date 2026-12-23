@@ -1,3 +1,5 @@
+import { islandDefs, setIsland, type Island } from "./islands";
+
 /**
  * The living graph: the learner's knowledge graph drawn behind every page.
  *
@@ -25,6 +27,7 @@ export type GStatus =
   | "built";
 
 export interface GNodeInput {
+  island?: Island;
   id: string;
   label: string;
   sub?: string;
@@ -220,7 +223,15 @@ export class GraphEngine {
   mount(host: HTMLElement) {
     const par = this.fitMode !== "off" ? "xMidYMid meet" : "xMidYMid slice";
     host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="${par}">
-      <defs><radialGradient id="hubG"><stop offset="0" stop-color="var(--hub-core)"/><stop offset=".4" stop-color="var(--lav)" stop-opacity=".55"/><stop offset="1" stop-color="var(--violet)" stop-opacity="0"/></radialGradient></defs>
+      <defs>${islandDefs}<radialGradient id="hubG"><stop offset="0" stop-color="var(--hub-core)"/><stop offset=".4" stop-color="var(--lav)" stop-opacity=".55"/><stop offset="1" stop-color="var(--violet)" stop-opacity="0"/></radialGradient>
+        <radialGradient id="courseLight">
+          <stop stop-color="#dcfff0"/>
+          <stop offset=".18" stop-color="#56ffaf" stop-opacity=".92"/>
+          <stop offset=".42" stop-color="#1deb89" stop-opacity=".42"/>
+          <stop offset=".72" stop-color="#0cce78" stop-opacity=".12"/>
+          <stop offset="1" stop-color="#0cce78" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
       <circle id="gCursor" r="170" fill="url(#hubG)" opacity="0"/><g id="gLinks"></g><g id="gNodes"></g></svg>`;
     this.svg = host.querySelector("svg")!;
     this.linksEl = host.querySelector("#gLinks") as SVGGElement;
@@ -377,10 +388,19 @@ export class GraphEngine {
     g.setAttribute("class", `gx ${o.kind ?? "concept"}${o.status ? " s-" + o.status : ""}`);
     g.setAttribute("transform", tf);
     g.dataset.id = o.id;
+    // Courses can become built in place. Let their status class switch on the light.
+    const star = o.kind === "course"
+      ? `<g class="course-star" aria-hidden="true" pointer-events="none" style="--phase:-${(this.nodes.length * 3.71) % 11}s">
+          <circle r="42" fill="url(#courseLight)"/>
+          <path d="M0 -19 Q1 -2 26 0 Q1 2 0 19 Q-1 2 -26 0 Q-1 -2 0 -19Z"/>
+        </g>`
+      : "";
     g.innerHTML =
+      star +
       (o.kind === "hub" ? `<circle class="glow" r="70" fill="url(#hubG)"/>` : `<circle class="halo" r="${r * 3}"/>`) +
       `<circle class="dot" r="${r}"/><text class="lbl" y="${r + 14}" text-anchor="middle"></text>` +
       (o.sub ? `<text class="lbl2" y="${r + 28}" text-anchor="middle"></text>` : "");
+    setIsland(g, o.island);
     g.querySelector(".lbl")!.textContent = o.label;
     if (o.sub) g.querySelector(".lbl2")!.textContent = o.sub;
     this.nodesEl?.appendChild(g);
@@ -483,6 +503,7 @@ export class GraphEngine {
     nodes.forEach((n) => {
       const ex = this.by.get(n.id);
       if (ex) {
+        setIsland(ex.g, n.island);
         if (n.status && n.status !== ex.status) {
           this.status(n.id, n.status);
           touched = true;

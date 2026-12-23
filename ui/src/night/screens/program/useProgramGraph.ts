@@ -15,6 +15,7 @@ export const courseNodeId = (courseId: string) => "c:" + courseId;
 export const topicNodeId = (courseId: string, topicId: string) => `t:${courseId}:${topicId}`;
 /** Keep the background readable: at most this many topics per course. */
 const MAX_SPROUT = 24;
+const STACK_FROM_TOPICS = 5;
 const short = (s: string) => (s.length > 34 ? s.slice(0, 32) + "…" : s);
 
 function sproutGraph(courseId: string, sprout: Sprout) {
@@ -54,11 +55,13 @@ export function programGraph(
 ) {
   const n = map.courses.length;
   const sub = vi ? `${n} môn` : `${n} course${n === 1 ? "" : "s"}`;
-  const nodes: GNodeInput[] = [{ id: HUB_ID, kind: "hub", label: hubLabel, sub, r: 7 }];
+  const nodes: GNodeInput[] = [{ id: HUB_ID, kind: "hub", island: "kingdom", label: hubLabel, sub, r: 7 }];
   const links: GLinkInput[] = [];
   const ids = new Set(map.courses.map((c) => c.id));
   map.courses.forEach((c) => {
-    nodes.push({ id: courseNodeId(c.id), kind: "course", label: courseName(c), sub: c.code ? short(c.title) : undefined, r: 7, status: states[c.id] ?? "needs" });
+    const count = sprouts[c.id]?.topics.length ?? 0;
+    const island = c.status === "locked" ? "lock" : count >= STACK_FROM_TOPICS ? "stack" : "open";
+    nodes.push({ id: courseNodeId(c.id), kind: "course", island, label: courseName(c), sub: c.code ? short(c.title) : undefined, r: 7, status: states[c.id] ?? "needs" });
     links.push({ source: HUB_ID, target: courseNodeId(c.id), cls: "spoke" });
   });
   map.edges.forEach((e) => {

@@ -7,8 +7,8 @@
  * all consume one canonical source of truth.
  */
 
-export type ThemeMode = "dark" | "light";
-export type AccentId = "violet" | "ocean" | "forest" | "sunset";
+export type ThemeMode = "dark" | "light" | "cyber";
+export type AccentId = "violet" | "ocean" | "forest" | "sunset" | "yellow";
 
 export interface ThemePreset {
   readonly id: ThemeMode;
@@ -66,11 +66,24 @@ export const THEMES: readonly ThemePreset[] = [
     tooltip: "Light theme",
     tooltipVi: "Giao diện sáng",
   },
+  {
+    id: "cyber",
+    label: "Cyber",
+    vi: "Cyber",
+    desc: "Orbital academy.",
+    descVi: "Học viện quỹ đạo.",
+    themeColor: "#060f24",
+    switchLabel: "Switch to Cyber theme",
+    switchLabelVi: "Chuyển sang giao diện Cyber",
+    tooltip: "Cyber theme",
+    tooltipVi: "Giao diện Cyber",
+  },
 ];
 
 export const THEME_COLORS: Readonly<Record<ThemeMode, string>> = {
   dark: THEMES[0].themeColor,
   light: THEMES[1].themeColor,
+  cyber: THEMES[2].themeColor,
 };
 
 export const ACCENTS: readonly AccentPreset[] = [
@@ -94,6 +107,13 @@ export const ACCENTS: readonly AccentPreset[] = [
     vi: "Rừng",
     dark: { lav: "#8be08f", violet: "#22a05a" },
     light: { lav: "#19753f", violet: "#145e32" },
+  },
+  {
+    id: "yellow",
+    label: "Yellow",
+    vi: "Vàng",
+    dark: { lav: "#ffe477", violet: "#ffca16" },
+    light: { lav: "#896600", violet: "#715200" },
   },
   {
     id: "sunset",
@@ -130,10 +150,11 @@ export function oppositeThemeMode(mode: ThemeMode): ThemeMode {
 
 export function accentPair(id: AccentId, mode: ThemeMode): AccentPair {
   const preset = ACCENT_BY_ID[id] ?? ACCENT_BY_ID[DEFAULT_ACCENT];
-  return preset[mode];
+  if (mode === "cyber" && preset.id === DEFAULT_ACCENT) return { lav: "#59f5ff", violet: "#1ccfe5" };
+  return preset[mode === "cyber" ? "dark" : mode];
 }
 
 /** Saturated representative swatch colour for the accent picker in the active theme mode. */
 export function accentSwatch(preset: AccentPreset, mode: ThemeMode): string {
-  return mode === "light" ? preset.light.lav : preset.dark.violet;
+  return mode === "light" ? preset.light.lav : accentPair(preset.id, mode).violet;
 }

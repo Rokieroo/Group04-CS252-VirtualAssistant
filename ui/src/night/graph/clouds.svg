@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="mist" x2="0" y2="1">
+      <stop stop-color="#fff"/><stop offset=".35" stop-color="#f3fbff"/><stop offset="1" stop-color="#aedaff" stop-opacity="0"/>
+    </linearGradient>
+    <g id="bank" fill="url(#mist)">
+      <path d="M-40 210V30Q16-20 42 40Q102 11 124 80Q165 72 182 112Q215 99 248 147Q309 123 356 186L470 210Z"/>
+      <path opacity=".72" d="M-40 210V118Q40 70 68 124Q101 96 130 138Q162 122 209 171Q269 154 318 210Z"/>
+    </g>
+  </defs>
+  <use href="#bank" transform="translate(0 102) scale(.78 .66)" opacity=".5"/>
+  <use href="#bank" transform="translate(1440 30) scale(-.96 .9)" opacity=".55"/>
+  <use href="#bank" transform="translate(0 625) scale(1.65 2.3)"/>
+  <use href="#bank" transform="translate(1440 560) scale(-1.25 2.5)"/>
+  <use href="#bank" transform="translate(1440 738) scale(-2 1.7)"/>
+</svg>

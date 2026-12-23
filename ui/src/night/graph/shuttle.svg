@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 80">
+  <defs>
+    <linearGradient id="jet">
+      <stop stop-color="#218bff" stop-opacity="0"/>
+      <stop offset=".8" stop-color="#36edff"/><stop offset="1" stop-color="#fff"/>
+    </linearGradient>
+    <linearGradient id="metal" x2="0" y2="1">
+      <stop stop-color="#f6ffff"/><stop offset=".6" stop-color="#97baff"/><stop offset="1" stop-color="#5368aa"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#jet)" d="M0 31l91-4v9ZM10 49l81-5v9Z"/>
+  <g stroke="#071338" stroke-width="2" stroke-linejoin="round">
+    <path fill="#617cb4" d="M113 35L66 4l22 1 55 29v12L88 75H66l47-30Z"/>
+    <path fill="url(#metal)" d="M82 23h28l23 11v12l-23 11H82l-5-8 9-9-9-9Z"/>
+    <path fill="url(#metal)" d="M85 40l30-13q33 0 60 13-27 13-60 13Z"/>
+    <path fill="#18faff" d="M123 40l10-7 20 7-20 7Z"/>
+  </g>
+  <path stroke="#5cffff" stroke-width="4" d="M79 27v8m0 10v8"/>
+  <path stroke="#ff69cc" stroke-width="3" d="M73 8l12 1m-12 62 12-1"/>
+  <path stroke="#fff" stroke-width="2" d="M97 40h19"/>
+</svg>

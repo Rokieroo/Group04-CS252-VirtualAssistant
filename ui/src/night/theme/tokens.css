@@ -180,3 +180,85 @@
 
   color-scheme: light;
 }
+
+:root[data-theme="cyber"] {
+  /* 1. Canvas & elevation surfaces */
+  --bg: #060f24;
+  --bg2: #0a1831;
+  --glass: rgb(10 27 53 / .84);
+  --glass2: rgb(17 39 69 / .9);
+  --surface-solid: #0e203e;
+  --surface-rail: rgb(6 15 36 / .88);
+  --surface-panel: rgb(9 24 48 / .96);
+  --surface-menu: #0e203e;
+  --surface-card-soft: rgb(15 34 65 / .68);
+  --surface-header: #0a1933;
+  --surface-input: rgb(255 255 255 / .03);
+  --surface-subtle: rgb(255 255 255 / .03);
+  --surface-hover: rgb(255 255 255 / .06);
+  --surface-well: rgb(0 0 0 / .25);
+  --surface-avatar: #24203a;
+  --backdrop-scrim: rgb(5 4 10 / .6);
+  --scrollbar: #2a2640;
+
+  /* 2. Borders & hairlines */
+  --line: rgb(116 215 255 / .16);
+  --line2: rgb(116 215 255 / .29);
+  --line-hover: rgb(255 255 255 / .25);
+
+  /* 3. Typography & ink */
+  --text: #f2faff;
+  --muted: #acc9e9;
+  --faint: #89a6c7;
+  --excerpt: #cfc9ec;
+
+  /* 4. Brand accent & semantic status */
+  --lav: #59f5ff;
+  --violet: #1ccfe5;
+  --teal: #5ee6c1;
+  --mint: #8be08f;
+  --amber: #f5c451;
+  --red: #ff7a8a;
+
+  /* 5. Primary pill action & toggle controls */
+  --pill: var(--lav);
+  --pill-hover: #fff;
+  --ink: #031025;
+  --switch-knob: #fff;
+  --switch-on-bg: color-mix(in srgb, var(--lav) 30%, transparent);
+  --switch-knob-shadow: 0 1px 3px rgb(0 0 0 / .35);
+
+  /* 6. Stage & progress states */
+  --locked: #3d3954;
+  --locked-stroke: #5a5574;
+  --locked-fill: #1b1828;
+  --progress: #fff;
+
+  /* 7. Tinted alert text */
+  --alert-amber-text: #f7dfa4;
+  --alert-red-text: #ffc4cc;
+  --alert-lav-text: #d7d0ff;
+  --alert-teal-text: #bff5e5;
+
+  /* 8. Elevation shadows */
+  --shadow-sm: 0 8px 24px rgb(0 0 0 / .4);
+  --shadow-md: 0 20px 50px rgb(0 0 0 / .5);
+  --shadow-lg: 0 30px 80px rgb(0 0 0 / .6);
+  --shadow-panel: -24px 0 60px rgb(0 0 0 / .35);
+
+  /* 9. Backdrop & knowledge-graph primitives */
+  --dot-grid: rgb(255 255 255 / .05);
+  --bar-track: rgb(255 255 255 / .07);
+  --graph-edge: rgb(255 255 255 / .14);
+  --graph-link: rgb(105 218 255 / .38);
+  --graph-link-spoke: rgb(83 241 255 / .55);
+  --graph-link-hl: var(--lav);
+  --graph-link-hl-calm: var(--lav);
+  --graph-dot: #93f6ff;
+  --hub-core: #fff;
+
+  /* 10. Companion scene backdrop */
+  --scene-open: radial-gradient(circle at 70% 25%, rgb(245 196 81 / .5), transparent 40%), linear-gradient(160deg, #2b1f5c, #13101f);
+
+  color-scheme: dark;
+}

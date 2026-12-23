@@ -139,6 +139,16 @@ describe("programme map → living graph", () => {
     ]);
   });
 
+  it("chooses island art by topic count and gives actual locks priority over length", () => {
+    const states = { p1: "built", p2: "built" } as const;
+    const long = { topics: Array.from({ length: 5 }, (_, i) => ({ id: String(i), title: "Topic" })), links: [] };
+    const courses = map.courses.map((c) => c.id === "p2" ? { ...c, status: "locked" as const } : c);
+    const { nodes } = programGraph({ ...map, courses }, states, { p1: long, p2: long }, "P");
+    expect(nodes.slice(0, 3).map((n) => n.island)).toEqual(["kingdom", "stack", "lock"]);
+    const short = { ...long, topics: long.topics.slice(0, 4) };
+    expect(programGraph(map, states, { p1: short }, "P").nodes[1].island).toBe("open");
+  });
+
   it("sprouts the topics of mapped courses only", () => {
     const sprout = { topics: [{ id: "t1", title: "Loops" }, { id: "t2", title: "Recursion" }], links: [{ parent: "t1", child: "t2" }] };
     const { nodes, links } = programGraph(map, { p1: "built", p2: "needs" }, { p1: sprout, p2: sprout }, "P");

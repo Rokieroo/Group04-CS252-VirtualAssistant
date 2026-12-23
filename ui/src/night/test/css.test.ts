@@ -113,6 +113,8 @@ it("keeps 1:1 semantic token parity between dark and light themes and stays sync
   // Every non-default theme declared in THEMES must have a matching token block in tokens.css.
   for (const preset of THEMES) {
     if (preset.id === "dark") continue;
+    const block = tokens().split(`:root[data-theme="${preset.id}"] {`)[1]?.split("}")[0];
+    expect([...parseTokenMap(block ?? "").keys()].sort()).toEqual(darkColorKeys);
     expect(tokens(), `missing :root[data-theme="${preset.id}"]`).toContain(`:root[data-theme="${preset.id}"]`);
   }
 });

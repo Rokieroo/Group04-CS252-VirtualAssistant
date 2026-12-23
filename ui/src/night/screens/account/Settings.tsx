@@ -418,8 +418,8 @@ export default function Settings() {
                   type="button"
                   className="swatch"
                   aria-pressed={accent === a.id}
-                  aria-label={t(a.label, a.vi)}
-                  title={t(a.label, a.vi)}
+                  aria-label={theme === "cyber" && a.id === "violet" ? t("Cyan", "Xanh lơ") : t(a.label, a.vi)}
+                  title={theme === "cyber" && a.id === "violet" ? t("Cyan", "Xanh lơ") : t(a.label, a.vi)}
                   style={{ ["--sw" as string]: accentSwatch(a, theme) }}
                   onClick={() => setAccent(a.id)}
                 />
