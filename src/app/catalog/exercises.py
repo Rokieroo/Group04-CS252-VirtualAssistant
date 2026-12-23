@@ -19,12 +19,14 @@ from uuid import NAMESPACE_URL, uuid5
 
 from sqlalchemy import bindparam, text
 
+# Line starts below skip spaces only, never line breaks: "^\s*" would rescan every blank
+# line of a run from each of them.
 # A numbered question at the start of a line: "Câu 1", "Câu 1:Tính", "Bài tập 2.3:",
 # "Exercise 4", "Q1.", "1/", "1a)", "2.". Lettered parts ("a)", "b.") stay inside
 # the question they belong to. Decimals ("1.5"), fractions ("2/3"), dates ("1/12/2026"),
 # and prose ("Q1 revenue") are excluded.
 NUMBER = re.compile(
-    r"(?im)^\s*("
+    r"(?im)^[^\S\n]*("
     r"(?:câu|bài(?:\s+tập)?|exercise|problem|question)\s*\d+(?:\.\d+)*[a-z]?(?:[:)/]|\.(?!\d)|(?=\s))"
     r"|q\.?\s*\d+(?:\.\d+)*[a-z]?(?:[:)/]|\.(?!\d))"
     r"|\d+[a-z]?(?:[.)](?=\s)|/(?=\s*[^\d\s]))"
@@ -33,16 +35,11 @@ NUMBER = re.compile(
 # Unambiguous exercise headings vs ambiguous "Questions" / "Câu hỏi" headings (which can
 # also introduce a meeting/lecture agenda).
 SECTION = re.compile(
-    r"(?im)^\s*(?:exercises|problems|bài tập|đề thi|đề kiểm tra"
-    r"|bài kiểm tra|(?:mid-?term|final)?\s*exam|quiz)\b[^\n]{0,60}$"
+    r"(?im)^[^\S\n]*(?:exercises|problems|bài tập|đề thi|đề kiểm tra"
+    r"|bài kiểm tra|(?:mid-?term|final)?[^\S\n]*exam|quiz)\b[^\n]{0,60}$"
 )
 _AMBIGUOUS_SECTION = re.compile(
-    r"(?im)^\s*(?:questions|câu hỏi)\b[^\n]{0,60}$"
-)
-_NON_EXERCISE_HEADING = re.compile(
-    r"(?im)^\s*(?:agenda|outline|schedule|topics|contents|table of contents|announcements"
-    r"|summary|references|bibliography|overview|objectives|logistics"
-    r"|lịch trình|nội dung|mục lục|tổng quan|tài liệu tham khảo|thông báo)\b[^\n]{0,40}:?\s*$"
+    r"(?im)^[^\S\n]*(?:questions|câu hỏi)\b[^\n]{0,60}$"
 )
 _EXERCISE_CUE = re.compile(
     r"(?i)(?:[=∑∫^]|<=|>=|\bO\s*\(|\bf\s*\()"
@@ -51,11 +48,12 @@ _EXERCISE_CUE = re.compile(
     r"|trace|convert|state|verify|derive|sketch|give|name|choose|select|what|which|why|how"
     r"|when|where|tính|giải|tìm|chứng minh|chứng tỏ|giải thích|mô tả|so sánh|phân tích"
     r"|trình bày|viết|cài đặt|thiết kế|xác định|đánh giá|cho|hãy|nêu|chọn|lập"
-    r"|vì sao|tại sao|như thế nào|là gì)\b"
+    r"|vì sao|tại sao|như thế nào|là gì|draw|distinguish|justify|summari[sz]e"
+    r"|vẽ|phân biệt|liệt kê|kể tên|định nghĩa|phát biểu|biểu diễn|sắp xếp|xây dựng|áp dụng)\b"
 )
-ANSWER = re.compile(r"(?im)^\s*(?:answer|đáp án|solution|lời giải)\s*[:.]\s*")
+ANSWER = re.compile(r"(?im)^[^\S\n]*(?:answer|đáp án|solution|lời giải)\s*[:.]\s*")
 # The answer key printed after the questions, under a heading of its own.
-KEY = re.compile(r"(?im)^\s*(?:bảng\s+)?(?:đáp án|answer key|answers)\s*:?\s*$")
+KEY = re.compile(r"(?im)^[^\S\n]*(?:bảng\s+)?(?:đáp án|answer key|answers)\s*:?\s*$")
 # One key entry: "1. B", "Câu 2: C", "3) 12", "1a | True"; several may share a line.
 KEY_ENTRY = re.compile(
     r"(?i)(?:^|(?<=\s)|(?<=\|))(?:câu\s*)?(\d+(?:\.\d+)*[a-z]?)\s*[.:)|\-–]\s*"
@@ -69,8 +67,7 @@ LABEL = re.compile(r"(?i)\d+(?:\.\d+)*[a-z]?")
 FURNITURE = re.compile(
     r"(?i)^\s*(?:(?:trang|page)\s+\d+(?:\s*(?:/|of|trên)\s*\d+)?|-\s*\d+\s*-|\d+\s*/\s*\d+)\s*$"
 )
-CHOICE = re.compile(r"(?m)^\s*[A-H][.)]\s+")
-_CHOICE_CANDIDATE = re.compile(r"(?m)(?:^\s*|(?<=\s))([A-H])[.)]\s+")
+_CHOICE_CANDIDATE = re.compile(r"(?m)(?:^[^\S\n]*|(?<=\s))([A-H])[.)]\s+")
 PROOF = re.compile(r"(?i)\b(?:prove|show that|chứng minh)\b")
 CODE = re.compile(
     r"(?i)\b(?:write|implement|viết|cài đặt)\b.{0,30}\b(?:program|function|code|"
@@ -135,7 +132,11 @@ def quote_hash(prompt, choices=(), answer=None):
 
 
 def exact(item, source_text):
-    text = collapse(source_text)
+    return _quoted(item, collapse(source_text))
+
+
+def _quoted(item, text):
+    """:func:`exact` for a source already collapsed: a whole file is collapsed only once."""
     parts = [item.get("prompt"), *(item.get("choices") or []), item.get("answer")]
     return bool(item.get("prompt")) and all(
         isinstance(p, str) and collapse(p) in text for p in parts if p is not None
@@ -213,74 +214,38 @@ def _key_section(source_text):
     return len(source_text), {}
 
 
-def _find_choice_marks(block: str) -> list[re.Match[str]]:
-    """Locate sequential A..H choices, either one per line or inline on the same line."""
-    candidates = list(_CHOICE_CANDIDATE.finditer(block))
-    if not candidates:
-        return []
+def _find_choice_marks(block):
+    """The A, B, C... marks of a block's choices: one per line, inline, or a mix of both."""
+    marks = defaultdict(list)
+    for mark in _CHOICE_CANDIDATE.finditer(block):
+        marks[mark.group(1)].append(mark)
 
-    def _is_line_start(match: re.Match[str]) -> bool:
-        line_start = block.rfind("\n", 0, match.start()) + 1
-        return not block[line_start : match.start()].strip()
+    def before(mark):
+        return block[max(0, mark.start(1) - 2) : mark.start(1)]
 
-    def _valid_inline_a_boundary(match: re.Match[str]) -> bool:
-        if _is_line_start(match):
-            return True
-        prefix = block[: match.start()]
-        if prefix.endswith(("\t", "  ")):
-            return True
-        stripped = prefix.rstrip(" \t")
-        return stripped.endswith(("?", ":", "\n"))
+    def set_apart(mark):  # at a line start, or after a tab or a wide gap
+        gap = before(mark)
+        return gap.isspace() or gap[-1:] in ("", "\n", "\t")
 
-    def _is_strong_boundary(match: re.Match[str]) -> bool:
-        if _is_line_start(match):
-            return True
-        prefix = block[: match.start()]
-        return prefix.endswith(("\t", "  "))
-
-    best: list[re.Match[str]] = []
-    for idx, start in enumerate(candidates):
-        if start.group(1) != "A" or not _valid_inline_a_boundary(start):
+    best = []
+    for start in marks["A"]:
+        if not set_apart(start) and before(start)[0] not in "?:":
             continue
         run = [start]
-        expected_ord = ord("B")
-        for nxt in candidates[idx + 1 :]:
-            if nxt.group(1) != chr(expected_ord):
-                continue
-            # Prefer a strong boundary (line-start or 2+ spaces/tab) when already
-            # on a multi-line run, otherwise accept single-space inline choices too.
-            same_line = "\n" not in block[run[-1].end() : nxt.start()]
-            if same_line or _is_strong_boundary(nxt):
-                run.append(nxt)
-                expected_ord += 1
-                if expected_ord > ord("H"):
-                    break
+        for letter in "BCDEFGH":
+            later = [mark for mark in marks[letter] if mark.start() >= run[-1].end()]
+            # The initial in "A. J. B. Smith" never wins over a "B." that is set apart.
+            following = next(filter(set_apart, later), None) or next(
+                (m for m in later if "\n" not in block[run[-1].end() : m.start(1)]), None
+            )
+            if following is None:
+                break
+            run.append(following)
         if len(run) >= 2 and len(run) > len(best):
             best = run
-            if _is_line_start(start):
+            if set_apart(start):
                 break
     return best
-
-
-def _looks_like_exercise_block(prompt: str, choices: list[str], answer: str | None) -> bool:
-    if "?" in prompt or len(choices) >= 2 or answer is not None:
-        return True
-    return bool(_EXERCISE_CUE.search(prompt))
-
-
-def _heading_state(body: str, pos: int) -> str:
-    """Return ``'strong'``, ``'ambiguous'``, or ``'none'`` for the heading governing ``pos``."""
-    events: list[tuple[int, str]] = []
-    for match in SECTION.finditer(body, 0, pos):
-        events.append((match.start(), "strong"))
-    for match in _AMBIGUOUS_SECTION.finditer(body, 0, pos):
-        events.append((match.start(), "ambiguous"))
-    for match in _NON_EXERCISE_HEADING.finditer(body, 0, pos):
-        events.append((match.start(), "none"))
-    if not events:
-        return "none"
-    events.sort(key=lambda item: item[0])
-    return events[-1][1]
 
 
 def extract_numbered(source_text):
@@ -288,7 +253,12 @@ def extract_numbered(source_text):
     source_text = unicodedata.normalize("NFC", source_text)
     body_end, key = _key_section(source_text)
     body = source_text[:body_end]
+    collapsed = collapse(source_text)
     matches = list(NUMBER.finditer(body))
+    # With "Câu 1" questions in the file, the key answers those: a bare "1." it also
+    # matches is a chapter heading, not a question.
+    labelled = any(not match.group(1)[0].isdigit() for match in matches)
+    strong, ambiguous = SECTION.search(body), _AMBIGUOUS_SECTION.search(body)
     result = []
     for index, match in enumerate(matches):
         end = matches[index + 1].start() if index + 1 < len(matches) else len(body)
@@ -301,7 +271,7 @@ def extract_numbered(source_text):
         choice_marks = _find_choice_marks(block)
         inline_single_line = bool(
             choice_marks
-            and "\n" not in block[choice_marks[0].start() : choice_marks[-1].end()]
+            and "\n" not in block[choice_marks[0].start(1) : choice_marks[-1].end()]
         )
         choices = []
         for i, m in enumerate(choice_marks):
@@ -315,14 +285,21 @@ def extract_numbered(source_text):
             choices.append(block[m.end() : choice_end].strip())
         prompt = block[: choice_marks[0].start()].strip() if choice_marks else block
         location = match.group(1).strip()
+        asks = "?" in block or len(choices) >= 2 or answer is not None
         if answer is None:
             answer = key.get(LABEL.search(location).group().lower())
-        if match.group(1)[0].isdigit():
-            state = _heading_state(body, match.start())
-            if state == "none" and not ("?" in block or len(choices) >= 2 or answer is not None):
-                continue
-            if state == "ambiguous" and not _looks_like_exercise_block(prompt, choices, answer):
-                continue
+            asks = asks or (answer is not None and not labelled)
+        if (
+            match.group(1)[0].isdigit()
+            and not asks
+            and not (strong and strong.start() < match.start())
+            and not (
+                ambiguous
+                and ambiguous.start() < match.start()
+                and _EXERCISE_CUE.search(prompt)
+            )
+        ):
+            continue
         item = {
             **classify(prompt, choices, answer),
             "prompt": prompt,
@@ -333,7 +310,7 @@ def extract_numbered(source_text):
             "quote_start": match.start(1),
             "quote_end": match.end() + len(body[match.end() : end].rstrip()),
         }
-        if prompt and exact(item, source_text):
+        if prompt and _quoted(item, collapsed):
             item["quote_hash"] = quote_hash(prompt, choices, answer)
             result.append(item)
     return result
@@ -416,7 +393,8 @@ def store_private(db, course_id, file_name, owner_id):
     """Quote every numbered exercise of one file of the owner's material.
 
     Model-free and idempotent: an exercise's ID comes from its page and its words, so
-    a rerun inserts only what is new and keeps what the learner removed on review.
+    a rerun inserts only what is new and keeps what the learner removed on review. A
+    question an older parser misread is corrected in its own row, attempts kept (#634).
     """
     owner = db.scalar(text("SELECT owner_id FROM courses WHERE id=:id"), {"id": course_id})
     if owner != owner_id:
@@ -432,25 +410,31 @@ def store_private(db, course_id, file_name, owner_id):
     if not items:
         return []
 
-    candidates = []
+    # (page, where the question starts) -> its row. The page's text never changes under
+    # its ID (a new upload makes new pages), so the same place is the same question.
+    stored = {}
+    lookup_stmt = text(
+        "SELECT id, source_id, quote_start, quote_hash FROM exercises "
+        "WHERE origin='user_material' AND source_id IN :ids"
+    ).bindparams(bindparam("ids", expanding=True))
+    page_ids = [page["id"] for page in pages]
+    for start in range(0, len(page_ids), 500):
+        for row in db.execute(lookup_stmt, {"ids": page_ids[start : start + 500]}):
+            stored[row.source_id, row.quote_start] = row
+    existing = {row.id for row in stored.values()}
+
+    page_hashes = {}
+    insert_rows, corrected_rows, candidates = [], [], []
     for item in items:
         page = pages[item["page"] - 1]
         identifier = str(uuid5(NAMESPACE_URL, page["id"] + ":" + item["quote_hash"]))
+        choices = json.dumps(item["choices"], ensure_ascii=False)
+        old = stored.get((page["id"], item["quote_start"]))
+        if old is not None and (old.quote_hash == item["quote_hash"] or identifier not in existing):
+            identifier = old.id
+            if old.quote_hash != item["quote_hash"]:
+                corrected_rows.append({**item, "id": identifier, "choices": choices})
         candidates.append((identifier, page, item))
-    candidate_ids = list({identifier for identifier, _, _ in candidates})
-
-    lookup_stmt = text("SELECT id FROM exercises WHERE id IN :ids").bindparams(
-        bindparam("ids", expanding=True)
-    )
-    existing: set[str] = set()
-    for start in range(0, len(candidate_ids), 500):
-        existing.update(
-            db.scalars(lookup_stmt, {"ids": candidate_ids[start : start + 500]})
-        )
-
-    page_hashes = {}
-    insert_rows = []
-    for identifier, page, item in candidates:
         if identifier in existing:
             continue
         existing.add(identifier)
@@ -464,10 +448,19 @@ def store_private(db, course_id, file_name, owner_id):
                 "page": page["page"],
                 "owner_id": owner_id,
                 "source_hash": page_hashes[page["id"]],
-                "choices": json.dumps(item["choices"], ensure_ascii=False),
+                "choices": choices,
             }
         )
 
+    if corrected_rows:
+        db.execute(
+            text(
+                "UPDATE exercises SET type=:type, prompt=:prompt, choices=:choices, answer=:answer, "
+                "location=:location, quote_hash=:quote_hash, quote_end=:quote_end, "
+                "difficulty=:difficulty, bloom_level=:bloom_level WHERE id=:id"
+            ),
+            corrected_rows,
+        )
     if insert_rows:
         db.execute(
             text(

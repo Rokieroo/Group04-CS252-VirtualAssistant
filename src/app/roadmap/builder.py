@@ -536,10 +536,12 @@ def _resolve_bidirectional_edges(
     return [e for e in edges if (e.parent, e.child) not in dropped]
 
 
-def _drop_strict_cycles(edges: list[Edge], slugs: list[str]) -> list[Edge]:
+def _drop_strict_cycles(
+    edges: list[Edge], slugs: list[str], *, min_confidence: float = STRICT_CONFIDENCE
+) -> list[Edge]:
     """Remove lowest-confidence edges from any cycle among enforced strict edges."""
-    enforced = [e for e in edges if e.kind == "strict" and e.confidence >= STRICT_CONFIDENCE]
-    other = [e for e in edges if not (e.kind == "strict" and e.confidence >= STRICT_CONFIDENCE)]
+    enforced = [e for e in edges if e.kind == "strict" and e.confidence >= min_confidence]
+    other = [e for e in edges if not (e.kind == "strict" and e.confidence >= min_confidence)]
     remaining = list(enforced)
     for _ in range(len(remaining) + 1):
         cycle_edges = find_cycles(slugs, remaining)
@@ -855,13 +857,16 @@ def allocate_linked_durations(
         milestones=milestone_specs,
         review_bonus=review_bonus,
     )
+    if budget > 0:
+        for idx, spec in enumerate(linked_specs):
+            if spec.kind == "topic" and idx not in explicit_indices:
+                durations[spec.id] = max(15, durations.get(spec.id, spec.duration_minutes or 60))
     durations = within_term(durations, credits)
     updated: list[NodeSpec] = []
     for idx, spec in enumerate(linked_specs):
         if spec.kind == "topic" and idx not in explicit_indices:
             allocated = durations.get(spec.id, spec.duration_minutes or 60)
-            minutes = max(15, allocated) if budget > 0 else allocated
-            updated.append(replace(spec, duration_minutes=minutes))
+            updated.append(replace(spec, duration_minutes=allocated))
         else:
             updated.append(spec)
     return updated

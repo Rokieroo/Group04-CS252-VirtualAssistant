@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import threading
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import datetime
 from uuid import uuid4
@@ -19,6 +19,7 @@ from app.formative import (
     grade_formative_answer,
     normalize_question_level,
 )
+from app.formative.grading import needs_model_grading
 from app.llm import LLMClient, can_invoke_llm, is_live_client
 from app.materials import REVIEW
 from app.planner.fsrs import schedule_card_review
@@ -43,6 +44,7 @@ from .catalog_repository import node_sources
 from .exercise_repository import checkpoint_exercise_ids
 from .material_repository import REJECTED
 from .models import (
+    NODE_TASK_ORDER,
     Course,
     FormativeAssessment,
     NodeStatusEvent,
@@ -152,10 +154,12 @@ def stage_task_statuses(db, user_id: str, node_ids: list[str]) -> dict[str, str]
         return {}
     return dict(
         db.execute(
-            select(Task.roadmap_node_id, Task.status).where(
+            select(Task.roadmap_node_id, Task.status)
+            .where(
                 Task.owner_id == user_id,
                 Task.roadmap_node_id.in_(node_ids),
             )
+            .order_by(*NODE_TASK_ORDER)
         ).all()
     )
 
@@ -707,11 +711,13 @@ def submit_stage_assessment(
     now: datetime,
     *,
     llm: LLMClient | None = None,
+    allow_model: Callable[[int], bool] | None = None,
 ) -> dict:
     """Grade stage quiz, update FSRS + gating state, unlock dependents, recommend level.
 
     Any optional live-LLM short_answer grading runs outside ``_stage_write_lock`` so no
-    database lock is held during network calls.
+    database lock is held during network calls. ``allow_model`` is told how many answers
+    need the model; when it returns False the offline rules grade them (#625).
     """
     precomputed_grades: dict[tuple[str, str], bool] = {}
     if llm is not None and can_invoke_llm(llm) and is_live_client(llm):
@@ -736,8 +742,11 @@ def submit_stage_assessment(
             for q in short_questions
             if q.id in answer_map
         ]
+        short_specs = [spec for spec in short_specs if needs_model_grading(*spec[1:])]
         if short_specs:
             db.rollback()
+            if allow_model is not None and not allow_model(len(short_specs)):
+                short_specs = []
             for qid, ans_text, exp_text, quote_text in short_specs:
                 precomputed_grades[(qid, ans_text)] = grade_formative_answer(
                     "short_answer",

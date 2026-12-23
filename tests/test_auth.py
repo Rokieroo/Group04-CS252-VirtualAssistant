@@ -218,6 +218,27 @@ def test_girlfriend_mode_needs_a_verified_adult_university_account(client, app, 
     assert reply.status_code == 200
 
 
+def test_register_requires_consent_when_turning_18_this_year(client, clock):
+    year = clock[0].year
+    blocked = client.post(
+        "/api/v1/auth/register",
+        json=body(email="turn18@example.com", birth_year=year - 18, parental_consent=False),
+    )
+    assert blocked.status_code == 422
+
+    allowed_with_consent = client.post(
+        "/api/v1/auth/register",
+        json=body(email="turn18ok@example.com", birth_year=year - 18, parental_consent=True),
+    )
+    assert allowed_with_consent.status_code == 201
+
+    allowed_adult = client.post(
+        "/api/v1/auth/register",
+        json=body(email="adult19@example.com", birth_year=year - 19, parental_consent=False),
+    )
+    assert allowed_adult.status_code == 201
+
+
 def test_companion_off_and_chat_rate_limit(client, clock):
     headers = auth(register(client)["access_token"])
     for _ in range(10):

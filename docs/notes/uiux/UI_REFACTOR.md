@@ -1,5 +1,7 @@
 # S3–S5 redesign and refactor
 
+> **Historical.** This describes the Classic UI, which was removed in #636. For the current UI, see [ui/README.md](../../../ui/README.md).
+
 The default entry is now CoreApp. Previously a normal `pnpm dev` opened the old demo; it is still available with `VITE_BACKEND_MODE=legacy-demo`.
 
 Run `ui/start-preview.ps1` to serve this checkout at http://127.0.0.1:5173. Stop an existing Vite process first if that port is occupied. The strict port option prevents silently opening a different port.
@@ -25,6 +27,6 @@ The original gradient-picker work is preserved in the pushed `old/gradient-picke
 
 ## Verification and limits
 
-Issue #56 now connects PDF/DOCX/text upload, four-section editing, source citations, validation and confirmation to the backend. All reviewed fields are persisted in the existing syllabus raw_text JSON snapshot, with outcomes and assessments also stored in their normalized fields. See [issue #56 verification](ISSUE_56.md) and [run instructions](../../../ui/README.md#real-syllabus-upload-and-review-56).
+Issue #56 now connects PDF/DOCX/text upload, four-section editing, source citations, validation and confirmation to the backend. All reviewed fields are persisted in the existing syllabus raw_text JSON snapshot, with outcomes and assessments also stored in their normalized fields. See [issue #56 verification](ISSUE_56.md) and [run instructions](../../../ui/README.md#run-against-the-real-backend).
 
 Default mode remains a labelled sample preview. Setup state does not automatically restore after reload. Roadmap prerequisite edits remain session-only and the live backend regenerates its roadmap on approval; these #57 limitations are not resolved by #56. S8 remains the existing empty Library page.

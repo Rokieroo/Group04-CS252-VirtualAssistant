@@ -429,5 +429,5 @@ def infer_prerequisites(
 
     tie_weeks = {slug: week_sort_key(w) for slug, w in weeks.items()}
     edges = _resolve_bidirectional_edges(edges, tie_weeks, order)
-    edges = _drop_strict_cycles(edges, list(weeks))
+    edges = _drop_strict_cycles(edges, list(weeks), min_confidence=min_confidence)
     return remove_transitive_edges(edges, min_confidence=min_confidence)

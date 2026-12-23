@@ -343,7 +343,7 @@ describe("Program screen", () => {
         }
         if (m === "POST" && p === "/courses/crs_a/sources" && b instanceof FormData) {
           uploads.push({ kind: b.get("kind"), material_kind: b.get("material_kind") });
-          return Response.json({ file_name: "Chapter 1.pdf", pages: 2, status: "processed", material_kind: "slides" }, { status: 201 });
+          return Response.json({ file_name: "Chapter 1.pdf", pages: 2, status: "processed", material_kind: "slides", warning: "unreadable_pages", unreadable_pages: [2] }, { status: 201 });
         }
         return base(m, p);
       },
@@ -356,6 +356,7 @@ describe("Program screen", () => {
     await waitFor(() => expect(uploads).toHaveLength(1));
     expect(uploads[0]).toEqual({ kind: null, material_kind: "slides" });
     await waitFor(() => expect(within(card("A101")).getByText("Chapter 1.pdf")).toBeTruthy());
+    expect((await within(card("A101")).findByRole("alert")).textContent).toContain("Chapter 1.pdf (p.2)"); // #634
   });
 
   it("accepts .txt in the bulk dropzone and maps unsupported .md uploads to a readable error (Bug 6)", async () => {

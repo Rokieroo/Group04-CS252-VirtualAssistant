@@ -732,6 +732,18 @@
               }
             }
           },
+          "429": {
+            "description": "Concept proposal rate limit reached",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -1569,6 +1581,18 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RoadmapOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Roadmap generation rate limit reached",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -4735,6 +4759,18 @@
               }
             }
           },
+          "429": {
+            "description": "Ask rate limit reached",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -5591,6 +5627,18 @@
               }
             }
           },
+          "429": {
+            "description": "Diagnostic start rate limit reached",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1.0
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -5907,6 +5955,18 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StageAssessmentOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Assessment generation rate limit reached",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -7899,6 +7959,7 @@
               "$ref": "#/components/schemas/AnswerSubmitIn"
             },
             "type": "array",
+            "maxItems": 50,
             "title": "Answers"
           }
         },
@@ -13352,6 +13413,7 @@
               "$ref": "#/components/schemas/ProgramImportCourseIn"
             },
             "type": "array",
+            "maxItems": 500,
             "title": "Courses"
           },
           "edges": {
@@ -13359,6 +13421,7 @@
               "$ref": "#/components/schemas/ProgramImportEdgeIn"
             },
             "type": "array",
+            "maxItems": 2000,
             "title": "Edges"
           },
           "auto_link_prereqs": {

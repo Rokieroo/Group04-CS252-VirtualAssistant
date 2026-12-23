@@ -1,4 +1,3 @@
-import { previewRoadmap } from "./core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BackendError } from "./backend";
 import {
@@ -460,14 +459,13 @@ it("keeps a legacy plain-text syllabus editable without inventing review fields"
   expect(validateDraft(result).some((w) => w.blocking)).toBe(true);
 });
 
-it("keeps a structured hidden topic out of the preview", async () => {
+it("keeps a structured topic's hidden flag and source page", async () => {
   const topic = { title: "Hidden topic", origin: "syllabus", hidden: true, source_page: 2 };
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply({ ...preview, parsed: {
     ...preview.parsed, weeks: [{ week: 1, topics: [topic, "Visible topic"] }],
   }})));
   const draft = await uploadSyllabus("Parsed text");
   expect(draft.weeks[0].topic_details?.[0]).toMatchObject({ hidden: true, source_page: 2 });
-  expect(previewRoadmap(draft).nodes.map(n => n.title)).not.toContain(topic.title);
 });
 
 it("keeps a parallel topic_details hidden flag for an object topic", async () => {
@@ -674,4 +672,14 @@ describe("assessment weight edge cases and syllabus_too_long (bugs 4 & 6)", () =
     expect(restored.assessments.map((a) => a.weight)).toEqual([100, 0, undefined]);
     expect(validateDraft(restored).filter((w) => w.blocking)).toEqual([]);
   });
+});
+
+it("round-trips topic names, origins and hidden flags in confirmed syllabus metadata", () => {
+  const week = { week: 1, topics: ["Trees, heaps", "Trees, heaps"], topic_details: [
+    { origin: "syllabus" as const, source_page: 3, hidden: true }, { origin: "user_custom" as const },
+  ] };
+  const { parsed } = confirmationPayload({ ...draft, weeks: [week] });
+  const saved = restoreSavedSyllabus({ id: "s", syllabus_id: "s", course_id: "c", created_at: "",
+    raw_text: JSON.stringify(parsed), learning_outcomes: [], assessments: [] });
+  expect(saved.weeks).toEqual([week]);
 });

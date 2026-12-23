@@ -1,5 +1,5 @@
 /**
- * AI roadmap proposals (port of the classic CourseWorkspaceView ProposalReview): request
+ * AI roadmap proposals: request
  * suggestions, Accept / Skip / Edit / Ask Mina per change, apply the accepted ones. An Apply
  * whose reply was lost keeps its request (same idempotency key) so "Retry apply" can never
  * apply the changes twice (PR #402).
