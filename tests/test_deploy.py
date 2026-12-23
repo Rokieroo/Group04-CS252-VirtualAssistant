@@ -48,24 +48,26 @@ def test_api_migrates_by_default(tmp_path):
     assert "alembic_version" in inspect(create_engine(url)).get_table_names()
 
 
-def test_instances_starting_together_migrate_one_at_a_time(database_url):
+def test_instances_starting_together_migrate_one_at_a_time(database_url, tmp_path):
     """Runs where PATHLY_TEST_DATABASE_URL is set, as in CI's PostgreSQL job (#637)."""
     if not database_url.startswith("postgresql"):
         pytest.skip("SQLite has no advisory locks")
-    # Separate processes, as in a deploy: Alembic keeps its context in module globals.
-    instances = [
-        subprocess.Popen(
-            [sys.executable, "-m", "alembic", "upgrade", "head"],
-            cwd=ROOT,
-            env=os.environ | {"DATABASE_URL": database_url},
-            stderr=subprocess.PIPE,
-            text=True,
-        )
-        for _ in range(3)
-    ]
-    for instance in instances:
-        _, errors = instance.communicate(timeout=300)
-        assert instance.returncode == 0, errors
+    # Separate processes, as in a deploy: Alembic keeps its context in module globals. They log
+    # to files: the one that holds the lock would wait for ever on a full pipe nobody reads.
+    logs = [tmp_path / f"{number}.log" for number in range(3)]
+    instances = []
+    for log in logs:
+        with log.open("w") as errors:
+            instances.append(
+                subprocess.Popen(
+                    [sys.executable, "-m", "alembic", "upgrade", "head"],
+                    cwd=ROOT,
+                    env=os.environ | {"DATABASE_URL": database_url},
+                    stderr=errors,
+                )
+            )
+    for instance, log in zip(instances, logs, strict=True):
+        assert instance.wait(timeout=300) == 0, log.read_text(errors="replace")
 
 
 @pytest.fixture(scope="module")
