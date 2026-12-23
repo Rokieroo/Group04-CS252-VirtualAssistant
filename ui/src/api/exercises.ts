@@ -12,6 +12,8 @@ export type ExerciseCitation = {
 
 export type ExerciseItem = {
   id: string;
+  origin?: "catalog" | "user_material";
+  location?: string;
   type: "mcq" | "numeric" | "short" | "proof" | "code";
   prompt: string | null; // null for a catalog exercise that only links to its source
   choices: string[];
@@ -21,6 +23,7 @@ export type ExerciseItem = {
 export type NodeExercisesOut = {
   node_id: string;
   count: number;
+  total?: number;
   exercises: ExerciseItem[];
 };
 
@@ -38,11 +41,11 @@ const node = (id: string) => `/roadmap-nodes/${encodeURIComponent(id)}`;
  */
 export async function fetchNodeExercises(
   nodeId: string,
-  limit = 10,
+  limit = 50,
+  offset = 0,
 ): Promise<NodeExercisesOut> {
-  return await call<NodeExercisesOut>(
-    `${node(nodeId)}/exercises?limit=${limit}`,
-  );
+  const qs = offset > 0 ? `?limit=${limit}&offset=${offset}` : `?limit=${limit}`;
+  return await call<NodeExercisesOut>(`${node(nodeId)}/exercises${qs}`);
 }
 
 /** Exercises quoted from the learner's material on a node, removed ones included. */
@@ -54,6 +57,18 @@ export async function fetchExerciseReview(
       `${node(nodeId)}/exercises:review`,
     )
   ).exercises;
+}
+
+/** Take a wrong quote out of practice, or bring it back. */
+export function reviewExercise(
+  nodeId: string,
+  exerciseId: string,
+  removed: boolean,
+): Promise<ReviewExercise> {
+  return call<ReviewExercise>(
+    `${node(nodeId)}/exercises/${encodeURIComponent(exerciseId)}/review`,
+    { method: "PUT", body: JSON.stringify({ removed }) },
+  );
 }
 
 /** The learner's own 1-4 confidence after doing a pointer's exercises (#227). */
