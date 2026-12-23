@@ -17,6 +17,7 @@ from app.formative import (
 from app.formative.claims import contradicts
 from app.formative.generator import _extract_target_phrase
 from app.formative.grading import needs_model_grading
+from app.formative.prompts import select_topic_excerpt
 from app.formative.verifier import key_disagrees_with_explanation
 from app.llm import LLMClient, LLMResult
 
@@ -243,3 +244,48 @@ def test_the_model_decides_when_there_is_one_and_the_offline_rule_when_it_fails(
     # Nothing to judge, so no request is spent.
     assert not needs_model_grading(expected, expected)
     assert not needs_model_grading("index, reads, writes, speed", expected)
+
+
+VI_STACK = (
+    "Ngăn xếp là cấu trúc vào sau ra trước.\n"
+    "Lệnh push đặt phần tử lên đỉnh ngăn xếp.\n"
+    "Lệnh pop lấy phần tử ở đỉnh ngăn xếp ra.\n"
+)
+EN_HEAP = (
+    "Binary heaps keep the smallest key at the root.\n"
+    "Inserting into binary heaps sifts the new key up.\n"
+    "An array stores binary heaps level by level.\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("topic", "before", "section", "after"),
+    [
+        pytest.param(
+            "Ngăn xếp",
+            "Mục lục: 1 Ngăn xếp 2 Hàng đợi 3 Cây nhị phân\n" + "Quy định nộp bài và trình bày mã nguồn.\n" * 40,
+            VI_STACK,
+            "",
+            id="vi-contents-line",
+        ),
+        pytest.param(
+            "Binary heaps",
+            "Contents: 1 Binary heaps 2 Tries 3 Graphs\n" + "Submission rules and code style.\n" * 50,
+            EN_HEAP,
+            "Further reading is listed on the course page.\n" * 40,
+            id="en-contents-line",
+        ),
+        pytest.param(
+            "Ngăn xếp",
+            "",
+            VI_STACK,
+            "Quy định nộp bài và trình bày mã nguồn.\n" * 40 + "Thuật toán sắp xếp chèn dần từng phần tử.\n" * 25,
+            id="vi-longer-section-sharing-one-word",
+        ),
+    ],
+)
+def test_excerpt_is_the_section_about_the_topic(topic, before, section, after):
+    page = before + section + after
+    excerpt = select_topic_excerpt(page, topic)
+    assert section.strip() in excerpt
+    assert len(excerpt) <= 1200 and excerpt in page

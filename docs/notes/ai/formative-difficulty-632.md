@@ -32,6 +32,8 @@ answers outside that topic.
 - **Basic check**. A set with fewer than two questions beyond recall is reported as `basic`, even
   when a model wrote it. Template questions are all labelled recall: PR #654 called 40% of them
   "apply", but they repeat the source.
+- **Excerpt**. For a long page the model gets the 1,200 characters with the most lines about the
+  topic. Before, one contents line such as "Mục lục: 1 Ngăn xếp" could win over the real section.
 - **Blanks**. The hidden word is found by grammar (the noun closing a phrase) instead of lists of
   verbs and adverbs.
 
