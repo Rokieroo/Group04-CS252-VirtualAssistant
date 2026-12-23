@@ -37,6 +37,7 @@ export type MaterialFile = {
   file_name: string;
   status: "attached" | "suggested";
   pages: MaterialPage[];
+  exercise_count?: number;
 };
 
 const node = (id: string) => `/roadmap-nodes/${encodeURIComponent(id)}`;

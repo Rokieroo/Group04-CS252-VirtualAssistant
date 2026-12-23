@@ -6,7 +6,8 @@ export type UploadResult = {
   file_name: string;
   pages: number;
   status: "processing" | "processed" | "error";
-  warning?: "scanned_pdf";
+  warning?: "scanned_pdf" | "unreadable_pages" | null;
+  unreadable_pages?: number[];
 };
 type Code =
   | "not_pdf"
