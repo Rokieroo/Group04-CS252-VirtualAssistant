@@ -27,18 +27,25 @@ from app.onboarding import (
     start_diagnostic_session,
 )
 from app.roadmap.graph import would_create_cycle_adjacency
+from app.roadmap.program import _filter_cycle_free_edges
 
 from .catalog_models import RoadmapEdge
 from .catalog_repository import save_node_sources, verified_catalog
+from .gating_repository import DONE_STATUSES
 from .models import (
     Course,
     CourseInfo,
-    CoursePrereq,
     DiagnosticSessionRow,
     Roadmap,
     RoadmapNode,
     User,
     utcnow,
+)
+from .program_repository import (
+    _existing_course_edges,
+    _match_course_entry,
+    _save_course_edges,
+    build_program_map,
 )
 
 _SESSION_TTL = timedelta(hours=24)
@@ -190,6 +197,9 @@ def submit_onboarding_diagnostic(
         if row.expires_at <= utcnow():
             db.rollback()
             raise HTTPException(404, "Diagnostic session not found")
+        # One learner's submits run one at a time, so a second one finds the courses the
+        # first one made: a row lock on PostgreSQL; SQLite already holds its write lock.
+        db.execute(update(User).where(User.id == user.id).values(id=User.id))
         session, profile_hours_at_start = _decode_session(row.session)
         effective_now = now or utcnow()
 
@@ -219,9 +229,18 @@ def submit_onboarding_diagnostic(
         level_label = "k12" if session.track == "k12_vn" else "university"
         lang = session.language or resolve_goal_language(session.track, session.goal_text)
 
+        # Later rows win in the indexes: among copies, a visible course, then the oldest.
+        owned = db.scalars(
+            select(Course)
+            .where(Course.owner_id == user.id)
+            .order_by(Course.hidden.desc(), Course.created_at.desc(), Course.id.desc())
+        ).all()
+        by_code = {c.code.strip().casefold(): c for c in owned if (c.code or "").strip()}
+        by_title = {c.title.strip().casefold(): c for c in owned}
+
         id_remap: dict[str, str] = {}
-        rm_remap: dict[str, str] = {}
-        next_node_by_course: dict[str, str] = {}
+        up_next_by_entry: dict[str, dict[str, str]] = {}
+        kept: set[str] = set()  # reused courses whose own roadmap and progress stay
         created_bundles: list[tuple[Course, Roadmap, list[RoadmapNode]]] = []
 
         for entry in program_map["courses"]:
@@ -230,36 +249,58 @@ def submit_onboarding_diagnostic(
             wrong_choice_topics = {
                 str(t).casefold().strip() for t in entry.get("wrong_choice_topics", ())
             }
-            course = Course(
-                owner_id=user.id,
-                title=entry["title"],
-                code=entry.get("code") or None,
-                origin=entry.get("origin") or "curriculum_seed",
-                level=level_label,
-                language=lang,
-            )
-            db.add(course)
-            db.flush()
-
-            raw_credits = fw_node.get("credits")
-            credits_val = (
-                float(raw_credits)
-                if isinstance(raw_credits, (int, float))
-                and not isinstance(raw_credits, bool)
-                else None
-            )
-            db.add(
-                CourseInfo(
-                    course_id=course.id,
-                    code=entry.get("code") or None,
+            course = _match_course_entry(entry, by_code, by_title, {})
+            if course is None:
+                course = Course(
+                    owner_id=user.id,
                     title=entry["title"],
-                    credits=credits_val,
+                    code=entry.get("code") or None,
+                    origin=entry.get("origin") or "curriculum_seed",
+                    level=level_label,
                     language=lang,
-                    term_start=entry.get("scheduled_start_date"),
-                    term_end=entry.get("scheduled_end_date"),
-                    description=str(entry.get("selection_reason") or ""),
                 )
-            )
+                db.add(course)
+                db.flush()
+
+                raw_credits = fw_node.get("credits")
+                credits_val = (
+                    float(raw_credits)
+                    if isinstance(raw_credits, (int, float))
+                    and not isinstance(raw_credits, bool)
+                    else None
+                )
+                db.add(
+                    CourseInfo(
+                        course_id=course.id,
+                        code=entry.get("code") or None,
+                        title=entry["title"],
+                        credits=credits_val,
+                        language=lang,
+                        term_start=entry.get("scheduled_start_date"),
+                        term_end=entry.get("scheduled_end_date"),
+                        description=str(entry.get("selection_reason") or ""),
+                    )
+                )
+            else:
+                entry.update(title=course.title, code=course.code or "", origin=course.origin)
+                own_roadmap_id = db.scalar(
+                    select(Roadmap.id)
+                    .where(Roadmap.course_id == course.id, Roadmap.user_id == user.id)
+                    .order_by(Roadmap.created_at.desc(), Roadmap.id)
+                    .limit(1)
+                )
+                if own_roadmap_id is not None:
+                    kept.add(course.id)
+                    id_remap[entry["id"]] = course.id
+                    # The wizard's schedule is not applied to a roadmap the learner has.
+                    entry.update(
+                        id=course.id,
+                        roadmap_id=own_roadmap_id,
+                        estimated_hours=None,
+                        scheduled_start_date=None,
+                        scheduled_end_date=None,
+                    )
+                    continue
 
             roadmap = Roadmap(
                 course_id=course.id,
@@ -332,45 +373,41 @@ def submit_onboarding_diagnostic(
             created_bundles.append((course, roadmap, course_nodes))
 
             id_remap[entry["id"]] = course.id
-            rm_remap[entry["roadmap_id"]] = roadmap.id
+            up_next_by_entry[entry["id"]] = {
+                "course_id": course.id,
+                "roadmap_id": roadmap.id,
+                "course_title": course.title,
+            }
             chosen_next = first_unmastered_id or first_node_id
             if chosen_next is not None:
-                next_node_by_course[course.id] = chosen_next
+                up_next_by_entry[entry["id"]]["node_id"] = chosen_next
             entry["id"] = course.id
             entry["roadmap_id"] = roadmap.id
 
-        seen_edges: set[tuple[str, str]] = set()
-        created = set(id_remap.values())
-        for edge in program_map["edges"]:
-            edge["parent_course_id"] = id_remap.get(
-                edge["parent_course_id"], edge["parent_course_id"]
-            )
-            edge["child_course_id"] = id_remap.get(
-                edge["child_course_id"], edge["child_course_id"]
-            )
-            pair = (edge["parent_course_id"], edge["child_course_id"])
-            # The program map's prerequisite edges are kept, between created courses only.
-            if pair[0] in created and pair[1] in created and pair[0] != pair[1] and (
-                pair not in seen_edges
-            ):
-                seen_edges.add(pair)
-                db.add(
-                    CoursePrereq(
-                        parent_course_id=pair[0],
-                        child_course_id=pair[1],
-                        reason=str(edge.get("reason") or ""),
-                        origin="curriculum_seed",
-                    )
-                )
+        # A link the learner has stays as it is; one that would close a loop is left out.
+        all_ids = [c.id for c in owned] + [c.id for c, _, _ in created_bundles]
+        links = [
+            {
+                **edge,
+                "parent_course_id": id_remap[edge["parent_course_id"]],
+                "child_course_id": id_remap[edge["child_course_id"]],
+                "confidence": 1.0,
+            }
+            for edge in program_map["edges"]
+        ]
+        _save_course_edges(
+            db,
+            user.id,
+            _filter_cycle_free_edges(all_ids, _existing_course_edges(db, all_ids), links),
+        )
 
-        if program_map["up_next"] is not None:
-            old_cid = program_map["up_next"]["course_id"]
-            old_rm = program_map["up_next"]["roadmap_id"]
-            new_cid = id_remap.get(old_cid, old_cid)
-            program_map["up_next"]["course_id"] = new_cid
-            program_map["up_next"]["roadmap_id"] = rm_remap.get(old_rm, old_rm)
-            if new_cid in next_node_by_course:
-                program_map["up_next"]["node_id"] = next_node_by_course[new_cid]
+        stored = build_program_map(db, user, effective_now, course_ids=id_remap.values())
+        program_map["edges"] = stored["edges"]
+        if kept:
+            _apply_kept_progress(program_map, stored, kept)
+        elif program_map["up_next"] is not None:
+            up_next = program_map["up_next"]
+            up_next.update(up_next_by_entry[up_next["course_id"]])
 
         tag_payloads = [
             {"id": node.id, "title": node.title, "course": course.title}
@@ -417,6 +454,28 @@ def submit_onboarding_diagnostic(
         row.submitted_at = utcnow()
         db.commit()
         return result
+
+
+def _apply_kept_progress(
+    program_map: dict[str, Any], stored: dict[str, Any], kept: set[str]
+) -> None:
+    """Report reused courses, and what they open, as stored rather than as tested."""
+    stored_by_id = {c["id"]: c for c in stored["courses"]}
+    unfinished = {c["id"] for c in stored["courses"] if c["status"] not in DONE_STATUSES}
+    blocked = {
+        e["child_course_id"] for e in stored["edges"] if e["parent_course_id"] in unfinished
+    }
+    for entry in program_map["courses"]:
+        now_stored = stored_by_id[entry["id"]]
+        if entry["id"] in kept:
+            entry["status"] = now_stored["status"]
+            entry["progress_pct"] = round(now_stored["progress_pct"])
+        elif entry["status"] == "locked" and entry["id"] not in blocked:
+            entry["status"] = now_stored["status"]
+    program_map["term_progress_pct"] = round(
+        sum(c["progress_pct"] for c in program_map["courses"]) / len(program_map["courses"])
+    )
+    program_map["up_next"] = stored["up_next"]
 
 
 def _lock_session_row(db: Session, user_id: str, diagnostic_id: str) -> DiagnosticSessionRow | None:
