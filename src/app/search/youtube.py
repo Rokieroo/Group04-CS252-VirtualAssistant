@@ -115,7 +115,7 @@ class YouTubeSearch(SearchProvider):
         )
 
     def _with_details(
-        self, found: list[Candidate], api_key: str, *, safe: bool = False
+        self, found: list[Candidate], api_key: str, *, safe: bool
     ) -> list[Candidate]:
         """Full descriptions instead of the ~150 characters search returns, Shorts removed.
 
@@ -137,10 +137,12 @@ class YouTubeSearch(SearchProvider):
                 for item in payload.get("items", [])
                 if isinstance(item, dict) and isinstance(item.get("id"), str)
             }
-        except Exception as exc:  # noqa: BLE001 - details only improve the results unless safe=True
+        except Exception as exc:
+            if safe:
+                raise  # search() records the error and returns nothing
             code = exc.reason if isinstance(exc, YouTubeAPIError) else error_code(exc)
             log.warning("provider=youtube details failed error=%s", code)
-            return [] if safe else found
+            return found
         kept: list[Candidate] = []
         for video_id, candidate in zip(ids, found):
             item = details.get(video_id)
@@ -148,7 +150,7 @@ class YouTubeSearch(SearchProvider):
                 continue
             if is_age_restricted(item):
                 continue
-            seconds = duration_seconds((item.get("contentDetails") or {}).get("duration"))
+            seconds = duration_seconds(item["contentDetails"].get("duration"))
             if seconds is not None and seconds < MIN_SECONDS:
                 continue
             raw_description = str((item.get("snippet") or {}).get("description") or "")

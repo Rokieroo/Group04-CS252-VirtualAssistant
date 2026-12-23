@@ -67,10 +67,14 @@ def duration_seconds(value: Any) -> int | None:
 
 
 def is_age_restricted(item: dict[str, Any]) -> bool:
-    """True when YouTube flags a video as ``ytAgeRestricted``."""
+    """True when YouTube flags a video as ``ytAgeRestricted``, or sent no ``contentDetails``.
+
+    An unrated video still has ``contentDetails`` (its ``contentRating`` is absent or empty),
+    so without that part the rating is unknown and the video is not shown (#624).
+    """
     content_details = item.get("contentDetails")
     if not isinstance(content_details, dict):
-        return False
+        return True
     content_rating = content_details.get("contentRating")
     if not isinstance(content_rating, dict):
         return False

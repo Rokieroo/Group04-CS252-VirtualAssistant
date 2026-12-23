@@ -213,23 +213,7 @@ def test_web_parses_serper_response():
             }
         ]
     }
-    def handler(request: httpx.Request) -> httpx.Response:
-        if "/videos" in str(request.url):
-            return httpx.Response(
-                200,
-                json={
-                    "items": [
-                        {
-                            "id": "abc123",
-                            "snippet": {"description": "A lecture about framing problems."},
-                            "contentDetails": {"duration": "PT20M"},
-                        }
-                    ]
-                },
-            )
-        return httpx.Response(200, json=payload)
-
-    transport = httpx.MockTransport(handler)
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json=payload))
     with httpx.Client(transport=transport) as client:
         results = WebSearch(api_key="test-key", client=client).search(
             "problem framing", lang="en"
@@ -850,7 +834,17 @@ def test_youtube_drops_missing_videos_and_fails_closed_when_safe():
         return httpx.Response(500, json={"error": {"message": "boom"}})
 
     with httpx.Client(transport=httpx.MockTransport(error_handler)) as client:
-        safe_results = YouTubeSearch(api_key="test-key", client=client).search("graphs", safe=True)
-        unsafe_results = YouTubeSearch(api_key="test-key", client=client).search("graphs", safe=False)
-    assert safe_results == []
-    assert len(unsafe_results) == 1
+        youtube = YouTubeSearch(api_key="test-key", client=client)
+        assert youtube.search("graphs", safe=True) == []
+        # An outage must not be recorded as a healthy search that found nothing.
+        assert youtube.last_error == "http_500"
+        assert len(youtube.search("graphs", safe=False)) == 1
+        assert youtube.last_error is None
+
+
+def test_youtube_video_without_content_details_counts_as_age_restricted():
+    from app.search.youtube_client import is_age_restricted
+
+    assert is_age_restricted({"id": "vidKeep01", "snippet": {}})
+    assert not is_age_restricted({"contentDetails": {"duration": "PT20M"}})
+    assert not is_age_restricted({"contentDetails": {"contentRating": {}}})
