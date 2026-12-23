@@ -13,6 +13,7 @@ from app.companion.actions import (
 )
 from app.companion.chat import (
     ChatProvider,
+    ChatProviderChain,
     Companion,
     CompanionContext,
     CompanionReply,
@@ -47,6 +48,7 @@ __all__ = [
     "ActionParseResult",
     "AvailabilityWindow",
     "ChatProvider",
+    "ChatProviderChain",
     "Companion",
     "CompanionAction",
     "CompanionContext",

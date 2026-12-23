@@ -137,6 +137,8 @@ In accordance with **ADR 002**, the staging infrastructure decouples frontend ho
    - `WEB_SEARCH_API_KEY`: Serper API key for Google web search (optional; empty disables web search; legacy `SEARCH_API_KEY` is still accepted at lowest priority).
    - `WEB_SEARCH_API_URL`: optional Serper-compatible endpoint (empty defaults to `https://google.serper.dev/search`).
    - `PROVIDER_DAILY_QUOTA` / `PROVIDER_LEARNER_DAILY_QUOTA`: daily calls per provider across all learners / per learner, e.g. `youtube=80,web=2000` (optional; unset is unlimited). Past a quota the worker answers from the catalog only; the admin cost dashboard shows each provider's calls, error rate and p95 latency, and warns when one fails more than 20% of its calls in an hour.
+   - `COMPANION_LLM_BASE_URL`, `COMPANION_LLM_API_KEY`, `COMPANION_LLM_MODEL`: Mina's chat model, any OpenAI-compatible service. Separate from `LLM_*`.
+   - `COMPANION_LLM_BACKUP_BASE_URL`, `COMPANION_LLM_BACKUP_API_KEY`, `COMPANION_LLM_BACKUP_MODEL`: optional backup chat model, asked only when the main one fails (timeout, 429, 5xx, empty reply). `COMPANION_LLM_BACKUP2_*` is a second one, asked when both fail. Set all three of a group or none: the API does not start with only some of them. `COMPANION_LLM_TIMEOUT_SECONDS` applies to each model, so a turn that needs all three can wait three times as long. A backup receives the same data as the main model (name, progress, recent chat), K-12 learners included, so check its privacy terms first.
 5. Set **Health Check Path**: `/api/v1/health`.
 6. Click **Create Web Service**. Render builds the image, executes database migrations, and exposes an endpoint such as `https://study-companion-api.onrender.com`.
 

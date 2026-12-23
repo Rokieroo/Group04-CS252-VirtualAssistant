@@ -87,7 +87,7 @@ Expected with a live key:
 - `parse+classify`, `concepts`, `edges`, `taxonomy`, `material_matching`, `resources_judge`, `qa_ask`, `embeddings`: `provider="llm"`, `calls >= 1` (except `embeddings`, which uses `GeminiEmbeddingEncoder`), `fallback_reason=None`.
 - `roadmap`: `provider="offline"`, `fallback_reason="builder_not_wired"` (until `#329`).
 - `placement`, `qa_hints`: `provider="offline"`, `fallback_reason="deterministic_by_design"`.
-- `companion`: `provider="llm"` when `COMPANION_LLM_API_KEY` + `COMPANION_LLM_MODEL` are also set, otherwise `provider="offline"`, `fallback_reason="not_configured"`.
+- `companion`: `provider="llm"` when `COMPANION_LLM_API_KEY` + `COMPANION_LLM_MODEL` are also set, otherwise `provider="offline"`, `fallback_reason="not_configured"`. With `COMPANION_LLM_BACKUP_*` (and `COMPANION_LLM_BACKUP2_*`) set, a failed main model is followed by each backup in turn, and only all of them failing gives `fallback_reason="provider_unavailable"`.
 
 ---
 

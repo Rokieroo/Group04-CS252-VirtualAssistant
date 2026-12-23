@@ -81,7 +81,7 @@ def test_both_compose_files_pass_every_companion_setting():
     """A COMPANION_* variable missing from a compose file is silently unset in it (#288)."""
     config = (ROOT / "src/assistant/backend/config.py").read_text(encoding="utf-8")
     names = set(re.findall(r'"(COMPANION_\w+)"', config))
-    assert len(names) == 5
+    assert len(names) == 11
     for path in (ROOT / "docker-compose.yml", COMPOSE):
         services = yaml.safe_load(path.read_text(encoding="utf-8"))["services"]
         for service in ("api", "worker"):
