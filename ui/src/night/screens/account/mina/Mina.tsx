@@ -24,10 +24,12 @@ import {
   girlfriendAccess,
   modeOptions,
   MOOD_EVENT,
+  minaChoicesSaved,
   MOODS,
   readMood,
-  saveCompanionMode,
+  saveMinaChoice,
   saveMood,
+  withUnsavedChoices,
   type ActiveMode,
   type Mood,
 } from "../companion";
@@ -179,7 +181,6 @@ export default function Mina() {
   const [notice, setNotice] = useState("");
   const [draft, setDraft] = useState("");
   const [mood, setMoodState] = useState<Mood>(readMood);
-  const [modeBusy, setModeBusy] = useState(false);
   const [confirmAdult, setConfirmAdult] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [dismissedKinds, setDismissedKinds] = useState<Set<string>>(() => new Set());
@@ -254,7 +255,8 @@ export default function Mina() {
     setLoading(true);
     setLoadError("");
     try {
-      const me = await call<User>("/me");
+      await minaChoicesSaved();
+      const me = withUnsavedChoices(await call<User>("/me"));
       const history = me.companion_mode !== "off" ? await call<Message[]>("/ai/messages") : [];
       if (!alive.current || liveSession() !== loadSession) return;
       epoch.current += 1;
@@ -343,12 +345,12 @@ export default function Mina() {
       if (!alive.current || liveSession() !== applySession) return result;
       if (result.updatedUser) {
         const current = userRef.current;
-        const merged: User = {
+        const merged = withUnsavedChoices({
           ...(current ?? {}),
           ...result.updatedUser,
           girlfriend_access:
             result.updatedUser.girlfriend_access ?? current?.girlfriend_access,
-        };
+        });
         setProfile(merged);
         setAppUser(merged);
       }
@@ -370,6 +372,9 @@ export default function Mina() {
       const sent: Message = { id: uid(), role: "user", content: message };
       setOutgoing(sent);
       try {
+        // Answer in the mode on screen, not the one it is replacing.
+        await minaChoicesSaved();
+        if (liveSession() !== sentSession) return true;
         const r = await call<ChatReply>("/ai/chat", {
           method: "POST",
           body: JSON.stringify({
@@ -469,35 +474,40 @@ export default function Mina() {
   };
 
   async function switchMode(next: ActiveMode | "off", adultConfirmed = false) {
-    if (sending.current || modeBusy || next === activeMode) return;
+    if (sending.current || next === activeMode) return;
     if (next === "girlfriend" && access === "confirm" && !adultConfirmed) {
       setConfirmAdult(true);
       return;
     }
-    setModeBusy(true);
     setError("");
     setConfirmClear(false);
+    const switched = ++epoch.current;
+    const setUser: typeof setAppUser = (u) => {
+      setProfile(u);
+      setAppUser(u);
+    };
+    const save = saveMinaChoice({ user, setUser }, "companion_mode", next, adultConfirmed);
+    if (next === "off") {
+      mina.close();
+      const focusView = () => document.getElementById("view")?.focus({ preventScroll: true });
+      focusView();
+      requestAnimationFrame(() => {
+        if (!document.activeElement || document.activeElement === document.body) focusView();
+      });
+    }
     try {
-      const me = await saveCompanionMode(next, access, adultConfirmed);
-      epoch.current += 1;
+      if (!(await save)) return;
+      if (next === "off") toast(t("Mina is off. You can turn her back on any time in Settings.", "Đã tắt Mina. Bạn có thể bật lại bất cứ lúc nào trong Cài đặt."));
       if (!alive.current) return;
-      setProfile(me);
-      app.setUser(me);
-      if (next === "off") {
-        mina.close();
-        toast(t("Mina is off. You can turn her back on any time in Settings.", "Đã tắt Mina. Bạn có thể bật lại bất cứ lúc nào trong Cài đặt."));
-        const focusView = () => document.getElementById("view")?.focus({ preventScroll: true });
-        focusView();
-        requestAnimationFrame(() => {
-          if (!document.activeElement || document.activeElement === document.body) focusView();
-        });
-      }
-      setMessages(me.companion_mode !== "off" ? await call<Message[]>("/ai/messages") : []);
-      if (me.companion_mode !== "off") void loadStatus();
+      const history = next !== "off" ? await call<Message[]>("/ai/messages") : [];
+      if (!alive.current || epoch.current !== switched) return;
+      setMessages(history);
+      if (next !== "off") void loadStatus();
     } catch (e) {
-      if (alive.current) setError(errorMessage(e, t("Couldn't change Mina's mode. Please try again.", "Chưa đổi được chế độ của Mina. Thử lại nhé.")));
-    } finally {
-      if (alive.current) setModeBusy(false);
+      const message = errorMessage(e, t("Couldn't change Mina's mode. Please try again.", "Chưa đổi được chế độ của Mina. Thử lại nhé."));
+      // Turning her off closed the panel, so the failure cannot be shown in it.
+      if (next === "off") toast(message);
+      else if (alive.current) setError(message);
     }
   }
 
@@ -582,7 +592,7 @@ export default function Mina() {
         {status && !isOff && <p className="faint mono acc-menu-meta">{minutesLeft} {t("min left today", "phút còn lại hôm nay")}</p>}
         {!isOff && (
           <div role="group" aria-label={t("Mina mode", "Chế độ của Mina")}>
-            {modes.map((m) => menuItem(m.id === "girlfriend" ? `${m.label} · ${m.sub}` : m.label, () => void switchMode(m.id), { checked: activeMode === m.id, disabled: modeBusy || Boolean(outgoing) }))}
+            {modes.map((m) => menuItem(m.id === "girlfriend" ? `${m.label} · ${m.sub}` : m.label, () => void switchMode(m.id), { checked: activeMode === m.id, disabled: Boolean(outgoing) }))}
           </div>
         )}
         {!isOff && (
@@ -592,7 +602,7 @@ export default function Mina() {
         )}
         <div role="group">
           {!isOff && menuItem(t("Clear conversation", "Xóa cuộc trò chuyện"), () => setConfirmClear(true), { disabled: !messages.length })}
-          {!isOff && menuItem(t("Turn off Mina", "Tắt Mina"), () => void switchMode("off"), { disabled: modeBusy || Boolean(outgoing) })}
+          {!isOff && menuItem(t("Turn off Mina", "Tắt Mina"), () => void switchMode("off"), { disabled: Boolean(outgoing) })}
         </div>
       </div>
     </div>
@@ -838,7 +848,7 @@ export default function Mina() {
                 <b>{t("Mina is paused", "Mina đang tạm nghỉ")}</b>
                 <div className="muted">{t("Your roadmap and tools keep working. Turn her back on any time.", "Lộ trình và công cụ vẫn chạy bình thường. Bật lại Mina bất cứ lúc nào.")}</div>
                 <div className="row" style={{ gap: 6, marginTop: 8 }}>
-                  <button type="button" className="btn sm primary" disabled={modeBusy} onClick={() => void switchMode("buddy")}>
+                  <button type="button" className="btn sm primary" onClick={() => void switchMode("buddy")}>
                     {t("Turn on · Study buddy", "Bật lại · Bạn học")}
                   </button>
                 </div>
@@ -961,7 +971,7 @@ export default function Mina() {
       {confirmAdult && (
         <ConfirmAdultModal
           vi={vi}
-          disabled={modeBusy || Boolean(outgoing)}
+          disabled={Boolean(outgoing)}
           onCancel={() => setConfirmAdult(false)}
           onConfirm={() => {
             setConfirmAdult(false);
