@@ -107,6 +107,7 @@ def test_today_excludes_cancelled_task_and_completed_session_is_not_free_time(tm
             db.add_all([cancelled, active, window, completed_entry])
             db.commit()
             payload = today_plan(db, user, now.date(), now)
+            assert payload.free_minutes == 60
             assert payload.total_minutes == 60
             assert len(payload.items) == 1
             assert payload.items[0].node_id == "n-642"

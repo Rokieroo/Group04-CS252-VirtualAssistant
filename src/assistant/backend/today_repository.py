@@ -116,7 +116,7 @@ def _learner_day(
         )
     )
     study_tasks = {task.id for task in tasks.values()}
-    planned_tasks = {entry.task_id for entry in planned}
+    planned_tasks = {entry.task_id for entry in planned if entry.status == "planned"}
     resolved_by_roadmap: dict[str, dict[str, int | None]] = {}
     nodes_by_roadmap: dict[str, list[RoadmapNode]] = defaultdict(list)
     for node in nodes:
@@ -157,7 +157,7 @@ def _learner_day(
             + [
                 (entry.starts_at, entry.ends_at)
                 for entry in planned
-                if entry.task_id not in study_tasks
+                if entry.status == "completed" or entry.task_id not in study_tasks
             ],
         ),
     )

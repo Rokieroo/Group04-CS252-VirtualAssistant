@@ -17,6 +17,7 @@ from sqlalchemy import create_engine, event, pool
 from sqlalchemy.engine import make_url
 
 from alembic import context
+from app.db import psycopg_url as _psycopg_url
 
 config = context.config
 
@@ -25,10 +26,6 @@ config = context.config
 _given_connection = config.attributes.get("connection")
 if config.config_file_name is not None and _given_connection is None:
     fileConfig(config.config_file_name)
-
-
-
-from app.db import psycopg_url as _psycopg_url
 
 DATABASE_URL = _psycopg_url(os.getenv("DATABASE_URL", "sqlite:///./local.db"))
 
