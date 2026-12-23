@@ -76,3 +76,17 @@ it.each([["upload_in_progress"], [{ code: "something_else" }]])("passes on any o
   await expect(postSource("c1", exam())).rejects.toMatchObject({ status: 409 });
   expect(confirm).not.toHaveBeenCalled();
 });
+
+it.each([
+  ["a large file while Pathly answers", 5_000_000, true, 413, "refused_size"],
+  ["a large file while Pathly is away", 5_000_000, false, 0, "unreachable"],
+  ["a small file while Pathly answers", 1, true, 0, "unreachable"],
+])("tells a file the host refused from a lost connection: %s (#634)", async (_, size, up, status, code) => {
+  installSampleTransport(async (url) => {
+    if (up && url.endsWith("/health")) return Response.json({ status: "ok" });
+    throw new TypeError("Failed to fetch"); // what the browser reports for a reply without CORS
+  }, true);
+  const form = new FormData();
+  form.append("file", new File([new Uint8Array(size)], "slides.pdf"));
+  await expect(postSource("c1", form)).rejects.toMatchObject({ status, code });
+});

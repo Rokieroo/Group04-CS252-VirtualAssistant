@@ -14,6 +14,7 @@ measure how many numbered exercises the upload pipeline quotes, and how faithful
 | `slash_numbering.txt` | Vietnamese slash-numbered worksheet | plain text (`TextFormat`) | `1/ ` and `2/` numbering under `Bài tập`, date/fraction distractors (`1/9/2026`, `1/2 cốc nước`) ignored, `1/ ...` key entries |
 | `q_numbering.txt` | English Q-numbered practice quiz | plain text (`TextFormat`) | `Q1.`, `Q2:`, `Q.3`, `Q 4)` labels and matching `Q1: B` / `Q.3:` key entries |
 | `vietnamese_nfd.txt` | Vietnamese exam stored in Unicode NFD | plain text (`TextFormat`) | Decomposed Vietnamese diacritics (NFD on disk): `ĐỀ KIỂM TRA`, `Câu 1.`, `Bài 2.`, inline `Đáp án:`, and `ĐÁP ÁN` key |
+| `mcq_tight_mixed.txt` | Vietnamese exam in two parts | plain text (`TextFormat`) | `A.x` without a space, options separated by tabs, `a) b) c) d)` and `(A) (B)` options, long options that wrap, `PHẦN II` and `HẾT` lines, compact key `1B 2B 3B` |
 
 `gold.json` lists every numbered exercise as printed: number, start page, prompt,
 options and answer. `ocr: true` marks a file whose words come from OCR.

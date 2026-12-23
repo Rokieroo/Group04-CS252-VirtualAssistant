@@ -10,13 +10,31 @@ type LostWork = {
   stages?: string[];
 };
 
+/** Vercel takes about 4.5 MB per request, with the form around the file; other hosts take our 20 MB. */
+const HOST_LIMIT = 4_400_000;
+
+/**
+ * A host's own "too large" reply has no CORS headers, so the browser reports it like a lost
+ * connection. If Pathly still answers, the size of the file was the reason (#634).
+ */
+async function refusedForSize(e: unknown, form: FormData): Promise<boolean> {
+  if (!(e instanceof BackendError) || e.status !== 0 || (form.get("file") as File).size < HOST_LIMIT) return false;
+  return call("/health").then(() => true, () => false);
+}
+
 /**
  * POST /courses/{id}/sources, for every screen that uploads a file. When the new version of a
  * stored file would cost the learner work, the server stores nothing and says what; the learner
  * is asked, and only a yes replaces the file. A no throws, with a message to show.
  */
 export async function postSource<T>(courseId: string, form: FormData, send: typeof call = call): Promise<T> {
-  const post = () => send<T>(`/courses/${encodeURIComponent(courseId)}/sources`, { method: "POST", body: form });
+  const post = async () => {
+    try {
+      return await send<T>(`/courses/${encodeURIComponent(courseId)}/sources`, { method: "POST", body: form });
+    } catch (e) {
+      throw (await refusedForSize(e, form)) ? new BackendError(413, "refused_size") : e;
+    }
+  };
   try {
     return await post();
   } catch (e) {

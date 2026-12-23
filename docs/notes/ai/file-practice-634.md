@@ -25,10 +25,15 @@ Branch: `ai-thinh/634-reliable-file-practice`
 - **A numbered list under "Tài liệu tham khảo", "Mục lục" or a similar heading is not a list of exercises.**
 - **Pictures are read on slides and in Word files too** (`src/app/ingest/pictures.py`), for at most 120 s per upload. A page with a short title and a big picture nobody could read is listed in `unreadable_pages`.
 
-## Vercel Deployment Constraints (Checked 2026-12-23)
-- **No `vercel.json` is present** at repository root or `ui/` on this branch (PR `#622` tracks the background worker setup).
-- **OCR availability:** Serverless deployments (including Vercel Python functions) typically do **not** include the `tesseract` binary or `vie` traineddata. When Tesseract is missing, `app.ingest.ocr.ocr` logs a warning once and returns `""`, and affected pages now surface explicitly via `warning="unreadable_pages"` / `"scanned_pdf"` and `unreadable_pages` instead of silently appearing processed with no warning.
-- **Payload size limit:** Vercel serverless functions enforce a much smaller request body limit (~4.5 MB) than the backend's `MAX_UPLOAD_BYTES = 20 MB`. Direct uploads over ~4.5 MB through a Vercel-hosted API route will be rejected by the platform before reaching FastAPI; larger files require either a direct-to-storage presigned upload flow or a non-serverless backend host.
+## Second pass (2026-12-23, #634)
+Each point was reproduced on `main` with new inputs before it was fixed.
+- **Options:** `A.x` without a space, `(A) x`, options between tabs or table cells (they kept a stray `|`) and long options that wrap onto the next line are split. `a) b) c)` are options only when the answer is one letter or the question says to pick one; otherwise they stay lettered tasks.
+- **Answer keys:** a file may have one key per chapter or exam, and questions after a key are no longer lost. A key that fits two questions ("Câu 1" in both parts) answers neither, except that a letter goes to the only one with options. `Đáp án: 1A 2B` and `ĐÁP ÁN ĐỀ THI` are read as keys. An option question whose key names no option is self-checked, not marked wrong.
+- **Lists that are not exercises:** an agenda such as "Linked list, Software design", a table of contents and a list of rules give nothing.
+- **Pages:** a running title or footer, `PHẦN II` and `HẾT` stay out of the question they are printed under. A photo taken sideways and a scan on a rotated PDF page are turned before OCR.
+- **Not read:** numbers that Word adds by itself (automatic lists are not in the file's text), and old Vietnamese fonts that are not Unicode (VNI, TCVN3).
+
+What works on Vercel (OCR and upload size) is in [DEPLOYMENT.md](../devops/DEPLOYMENT.md#uploads-on-vercel).
 
 ## Pending Manual Check Before Closing #634
 - Test against **5 real learner files** (an exam, slides, a Word file, a scan, and a phone photo with Tesseract installed) and record results directly on Issue `#634`.

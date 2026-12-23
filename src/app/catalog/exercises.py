@@ -13,7 +13,7 @@ import json
 import re
 import unicodedata
 from bisect import bisect_left, bisect_right
-from collections import defaultdict
+from collections import Counter, defaultdict, deque
 from itertools import pairwise
 from uuid import NAMESPACE_URL, uuid5
 
@@ -23,14 +23,14 @@ from app.catalog.requote import match_quotes, once_per_page
 
 # Line starts below skip spaces only, never line breaks: "^\s*" would rescan every blank
 # line of a run from each of them.
-# A numbered question at the start of a line: "Câu 1", "Câu 1:Tính", "Bài tập 2.3:",
-# "Exercise 4", "Q1.", "Q.1", "1/", "1a)", "2.", "2.Tìm". Lettered parts ("a)", "b.") stay
-# inside the question they belong to. Decimals ("1.5"), fractions ("2/3"), dates
-# ("1/12/2026"), and prose ("Q1 revenue") are excluded.
+# A numbered question at the start of a line: "Câu 1", "Câu 1:Tính", "Câu hỏi 2 :",
+# "Bài tập 2.3:", "Exercise 4", "Q1.", "Q.1", "1/", "1a)", "2.", "2.Tìm". Lettered parts
+# ("a)", "b.") stay inside the question they belong to. Decimals ("1.5"), fractions ("2/3"),
+# dates ("1/12/2026"), and prose ("Q1 revenue") are excluded.
 NUMBER = re.compile(
     r"(?im)^[^\S\n]*("
-    r"(?:câu|bài(?:[^\S\n]+tập)?|exercise|problem|question)[^\S\n]*"
-    r"\d+(?:\.\d+)*[a-z]?(?:[:)/]|\.(?!\d)|(?=\s))"
+    r"(?:câu(?:[^\S\n]+hỏi)?|bài(?:[^\S\n]+tập)?|exercise|problem|question)[^\S\n]*"
+    r"\d+(?:\.\d+)*[a-z]?(?:[^\S\n]?[:)/]|\.(?!\d)|(?=\s))"
     r"|q\.?\s*\d+(?:\.\d+)*[a-z]?(?:[:)/]|\.(?!\d))|q\.\s*\d+[a-z]?(?=\s)"
     r"|\d+[a-z]?(?:[.)](?=\s|[^\W\d_])|/(?=\s*[^\d\s]))"
     r")\s*"
@@ -53,28 +53,59 @@ _OTHER_SECTION = re.compile(
     r"|tài liệu (?:tham khảo|học tập)|thông báo)"
     r"(?:[^\S\n]*\([^()\n]{0,60}\))?[^\S\n]*(?::[^\S\n]*)?$"
 )
-_EXERCISE_CUE = re.compile(
-    r"(?i)(?:[=∑∫^]|<=|>=|\bO\s*\(|\bf\s*\()"
-    r"|\b(?:compute|calculate|solve|find|prove|show|explain|describe|compare|contrast"
-    r"|analy[sz]e|define|list|identify|determine|evaluate|write|implement|design|construct"
-    r"|trace|convert|state|verify|derive|sketch|give|name|choose|select|what|which|why|how"
-    r"|when|where|tính(?! (?:chất|năng|toán)\b)|giải(?! (?:thuật|pháp|tích)\b)|tìm(?! hiểu\b)"
-    r"|chứng minh|chứng tỏ|giải thích|mô tả|so sánh|phân tích"
-    r"|trình bày|viết|cài đặt|thiết kế|xác định|đánh giá|cho|hãy|nêu|chọn|lập"
-    r"|vì sao|tại sao|như thế nào|là gì|draw|distinguish|justify|summari[sz]e"
-    r"|vẽ|phân biệt|liệt kê|kể tên|định nghĩa|phát biểu|biểu diễn|sắp xếp|xây dựng|áp dụng)\b"
+# What an unlabelled item asks for, when it has no "?". A verb counts where a clause starts:
+# "Linked list" and "Software design" are topics. Words that also begin the name of a topic
+# need more: "List the steps" but not "List comprehension", "Tìm x" but not "Tìm kiếm".
+_TASK = re.compile(
+    r"(?i)[=∑∫^]|<=|>=|\bO\s*\(|\bf\s*\("
+    r"|(?:^|[.:;,!\n]\s*|\b(?:hãy|em|và|rồi|please|and|then|[a-z]+ly)\s+)(?:"
+    r"(?:compute|calculate|solve|find|prove|explain|describe|compare|contrast|analy[sz]e"
+    r"|define|identify|determine|evaluate|write|implement|construct|convert|verify|derive"
+    r"|choose|draw|distinguish|justify|summari[sz]e"
+    r"|(?:show|state|list|design|trace|sketch|give|name|select)(?=\s+(?:the|an?|all|any|each"
+    r"|every|some|one|two|three|four|five|\d+|your|that|how|why|what|whether)\b)"
+    r"|tính(?! (?:chất|năng|toán)\b)|giải(?! (?:thuật|pháp|tích)\b)|tìm(?! (?:hiểu|kiếm)\b)"
+    r"|lập(?! (?:trình|lịch)\b)|sắp xếp(?! (?:nổi bọt|chèn|nhanh|trộn|chọn|vun đống)\b)"
+    r"|chứng minh|chứng tỏ|mô tả|so sánh|phân tích|trình bày|viết|cài đặt|thiết kế|xác định"
+    r"|đánh giá|cho|nêu|chọn|vẽ|phân biệt|liệt kê|kể tên|định nghĩa|phát biểu|biểu diễn"
+    r"|xây dựng|áp dụng)\b)"
+    r"|\b(?:(?:what|which|why|how|when|where)\s+(?:is|are|was|were|does|do|did|can|could|would"
+    r"|will|should|has|have|many|much)|vì sao|tại sao|như thế nào|thế nào là|là gì|bao nhiêu)\b"
 )
-# "Đáp án: B" on a line of its own, or, capitalized, after the last option of a line.
+# A line of a table of contents: "Mảng ........ 7". "5 ..... 7" is a blank to fill in.
+_CONTENTS_LINE = re.compile(
+    r"[^\W\d]\)?[^\S\n]*(?:\.{4,}|…{2,}|(?:\.[^\S\n]){4,})[^\S\n]*\d{1,4}[^\S\n]*$"
+)
+# The next part of an exam or book, or its end: printed below a question, but no part of it.
+# An English question may have a "Part II" of its own, so there it must be the last line.
+_PART = re.compile(
+    r"(?m)^[^\S\n]*(?:"
+    r"(?:(?:PHẦN|Phần)[^\S\n]+[IVX]+|(?:MÃ ĐỀ|Mã đề|CHƯƠNG|Chương)[^\S\n]+\d+)\b(?![^\S\n]+[a-zđ])"
+    r"|(?:PART|Part|SECTION|Section)[^\S\n]+[IVX]+\b(?=[^\n]*\Z)"
+    r"|(?:PHẦN[^\S\n]+)?(?:(?:[IVX]+|[A-D]|\d)[.):]?[^\S\n]*)?(?:TRẮC NGHIỆM|TỰ LUẬN)\b"
+    r"|(?:[-–—*=_.]+[^\S\n]*)?(?i:hết|the end|end of (?:exam|test|paper))"
+    r"[^\S\n]*(?:[-–—*=_.]+[^\S\n]*)?$)"
+)
+# "Đáp án: B" or "Lời giải" on a line of its own, or, capitalized, after the last option of
+# a line.
 ANSWER = re.compile(
-    r"(?m)^[^\S\n]*(?i:answer|đáp án|solution|lời giải)\s*[:.]\s*"
+    r"(?m)^[^\S\n]*(?i:answer|đáp án|solution|lời giải)(?:\s*[:.]|[^\S\n]*$)\s*"
     r"|(?<=\s)(?:Answer|ANSWER|Đáp án|ĐÁP ÁN)\s*:\s*"
 )
-# The answer key printed after the questions, under a heading of its own.
-KEY = re.compile(r"(?im)^[^\S\n]*(?:bảng\s+)?(?:đáp án|answer key|answers)[^\S\n]*(?::[^\S\n]*)?$")
+# The answer key printed after the questions: under a heading of its own ("ĐÁP ÁN PHẦN I"),
+# or beginning on its line ("Đáp án: 1A 2B").
+KEY = re.compile(
+    r"(?im)^[^\S\n]*(?:bảng\s+)?(?:đáp án|answer key|answers)(?:"
+    r"(?:[^\S\n]+(?:đề|mã đề|phần|chương|môn|chi tiết|tham khảo|trắc nghiệm|for|to)\b[^\n:]{0,60})?"
+    r"[^\S\n]*(?::[^\S\n]*)?$"
+    r"|(?:[^\S\n]*:)?[^\S\n]*(?=(?:\d+[^\S\n]*[.:)\-–]?[^\S\n]*[A-H]\b[\s,;|]*){2}))"
+)
+# A line of a key that prints only numbers and letters: "1A 2B 3C".
+_COMPACT_KEY = re.compile(r"(?:\d+[^\S\n]?[A-Ha-h](?:[\s,;|]+|$)){2,}")
 # One key entry: "1. B", "Câu 2:C", "3) 12", "4/ B", "Q5: B", "1a | True"; several may share
 # a line. The answer itself may be "3.14" or "1/2".
 KEY_ENTRY = re.compile(
-    r"(?i)(?:^|(?<=\s)|(?<=\|))(?:(?:câu|bài|exercise|question|q\.?)\s*)?"
+    r"(?i)(?:^|(?<=\s)|(?<=\|))(?:(?:câu(?:\s+hỏi)?|bài|exercise|question|q\.?)\s*)?"
     r"(\d+(?:\.\d+)*[a-z]?)\s*(?:[:)|\-–]|[./](?!\d))\s*"
 )
 # The same key as a table: a "Câu | 1 | 2" row above an "Đáp án | B | C" row.
@@ -86,7 +117,19 @@ LABEL = re.compile(r"(?i)\d+(?:\.\d+)*[a-z]?")
 FURNITURE = re.compile(
     r"(?i)^\s*(?:(?:trang|page)\s+\d+(?:\s*(?:/|of|trên)\s*\d+)?|-\s*\d+\s*-|\d+\s*/\s*\d+)\s*$"
 )
-_CHOICE_CANDIDATE = re.compile(r"(?m)(?:^[^\S\n]*|(?<=\s))([A-H])[.)]\s+")
+# "A. x", "A) x", "(A) x" or "A.x"; the "A." of "A.B. Smith" is an initial.
+_CHOICE_CANDIDATE = re.compile(
+    r"(?m)(?:^[^\S\n]*|(?<=\s))\(?([A-Ha-h])[.)](?:\s+|(?=[^\s.)])(?![^\W\d_]\.))"
+)
+# "a) x  b) y" is a list of tasks, or of options: options when the answer is one of the
+# letters, or when the question says to pick one.
+_LETTER = re.compile(r"(?i)\(?[a-h][.)]?")
+_PICK_ONE = re.compile(
+    r"(?i)\b(?:(?:choose|select|pick|circle) (?:the|one)|khoanh"
+    r"|chọn (?:câu|đáp án|phương án|phát biểu|khẳng định|kết quả|ý|một))\b"
+    r"|\b(?:which|nào (?:sau đây|dưới đây|đúng|sai|là))\b[^\n]*\?\s*$"
+)
+_TRUE_FALSE = re.compile(r"(?i)\bđúng\b.{0,30}\bsai\b|\btrue\b.{0,30}\bfalse\b")
 PROOF = re.compile(r"(?i)\b(?:prove|show that|chứng minh)\b")
 CODE = re.compile(
     r"(?i)\b(?:write|implement|viết|cài đặt)\b.{0,30}\b(?:program|function|code|"
@@ -204,6 +247,10 @@ def answer_key(key_text):
     for row, line in enumerate(lines):
         if row in table_rows:
             continue
+        if _COMPACT_KEY.fullmatch(line):
+            for number, letter in re.findall(r"(\d+)\s?([A-Ha-h])", line):
+                key.setdefault(number, letter)
+            continue
         marks = list(KEY_ENTRY.finditer(line))
         for index, mark in enumerate(marks):
             end = marks[index + 1].start() if index + 1 < len(marks) else len(line)
@@ -220,28 +267,69 @@ def _cells(row):
     return row.split()
 
 
-def _key_section(source_text):
-    """(where the answer key starts, number -> answer); (len, {}) when there is none.
+def _answer_keys(source_text):
+    """(start, end, number -> answer) of each answer key the file prints.
 
-    The last heading followed by entries wins, so a stray "Answers" line between the
-    questions is never mistaken for the key.
+    A file may print one per chapter or exam. A key's first entry answers a question above
+    it (the last key's: any entry), so a stray "Answers" line between questions is no key.
+    A key goes on until a question with options of its own whose number is new, or that the
+    key has answered: the next chapter.
     """
-    end = len(source_text)
-    for heading in reversed(list(KEY.finditer(source_text))):
-        # What follows the next heading was read already, and had no entries.
-        if key := answer_key(source_text[heading.end() : end]):
-            return heading.start(), key
-        end = heading.start()
-    return len(source_text), {}
+    headings = list(KEY.finditer(source_text))
+    if not headings:
+        return []
+    ends = [heading.start() for heading in headings[1:]] + [len(source_text)]
+    entries = [
+        answer_key(source_text[heading.end() : end])
+        for heading, end in zip(headings, ends, strict=True)
+    ]
+    last = max((index for index, key in enumerate(entries) if key), default=None)
+    questions = list(NUMBER.finditer(source_text))
+    stops = [question.start() for question in questions[1:]] + [len(source_text)]
+    keys, asked, at, end = [], set(), 0, 0
+    for index, heading in enumerate(headings):
+        if heading.start() < end or not entries[index]:
+            continue
+        while at < len(questions) and questions[at].start() < heading.start():
+            asked.add(_whole(_label(questions[at])))
+            at += 1
+        numbers = [_whole(label) for label in entries[index]]
+        if index == last:
+            if asked and asked.isdisjoint(numbers):
+                continue
+        elif numbers[0] not in asked:
+            continue
+        answered = set()
+        while at < len(questions):
+            label = _label(questions[at])
+            if (label in answered or _whole(label) not in asked) and _find_choice_marks(
+                source_text[questions[at].end() : stops[at]]
+            ):
+                break
+            answered.add(label)
+            at += 1
+        end = questions[at].start() if at < len(questions) else len(source_text)
+        keys.append((heading.start(), end, answer_key(source_text[heading.end() : end])))
+        asked = set()
+    return keys
 
 
-def _find_choice_marks(block):
+def _label(question):
+    return LABEL.search(question.group(1)).group().lower()
+
+
+def _whole(label):
+    """The question a lettered one is part of: "1a" -> "1"."""
+    return label.rstrip("abcdefghijklmnopqrstuvwxyz")
+
+
+def _find_choice_marks(block, letters="ABCDEFGH"):
     """The A, B, C... marks of a block's choices: one per line, inline, or a mix of both."""
     breaks = [found.start() for found in re.finditer("\n", block)]
     marks, apart = defaultdict(list), defaultdict(list)  # letter -> its marks, in order
 
     def before(mark):
-        return block[max(0, mark.start(1) - 2) : mark.start(1)]
+        return block[max(0, mark.start() - 2) : mark.start()]
 
     def set_apart(mark):  # at a line start, or after a tab or a wide gap
         gap = before(mark)
@@ -256,21 +344,27 @@ def _find_choice_marks(block):
         if set_apart(mark):
             apart[mark.group(1)].append(mark)
     best = []
-    for start in marks["A"]:
+    for start in marks[letters[0]]:
         if not set_apart(start) and before(start)[0] not in "?:":
             continue
-        run = [start]
-        for letter in "BCDEFGH":
+        run, wrapped = [start], 0
+        for letter in letters[1:]:
             end = run[-1].end()
             # The initial in "A. J. B. Smith" never wins over a "B." that is set apart.
             following = after(apart[letter], end)
             if following is None:
                 following = after(marks[letter], end)
-                if following is None or bisect_left(breaks, end) != bisect_left(
-                    breaks, following.start(1)
-                ):  # none, or only on a later line, inside a sentence
+                if following is None:
                     break
+                if bisect_left(breaks, end) != bisect_left(breaks, following.start(1)):
+                    # On a later line, inside a sentence: only long options that run on
+                    # one after the other do that, and then all of A to D are there.
+                    if len(run) >= 4 or (len(run) > 1 and set_apart(run[1])):
+                        break
+                    wrapped = wrapped or len(run)
             run.append(following)
+        if wrapped and len(run) < 4:
+            run = run[:wrapped]
         if len(run) >= 2 and len(run) > len(best):
             best = run
             if set_apart(start):
@@ -294,68 +388,174 @@ def _sections(body):
     return starts, sections
 
 
+def _split_choices(block, answer):
+    """(the question, its options) as ``block`` prints them; no options when it has none."""
+    marks = _find_choice_marks(block)
+    if not marks and (marks := _find_choice_marks(block, "abcdefgh")):
+        question = block[: marks[0].start()][-300:]  # what is asked stands next to the options
+        parts = [block[mark.end() : mark.end() + 80] for mark in marks]
+        if not (answer and _LETTER.fullmatch(answer.strip().splitlines()[0])) and (
+            not _PICK_ONE.search(question)
+            or _TRUE_FALSE.search(question)
+            or any(_TASK.match(part) for part in parts)
+        ):
+            return block, []
+    if not marks:
+        return block, []
+    last = marks[-1].end()
+    line_end = block.find("\n", last)
+    if (
+        line_end == -1
+        or "\n" in block[marks[0].start(1) : last]
+        or block[line_end:].lstrip()[:1].islower()  # the last option goes on
+    ):
+        line_end = len(block)
+    ends = [mark.start() for mark in marks[1:]] + [line_end]
+    choices = []
+    for mark, end in zip(marks, ends, strict=True):
+        choice = block[mark.end() : end].strip()
+        # Table cells and tabs are read as "A. x | B. y"; "|x|" keeps its bars.
+        if choice.endswith(" |") and choice.count("|") % 2:
+            choice = choice[:-2].rstrip()
+        choices.append(choice)
+    return block[: marks[0].start()].strip(), choices
+
+
 def extract_numbered(source_text):
     """Every numbered exercise ``source_text`` prints, with its offsets in that text."""
     source_text = unicodedata.normalize("NFC", source_text)
-    body_end, key = _key_section(source_text)
-    body = source_text[:body_end]
     collapsed = collapse(source_text)
-    matches = list(NUMBER.finditer(body))
+    sections = _sections(source_text)
+    result, start = [], 0
+    for key_start, key_end, key in [*_answer_keys(source_text), (len(source_text), None, {})]:
+        for item in _questions(source_text, start, key_start, key, sections):
+            if item["prompt"] and quoted_in(item, collapsed):
+                item["quote_hash"] = quote_hash(item["prompt"], item["choices"], item["answer"])
+                result.append(item)
+        start = key_end
+    return result
+
+
+def _questions(source_text, start, stop, key, sections):
+    """The exercises between two offsets, answered by the key printed below them."""
+    matches = list(NUMBER.finditer(source_text, start, stop))
+    if not matches:
+        return []
+    ends = [match.start() for match in matches[1:]] + [stop]
+    headings, kinds = sections
     # With "Câu 1" questions in the file, the key answers those: a bare "1." it also
     # matches is a chapter heading, not a question.
     labelled = any(not match.group(1)[0].isdigit() for match in matches)
-    headings, sections = _sections(body)
-    result = []
-    for index, match in enumerate(matches):
-        end = matches[index + 1].start() if index + 1 < len(matches) else len(body)
-        block = body[match.end() : end].strip()
-        answer = None
-        answer_mark = ANSWER.search(block)
-        if answer_mark:
+    items = []
+    for match, end in zip(matches, ends, strict=True):
+        block = source_text[match.end() : end]
+        if part := _PART.search(block):
+            block = block[: part.start()]
+        quote_end = match.end() + len(block.rstrip())
+        block, answer = block.strip(), None
+        if answer_mark := ANSWER.search(block):
             answer = block[answer_mark.end() :].strip() or None
             block = block[: answer_mark.start()].rstrip()
-        choice_marks = _find_choice_marks(block)
-        inline_single_line = bool(
-            choice_marks
-            and "\n" not in block[choice_marks[0].start(1) : choice_marks[-1].end()]
+        printed = key.get(_label(match))
+        prompt, choices = _split_choices(block, answer or printed)
+        above = bisect_right(headings, match.start())
+        items.append(
+            {
+                "prompt": prompt,
+                "choices": choices,
+                "answer": answer,
+                "location": match.group(1).strip(),
+                "rubric": [],
+                "quote_start": match.start(1),
+                "quote_end": quote_end,
+                "label": _label(match),
+                "bare": match.group(1)[0].isdigit(),
+                "section": kinds[above - 1] if above else None,
+                "sure": len(choices) >= 2
+                or answer is not None
+                or (printed is not None and not labelled),
+            }
         )
-        choices = []
-        for i, m in enumerate(choice_marks):
-            if i + 1 < len(choice_marks):
-                choice_end = choice_marks[i + 1].start()
-            elif inline_single_line:
-                nl = block.find("\n", m.end())
-                choice_end = nl if nl != -1 else len(block)
-            else:
-                choice_end = len(block)
-            choices.append(block[m.end() : choice_end].strip())
-        prompt = block[: choice_marks[0].start()].strip() if choice_marks else block
-        location = match.group(1).strip()
-        asks = "?" in block or len(choices) >= 2 or answer is not None
-        if answer is None:
-            answer = key.get(LABEL.search(location).group().lower())
-            asks = asks or (answer is not None and not labelled)
-        if match.group(1)[0].isdigit() and not asks:
-            above = bisect_right(headings, match.start())
-            section = sections[above - 1] if above else None
-            if section is not SECTION and not (
-                section is _AMBIGUOUS_SECTION and _EXERCISE_CUE.search(prompt)
-            ):
-                continue
-        item = {
-            **classify(prompt, choices, answer),
-            "prompt": prompt,
-            "choices": choices,
-            "answer": answer,
-            "location": location,
-            "rubric": [],
-            "quote_start": match.start(1),
-            "quote_end": match.end() + len(body[match.end() : end].rstrip()),
+    kept = [
+        item
+        for item in _asking(items)
+        if not _CONTENTS_LINE.search(item["prompt"].split("\n", 1)[0])
+    ]
+    _attach(key, kept)
+    return [
+        {
+            **classify(item["prompt"], item["choices"], item["answer"]),
+            **{name: item[name] for name in _ITEM},
         }
-        if prompt and quoted_in(item, collapsed):
-            item["quote_hash"] = quote_hash(prompt, choices, answer)
-            result.append(item)
-    return result
+        for item in kept
+    ]
+
+
+_ITEM = ("prompt", "choices", "answer", "location", "rubric", "quote_start", "quote_end")
+
+
+def _asking(items):
+    """``items`` without the numbered lists that ask nothing: an agenda, rules, references.
+
+    "Câu 1" is always a question, and so is an item with options or an answer, or one under
+    a heading such as "Exercises". Any other list counts when at least half of it asks.
+    """
+    kept, run = [], []
+
+    def close():
+        asking = [_asks(item, last=item is run[-1] is not run[0]) for item in run]
+        if 2 * sum(asking) >= len(run):
+            kept.extend(item for item, asks in zip(run, asking, strict=True) if asks)
+        else:
+            kept.extend(item for item in run if item["sure"])
+        run.clear()
+
+    for item in items:
+        if not item["bare"] or item["section"] is SECTION:
+            if run:
+                close()
+            kept.append(item)
+            continue
+        if run and (
+            _first_number(item) - _first_number(run[-1]) not in (0, 1)
+            or item["section"] is not run[-1]["section"]
+        ):
+            close()
+        run.append(item)
+    if run:
+        close()
+    return kept
+
+
+def _first_number(item):
+    return int(re.match(r"\d{1,9}", item["label"]).group())
+
+
+def _asks(item, *, last):
+    prompt = item["prompt"]
+    if last:  # the last item of a list may run on into the text below the list
+        prompt = "\n".join(prompt.split("\n", 2)[:2])
+    if item["sure"] or "?" in prompt:
+        return True
+    return item["section"] is _AMBIGUOUS_SECTION and bool(_TASK.search(prompt))
+
+
+def _attach(key, items):
+    """Give each entry of the key to the one question it can belong to.
+
+    Two parts or two versions of an exam both have a "Câu 1": a letter then answers the
+    only one with options, and anything else is left unanswered rather than marked wrong.
+    """
+    asked = defaultdict(list)
+    for item in items:
+        asked[item["label"]].append(item)
+    for label, answer in key.items():
+        found = asked[label]
+        found = [item for item in found if not item["bare"]] or found
+        if len(found) > 1 and _LETTER.fullmatch(answer):
+            found = [item for item in found if item["choices"]]
+        if len(found) == 1 and found[0]["answer"] is None:
+            found[0]["answer"] = answer
 
 
 def without_answers(pages):
@@ -364,14 +564,16 @@ def without_answers(pages):
     are read as one text, so an answer may run onto the next page."""
     pages = [unicodedata.normalize("NFC", page) for page in pages]
     document = "\n".join(pages)
-    body_end = _key_section(document)[0]
-    starts = [match.start() for match in NUMBER.finditer(document, 0, body_end)] + [body_end]
     cuts, cursor = [], 0
-    for mark in ANSWER.finditer(document, 0, body_end):
-        if mark.start() >= cursor:
-            cursor = starts[bisect_right(starts, mark.start())]
-            cuts.append((mark.start(), cursor))
-    cuts.append((body_end, len(document)))
+    for key_start, key_end, _ in [*_answer_keys(document), (len(document), len(document), {})]:
+        starts = [match.start() for match in NUMBER.finditer(document, cursor, key_start)]
+        starts.append(key_start)
+        for mark in ANSWER.finditer(document, cursor, key_start):
+            if mark.start() >= cursor:
+                cursor = starts[bisect_right(starts, mark.start())]
+                cuts.append((mark.start(), cursor))
+        cuts.append((key_start, key_end))
+        cursor = key_end
     result, offset = [], 0
     for page in pages:
         end, kept, at = offset + len(page), [], offset
@@ -386,19 +588,43 @@ def without_answers(pages):
 
 
 def document_text(pages):
-    """A file's pages as one text, without the page numbers printed at a page's edge,
-    and the offset where each page starts in it."""
+    """A file's pages as one text, without the page numbers and the running title printed
+    at a page's edge, and the offset where each page starts in it."""
+    pages = [deque(unicodedata.normalize("NFC", page).splitlines()) for page in pages]
+    for _ in range(3):  # a running title may have a few lines, above or below the number
+        for number, lines in enumerate(pages, start=1):
+            while lines and _furniture(lines[0], number):
+                lines.popleft()
+            while lines and _furniture(lines[-1], number):
+                lines.pop()
+        repeated = _drop_repeated(pages, 0, deque.popleft)
+        if not _drop_repeated(pages, -1, deque.pop) and not repeated:
+            break
     parts, starts, offset = [], [], 0
-    for number, page in enumerate(pages, start=1):
-        lines = unicodedata.normalize("NFC", page).splitlines()
-        while lines and _furniture(lines[0], number):
-            lines.pop(0)
-        while lines and _furniture(lines[-1], number):
-            lines.pop()
+    for lines in pages:
         starts.append(offset)
         parts.append("\n".join(lines))
         offset += len(parts[-1]) + 1
     return "\n".join(parts), starts
+
+
+def _drop_repeated(pages, edge, drop):
+    """Drop the line that more than half of the pages print at this edge. The top of the
+    first page keeps it: "Đề thi giữa kỳ" also says what follows."""
+    lines = [
+        " ".join(re.sub(rf"(?<!\d)0*{number}(?!\d)", "#", page[edge]).split()) if page else ""
+        for number, page in enumerate(pages, start=1)
+    ]
+    line, count = Counter(lines).most_common(1)[0] if lines else ("", 0)
+    if count < 2 or 2 * count <= len(pages) or sum(ch.isalpha() for ch in line) < 10:
+        return False
+    printed = pages[lines.index(line)][edge]
+    if NUMBER.match(printed) or _CHOICE_CANDIDATE.match(printed) or re.search("[;{}<>=]", printed):
+        return False  # part of a question, or of its code
+    for index, page in enumerate(pages):
+        if lines[index] == line and (index or edge):
+            drop(page)
+    return True
 
 
 def _furniture(line, number):

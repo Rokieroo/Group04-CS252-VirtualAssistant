@@ -474,5 +474,78 @@
         "answer": null
       }
     ]
+  },
+  {
+    "file": "mcq_tight_mixed.txt",
+    "ocr": false,
+    "exercises": [
+      {
+        "location": "Câu 1.",
+        "page": 1,
+        "prompt": "Ngăn xếp lấy phần tử ra theo thứ tự nào?",
+        "choices": [
+          "Vào trước ra trước",
+          "Vào sau ra trước",
+          "Ngẫu nhiên",
+          "Tăng dần"
+        ],
+        "answer": "B"
+      },
+      {
+        "location": "Câu 2.",
+        "page": 1,
+        "prompt": "Độ phức tạp của tìm kiếm nhị phân là:",
+        "choices": [
+          "O(1)",
+          "O(log n)",
+          "O(n)",
+          "O(n^2)"
+        ],
+        "answer": "B"
+      },
+      {
+        "location": "Câu 3.",
+        "page": 1,
+        "prompt": "Cấu trúc nào sau đây hoạt động theo FIFO?",
+        "choices": [
+          "ngăn xếp",
+          "hàng đợi",
+          "cây",
+          "đồ thị"
+        ],
+        "answer": "B"
+      },
+      {
+        "location": "Câu 4 :",
+        "page": 1,
+        "prompt": "Chọn phát biểu đúng về danh sách liên kết.",
+        "choices": [
+          "Các phần tử luôn nằm ở những ô nhớ liền nhau trong bộ nhớ của máy tính",
+          "Mỗi nút giữ địa chỉ của nút kế tiếp",
+          "Không thể thêm nút vào đầu danh sách",
+          "Truy cập phần tử thứ k mất O(1)"
+        ],
+        "answer": "B"
+      },
+      {
+        "location": "Câu 5.",
+        "page": 1,
+        "prompt": "Giá trị của 7 / 2 trong Python là:",
+        "choices": [
+          "3",
+          "3.0",
+          "3.5",
+          "4"
+        ],
+        "answer": "C"
+      },
+      {
+        "location": "Câu hỏi 6:",
+        "page": 1,
+        "prompt": "Trình bày cách đảo ngược một ngăn xếp.",
+        "choices": [],
+        "answer": null
+      }
+    ]
   }
 ]
