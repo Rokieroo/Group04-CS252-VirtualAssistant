@@ -4650,6 +4650,73 @@
         }
       }
     },
+    "/api/v1/roadmap-nodes/{node_id}/exercises/{exercise_id}/reviews": {
+      "post": {
+        "tags": [
+          "Node learning and graph"
+        ],
+        "summary": "Rate Exercise",
+        "description": "Rate a practice card quoted from the learner's own file; it then comes back in\nGET /reviews/due (#633). A catalog exercise cannot be scheduled and is not found.",
+        "operationId": "rate_exercise_api_v1_roadmap_nodes__node_id__exercises__exercise_id__reviews_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Node Id"
+            }
+          },
+          {
+            "name": "exercise_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Exercise Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExerciseRatingIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewResultOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/roadmap-nodes/{node_id}/exercise-pointers": {
       "get": {
         "tags": [
@@ -10903,6 +10970,22 @@
           "pointers"
         ],
         "title": "ExercisePointersOut"
+      },
+      "ExerciseRatingIn": {
+        "properties": {
+          "rating": {
+            "type": "integer",
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Rating"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "rating"
+        ],
+        "title": "ExerciseRatingIn"
       },
       "ExerciseReviewIn": {
         "properties": {
