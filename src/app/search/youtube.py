@@ -89,7 +89,7 @@ class YouTubeSearch(SearchProvider):
                 api_key=api_key,
             )
             self.last_error = None
-            return self._with_details(self._candidates(payload, lang=lang), api_key)
+            return self._with_details(self._candidates(payload, lang=lang), api_key, safe=safe)
         except YouTubeAPIError as exc:
             self.last_error = exc.reason
             log.warning("provider=youtube failed error=%s", self.last_error)
@@ -114,18 +114,21 @@ class YouTubeSearch(SearchProvider):
             timeout=self.timeout,
         )
 
-    def _with_details(self, found: list[Candidate], api_key: str) -> list[Candidate]:
+    def _with_details(
+        self, found: list[Candidate], api_key: str, *, safe: bool
+    ) -> list[Candidate]:
         """Full descriptions instead of the ~150 characters search returns, Shorts removed.
 
         The judge reads only a video's title and description. One ``videos.list`` call costs
-        1 quota unit against 100 for the search; when it fails, the search results stand.
+        1 quota unit against 100 for the search; when it fails on a safe/K-12 search, return
+        no videos rather than unchecked ones (#624).
         """
         if not found:
             return found
         ids = [candidate.url.rsplit("v=", 1)[-1] for candidate in found]
         try:
             payload = self._request(
-                {"part": "snippet,contentDetails,contentRating", "id": ",".join(ids)},
+                {"part": "snippet,contentDetails", "id": ",".join(ids)},
                 YOUTUBE_VIDEOS_URL,
                 api_key=api_key,
             )
@@ -134,16 +137,20 @@ class YouTubeSearch(SearchProvider):
                 for item in payload.get("items", [])
                 if isinstance(item, dict) and isinstance(item.get("id"), str)
             }
-        except Exception as exc:  # noqa: BLE001 - details only improve the results
+        except Exception as exc:
+            if safe:
+                raise  # search() records the error and returns nothing
             code = exc.reason if isinstance(exc, YouTubeAPIError) else error_code(exc)
             log.warning("provider=youtube details failed error=%s", code)
             return found
         kept: list[Candidate] = []
         for video_id, candidate in zip(ids, found):
-            item = details.get(video_id) or {}
+            item = details.get(video_id)
+            if item is None:
+                continue
             if is_age_restricted(item):
                 continue
-            seconds = duration_seconds((item.get("contentDetails") or {}).get("duration"))
+            seconds = duration_seconds(item["contentDetails"].get("duration"))
             if seconds is not None and seconds < MIN_SECONDS:
                 continue
             raw_description = str((item.get("snippet") or {}).get("description") or "")

@@ -544,7 +544,7 @@ class YouTubeCatalogConnector:
         payload = self._get(
             videos_url,
             {
-                "part": "snippet,status,contentDetails,contentRating",
+                "part": "snippet,status,contentDetails",
                 "id": ",".join(video_ids),
             },
             api_key=api_key,
