@@ -180,6 +180,8 @@ When the API runs on Vercel, `vercel.json` runs the same worker as a [Vercel Dae
 4. Environment Variables:
    - `VITE_BACKEND_MODE`: `api`.
    - `VITE_API_URL`: The backend URL created in Step 2 (e.g., `https://study-companion-api.onrender.com`).
+   - Set both for **Production and Preview**. A preview built without them is the offline demo: sign-in is skipped and Mina only gives sample answers. With them, a PR preview uses the same API and the same learner data as production.
+   - Every preview has its own address, so also set `CORS_ORIGIN_REGEX` on the backend to match them all, e.g. `https://<project>-[a-z0-9-]+-<team>\.vercel\.app`.
 5. Click **Deploy**. Vercel provisions a production domain: `https://<project-name>.vercel.app`.
 
 ---
