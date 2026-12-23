@@ -393,7 +393,7 @@ class SafeFetcher:
                     self._robots[origin] = (now + ROBOTS_TTL, rules)
         else:
             rules = cached[1]
-        return rules.can_fetch(ROBOTS_AGENT, str(target))
+        return rules.can_fetch(ROBOTS_AGENT, str(clean))
 
     def _load_robots(self, origin: str, deadline: float) -> tuple[RobotFileParser, bool]:
         """RFC 9309: 4xx allows everything; an unreachable file allows nothing.

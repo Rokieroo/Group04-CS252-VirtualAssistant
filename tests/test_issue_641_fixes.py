@@ -60,11 +60,12 @@ def test_drop_strict_cycles_respects_min_confidence():
     assert (result[0].parent, result[0].child) == ("b", "a")
 
 
-def test_send_pinned_strips_userinfo_from_host_header():
+def test_send_pinned_sends_no_userinfo():
     captured = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
         captured["host"] = request.headers.get("Host")
+        captured["authorization"] = request.headers.get("Authorization")
         return httpx.Response(200, text="ok")
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
@@ -76,7 +77,8 @@ def test_send_pinned_strips_userinfo_from_host_header():
             address="93.184.216.34",
         )
         resp.close()
-    assert captured["host"] == "example.com"
+    # Without the strip, httpx turns the userinfo into a Basic login.
+    assert captured == {"host": "example.com", "authorization": None}
 
 
 def test_domain_throttle_evicts_expired_and_honors_deadline():
@@ -140,6 +142,17 @@ def test_robots_cache_and_host_ignore_userinfo():
         assert fetcher.fetch("https://example.org/a").ok
         assert list(fetcher._robots) == ["https://example.org"]
     assert seen == [("example.org", "/robots.txt"), ("example.org", "/a"), ("example.org", "/a")]
+
+
+def test_robots_rules_apply_to_a_url_with_encoded_userinfo():
+    def reply(request):
+        assert request.url.path == "/robots.txt"
+        return httpx.Response(200, text="User-agent: *\nDisallow: /private")
+
+    with SafeFetcher(
+        resolver=lambda host, port: ["93.184.216.34"], transport=httpx.MockTransport(reply)
+    ) as fetcher:
+        assert fetcher.fetch("https://user%2Fx@example.org/private").error == "robots"
 
 
 WORDS = {"alpha": "a", "beta": "b", "gamma": "c"}
