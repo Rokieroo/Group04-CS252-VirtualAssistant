@@ -26,6 +26,7 @@ def to_utc(value: datetime):
 Timestamp = Annotated[AwareDatetime, AfterValidator(to_utc)]
 MAX_TITLE_CHARS = 200
 MAX_PROGRAM_COURSES = 500  # far above a real curriculum: the full one in our tests has 71
+MAX_COURSE_ROWS = 500  # topics, outcomes, assessments or textbooks posted for one course
 Title = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_TITLE_CHARS)
 ]
@@ -801,10 +802,10 @@ class CourseTextbookOut(Output):
 class SyllabusIn(FlexibleInput):
     raw_text: str | None = None
     text: str | None = None
-    learning_outcomes: list[LearningOutcomeIn | str] = Field(default_factory=list)
-    outcomes: list[LearningOutcomeIn | str] = Field(default_factory=list)
-    assessments: list[AssessmentIn | str] = Field(default_factory=list)
-    textbooks: list[CourseTextbookIn | str] = Field(default_factory=list)
+    learning_outcomes: list[LearningOutcomeIn | str] = Field(default_factory=list, max_length=MAX_COURSE_ROWS)
+    outcomes: list[LearningOutcomeIn | str] = Field(default_factory=list, max_length=MAX_COURSE_ROWS)
+    assessments: list[AssessmentIn | str] = Field(default_factory=list, max_length=MAX_COURSE_ROWS)
+    textbooks: list[CourseTextbookIn | str] = Field(default_factory=list, max_length=MAX_COURSE_ROWS)
     course_info: CourseInfoIn | None = None
     input_type: Literal["detailed_weekly", "outcomes_or_topics", "program_curriculum"] | None = None
     confidence: float | None = Field(default=None, ge=0.0, le=1.0)
@@ -889,15 +890,15 @@ class RoadmapNodeIn(FlexibleInput):
     est_minutes: int | str | None = None
     duration: int | str | None = None
     due_at: datetime | None = None
-    covers: list[str] | str | None = None
-    outcomes: list[str] = Field(default_factory=list)
+    covers: Annotated[list[str], Field(max_length=MAX_COURSE_ROWS)] | str | None = None
+    outcomes: list[str] = Field(default_factory=list, max_length=MAX_COURSE_ROWS)
     status: str | None = None
 
 
 class RoadmapGenerateIn(FlexibleInput):
     syllabus_id: str | None = None
     title: str | None = None
-    nodes: list[RoadmapNodeIn] = Field(default_factory=list)
+    nodes: list[RoadmapNodeIn] = Field(default_factory=list, max_length=MAX_COURSE_ROWS)
 
 
 class RoadmapScheduleIn(FlexibleInput):
@@ -1020,7 +1021,7 @@ class RoadmapProposeOut(Output):
 
 class RoadmapAcceptIn(Input):
     proposal_id: str = Field(min_length=1, max_length=100)
-    accepted_change_indices: list[int] | None = None
+    accepted_change_indices: list[int] | None = Field(default=None, max_length=1000)
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=128)
 
 
@@ -1525,7 +1526,7 @@ class DiagnosticAnswerIn(Input):
 
 
 class DiagnosticSubmitIn(Input):
-    answers: list[DiagnosticAnswerIn] = Field(default_factory=list)
+    answers: list[DiagnosticAnswerIn] = Field(default_factory=list, max_length=50)
 
 
 class SkillBandOut(Output):

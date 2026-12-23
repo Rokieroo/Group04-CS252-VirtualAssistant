@@ -10461,6 +10461,7 @@
               "$ref": "#/components/schemas/DiagnosticAnswerIn"
             },
             "type": "array",
+            "maxItems": 50,
             "title": "Answers"
           }
         },
@@ -15545,7 +15546,8 @@
                 "items": {
                   "type": "integer"
                 },
-                "type": "array"
+                "type": "array",
+                "maxItems": 1000
               },
               {
                 "type": "null"
@@ -15633,6 +15635,7 @@
               "$ref": "#/components/schemas/RoadmapNodeIn"
             },
             "type": "array",
+            "maxItems": 500,
             "title": "Nodes"
           }
         },
@@ -15779,7 +15782,8 @@
                 "items": {
                   "type": "string"
                 },
-                "type": "array"
+                "type": "array",
+                "maxItems": 500
               },
               {
                 "type": "string"
@@ -15795,6 +15799,7 @@
               "type": "string"
             },
             "type": "array",
+            "maxItems": 500,
             "title": "Outcomes"
           },
           "status": {
@@ -17705,6 +17710,7 @@
               ]
             },
             "type": "array",
+            "maxItems": 500,
             "title": "Learning Outcomes"
           },
           "outcomes": {
@@ -17719,6 +17725,7 @@
               ]
             },
             "type": "array",
+            "maxItems": 500,
             "title": "Outcomes"
           },
           "assessments": {
@@ -17733,6 +17740,7 @@
               ]
             },
             "type": "array",
+            "maxItems": 500,
             "title": "Assessments"
           },
           "textbooks": {
@@ -17747,6 +17755,7 @@
               ]
             },
             "type": "array",
+            "maxItems": 500,
             "title": "Textbooks"
           },
           "course_info": {
