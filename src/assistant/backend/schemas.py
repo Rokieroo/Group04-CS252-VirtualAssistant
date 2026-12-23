@@ -1,5 +1,6 @@
 """Validated request/response contracts, shared by Swagger and generated OpenAPI."""
 
+import unicodedata
 from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -829,6 +830,15 @@ class SyllabusParseIn(BaseModel):
     use_llm: bool | None = None
     # "goals": pasted goals or a table of contents from a learner with no syllabus.
     kind: Literal["syllabus", "goals"] = "syllabus"
+
+    @field_validator("text", mode="before")
+    @classmethod
+    def join_split_accents(cls, value: Any) -> Any:
+        """Split accents do not count toward the limit, as in ``_checked_pages`` (#638)."""
+        # The raw ceiling bounds the normalizing itself.
+        if isinstance(value, str) and len(value) <= 240_000:
+            return unicodedata.normalize("NFC", value)
+        return value
 
 
 class SyllabusDraftIn(Input):

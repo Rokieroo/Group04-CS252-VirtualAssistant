@@ -640,7 +640,7 @@ export function Uploader({ variant, onGoalMode }: { variant: "start" | "page"; o
           {L.paste}
         </summary>
         <div className="stack" style={{ marginTop: 10 }}>
-          <textarea aria-label={L.pasteLabel} value={text} onChange={(e) => setText(e.target.value)} placeholder={L.pasteHint} maxLength={120000} />
+          <textarea aria-label={L.pasteLabel} value={text} onChange={(e) => setText(e.target.value)} placeholder={L.pasteHint} />
           {stagedWarnings(pasteDuplicate, pasteMismatch, () => {
             if (!pasteDuplicate || !text.trim() || busy) return;
             void launch(text, kind, { existing: pasteDuplicate });

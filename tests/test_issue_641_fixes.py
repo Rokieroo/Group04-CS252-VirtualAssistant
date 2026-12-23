@@ -218,6 +218,20 @@ def test_split_accents_do_not_count_toward_the_syllabus_length_limit():
         validate_syllabus(draft.parsed, ["x" * 120_001])
 
 
+def test_split_accents_do_not_count_toward_the_pasted_text_limit(client, headers):
+    course = client.post("/api/v1/courses", headers=headers, json={"title": "Toán"}).json()["id"]
+    url = f"/api/v1/courses/{course}/syllabus:parse"
+    page = "Đề cương môn học\nTuần 1: Đệ quy\nThi cuối kỳ: tỉ trọng 50%\n"
+    page += "ệ\n" * ((95_000 - len(page)) // 2)
+    pasted = unicodedata.normalize("NFD", page)
+    assert len(page) < 120_000 < len(pasted)
+    parsed = client.post(url, headers=headers, json={"text": pasted, "use_llm": False})
+    assert parsed.status_code == 200, parsed.text
+    assert parsed.json()["parsed"]["weeks"]
+    too_long = {"text": "ệ" * 120_001, "use_llm": False}
+    assert client.post(url, headers=headers, json=too_long).status_code == 422
+
+
 def test_validate_syllabus_reads_weights_on_pages_with_split_accents():
     page = "Đề cương môn học\nTuần 1: Đệ quy\nThi cuối kỳ: tỉ trọng 50%\n"
     draft = preview_syllabus([page])
