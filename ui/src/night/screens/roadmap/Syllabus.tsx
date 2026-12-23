@@ -22,7 +22,7 @@ import { useLivingGraph } from "../../graph/LivingGraph";
 import { href, navigate } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Button, Chip, Empty, Head, Skeleton, Tabs, useToast } from "../../ui/kit";
-import { dropDraft } from "../entry/drafts";
+import { dropDraft, keepDraft, readDraft } from "../entry/drafts";
 import { useSyLabels, type SyLabels } from "./labels";
 import {
   activeBuilds,
@@ -135,6 +135,10 @@ export default function Syllabus({ arg }: { arg?: string }) {
   }, [saved.data]);
   const unsaved = useMemo(() => ({ draft, edited: [...edited] }), [draft, edited]);
   useUnsaved(syllabusKey(draftCourse), unsaved, draft?.status === "draft");
+  // An import still waiting for review keeps its edits when the learner opens another page (#290).
+  useEffect(() => {
+    if (draft?.status === "draft" && readDraft(draftCourse)) keepDraft(draftCourse, draft);
+  }, [draft, draftCourse]);
 
   const warnings = useMemo(() => {
     if (!draft) return [];

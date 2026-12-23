@@ -1,0 +1,8 @@
+# -*- coding: utf-8 -*-  (để pip trên Windows đọc được tiếng Việt)
+# Máy dev và CI. Cài: pip install -r requirements-dev.txt (trong venv)
+# Test và lint nằm ở đây để không vào production image (#637).
+-r requirements.txt
+pytest~=9.1
+httpx2~=2.16              # FastAPI TestClient cần httpx2 (starlette 1.x)
+ruff~=0.17
+jsonschema>=4.20,<5       # verify recorded demo responses against OpenAPI

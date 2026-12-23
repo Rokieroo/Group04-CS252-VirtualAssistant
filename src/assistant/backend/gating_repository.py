@@ -43,6 +43,7 @@ from .catalog_repository import node_sources
 from .exercise_repository import checkpoint_exercise_ids
 from .material_repository import REJECTED
 from .models import (
+    NODE_TASK_ORDER,
     Course,
     FormativeAssessment,
     NodeStatusEvent,
@@ -152,10 +153,12 @@ def stage_task_statuses(db, user_id: str, node_ids: list[str]) -> dict[str, str]
         return {}
     return dict(
         db.execute(
-            select(Task.roadmap_node_id, Task.status).where(
+            select(Task.roadmap_node_id, Task.status)
+            .where(
                 Task.owner_id == user_id,
                 Task.roadmap_node_id.in_(node_ids),
             )
+            .order_by(*NODE_TASK_ORDER)
         ).all()
     )
 

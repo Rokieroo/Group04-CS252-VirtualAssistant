@@ -38,6 +38,7 @@ x-backend-env: &backend-env
   SEARCH_API_KEY: ${SEARCH_API_KEY:-}
   PROVIDER_DAILY_QUOTA: ${PROVIDER_DAILY_QUOTA:-}
   PROVIDER_LEARNER_DAILY_QUOTA: ${PROVIDER_LEARNER_DAILY_QUOTA:-}
+  LLM_DAILY_QUOTA: ${LLM_DAILY_QUOTA:-}
 
 x-logging: &logging
   driver: json-file

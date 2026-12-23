@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import asdict, dataclass
 from dataclasses import field as dataclass_field
 from datetime import date, datetime
@@ -29,7 +30,7 @@ __all__ = [
     "SyllabusPreview",
     "SyllabusTooLong",
     "Warning",
-    "_check_pages",
+    "_checked_pages",
     "_contains",
     "_key",
     "_wrapped_in",
@@ -142,8 +143,13 @@ def find_anchors(pages: list[str]) -> list[Anchor]:
     return anchors
 
 
-def _check_pages(pages: list[str]) -> None:
+def _checked_pages(pages: list[str]) -> list[str]:
+    """``pages`` in NFC, as some PDFs split accents off, once they are few enough to parse."""
     if not isinstance(pages, list) or not pages or not all(isinstance(page, str) for page in pages):
         raise ValueError("Provide a nonempty list of page strings")
-    if sum(len(page) for page in pages) > _MAX_CHARS:
+    # Split accents are not counted; the raw ceiling bounds the normalizing itself.
+    if sum(map(len, pages)) <= 2 * _MAX_CHARS:
+        pages = [unicodedata.normalize("NFC", page) for page in pages]
+    if sum(map(len, pages)) > _MAX_CHARS:
         raise SyllabusTooLong("Syllabus exceeds the 120000-character parsing limit")
+    return pages

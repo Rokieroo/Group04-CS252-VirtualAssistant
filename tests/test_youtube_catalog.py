@@ -131,7 +131,7 @@ def _video_item(
         "contentDetails": {"duration": "PT48M10S"},
     }
     if yt_rating is not None:
-        item["contentRating"] = {"ytRating": yt_rating}
+        item["contentDetails"]["contentRating"] = {"ytRating": yt_rating}
     return item
 
 
@@ -275,10 +275,10 @@ def test_connector_resolves_handle_and_id_parses_metadata_and_uses_cheap_endpoin
     endpoints = [url for url, _ in client.calls]
     assert all("search" not in url for url in endpoints)
     assert all("captions" not in str(params) for _, params in client.calls)
-    # videos.list omits redundant maxResults and requests contentRating.
+    # videos.list omits redundant maxResults and must not request invalid contentRating part.
     video_calls = [params for url, params in client.calls if url.endswith("/videos")]
     assert video_calls and all("maxResults" not in params for params in video_calls)
-    assert all("contentRating" in params["part"] for params in video_calls)
+    assert all("contentRating" not in params["part"] for params in video_calls)
     # Handle resolution used forHandle= without '@', and id lookup used id=.
     channel_calls = [params for url, params in client.calls if url.endswith("/channels")]
     assert channel_calls[0]["forHandle"] == "mitocw"
@@ -638,8 +638,9 @@ def test_live_search_reads_full_descriptions_and_drops_shorts():
     assert [(c.title, c.snippet) for c in found] == [
         ("Heaps vidLong001", "Insert and extract-min step by step.")
     ]
-    # Details only improve a result: without them the search still answers.
-    found = YouTubeSearch("k", client=Client(RuntimeError("down"))).search("heaps")
+    # Safe/K-12 searches fail closed when videos.list fails; non-safe keeps search results.
+    assert YouTubeSearch("k", client=Client(RuntimeError("down"))).search("heaps", safe=True) == []
+    found = YouTubeSearch("k", client=Client(RuntimeError("down"))).search("heaps", safe=False)
     assert [c.snippet for c in found] == ["Cut ...", "Cut ..."]
 
 

@@ -4,7 +4,7 @@ import logging
 import re
 import sys
 from collections.abc import Callable
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from inspect import signature
 from typing import Any
 from unicodedata import combining, normalize
@@ -468,6 +468,11 @@ def _user_zone(timezone_name: str | None) -> ZoneInfo | type[UTC]:
         return ZoneInfo(timezone_name)
     except ZoneInfoNotFoundError:
         return UTC
+
+
+def learner_today(user: User, now: datetime) -> date:
+    """The learner's own calendar date, which every 18+ check must share (#642)."""
+    return now.astimezone(_user_zone(user.timezone)).date()
 
 
 def _serialize_companion_actions(

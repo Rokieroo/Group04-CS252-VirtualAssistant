@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
 import unicodedata
 from dataclasses import dataclass, field
@@ -177,7 +178,11 @@ def _classification_from_parsed(parsed: dict[str, Any], pages: list[str]) -> tup
     raw_conf = parsed.get("_confidence")
     confidence = (
         max(0.0, min(1.0, float(raw_conf)))
-        if isinstance(raw_conf, int | float) and not isinstance(raw_conf, bool)
+        if (
+            isinstance(raw_conf, int | float)
+            and not isinstance(raw_conf, bool)
+            and math.isfinite(raw_conf)
+        )
         else fallback.confidence
     )
     doc_lang = "en" if detect_language("\n".join(pages)) == "en" else "vi"

@@ -99,15 +99,3 @@ export async function fetchExercisePointers(
     )
   ).pointers;
 }
-
-/** Mark a pointer's exercises done with a self-rated confidence; it updates mastery. */
-export function reviewExercisePointer(
-  nodeId: string,
-  pointerId: string,
-  rating: PointerRating,
-): Promise<ExercisePointer> {
-  return call<ExercisePointer>(
-    `${node(nodeId)}/exercise-pointers/${encodeURIComponent(pointerId)}/reviews`,
-    { method: "POST", body: JSON.stringify({ rating }) },
-  );
-}
