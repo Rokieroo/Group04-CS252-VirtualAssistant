@@ -13404,6 +13404,7 @@
               "$ref": "#/components/schemas/ProgramImportCourseIn"
             },
             "type": "array",
+            "maxItems": 500,
             "title": "Courses"
           },
           "edges": {

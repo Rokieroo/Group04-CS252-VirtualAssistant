@@ -193,9 +193,12 @@ def issue_session(db, user, request):
 @router.post("/auth/register", response_model=TokenOut, status_code=201)
 async def register(data: Register, request: Request):
     now = request.app.state.now()
-    is_under_18 = now.year - data.birth_year < 18
-    if is_under_18 and not data.parental_consent:
-        raise HTTPException(422, "Parental consent is required for learners under 18")
+    # We store only birth_year, so anyone turning 18 this calendar year may still be 17 (#628).
+    may_be_minor = now.year - data.birth_year <= 18
+    if may_be_minor and not data.parental_consent:
+        raise HTTPException(
+            422, "Parental consent is required if you turn 18 this year or are younger"
+        )
 
     # Run Argon2id off the event loop and before checking out a DB connection (#233).
     password_hash = await hash_password_async(data.password)
@@ -707,8 +710,10 @@ def _cascade_delete_user(database, user_id: str) -> None:
 
         owned_team_ids = select(Team.id).where(Team.owner_id == user_id)
         tx.execute(delete(ScheduleEntry).where(ScheduleEntry.user_id == user_id))
+        tx.execute(delete(Task).where(Task.owner_id == user_id))
+        # A task someone else owns is their data: hand it back to them (#638).
         tx.execute(
-            delete(Task).where((Task.owner_id == user_id) | (Task.assignee_id == user_id))
+            update(Task).where(Task.assignee_id == user_id).values(assignee_id=Task.owner_id)
         )
         # Other members' tasks in a team this user owned are their data: keep them, drop the team.
         tx.execute(

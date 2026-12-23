@@ -297,6 +297,7 @@ function StageView({
             {opened.has("files") && (
               <MyFiles
                 nodeId={node.id}
+                version={materialsVersion}
                 onCount={setFileCount}
                 onChanged={() => {
                   sources.reload();
