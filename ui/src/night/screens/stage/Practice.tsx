@@ -1,6 +1,15 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { BackendError, errorMessage } from "../../../api/backend";
-import { fetchExercisePointers, fetchNodeExercises, type ExerciseCitation, type ExerciseItem } from "../../../api/exercises";
+import {
+  fetchExercisePointers,
+  fetchExerciseReview,
+  fetchNodeExercises,
+  reviewExercise,
+  type ExerciseCitation,
+  type ExerciseItem,
+  type ReviewExercise,
+} from "../../../api/exercises";
+import { decideMaterial, nodeMaterials, type MaterialFile } from "../../../api/materials";
 import { DEFAULT_PASS_THRESHOLD_PCT } from "../../../api/types";
 import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
@@ -8,7 +17,7 @@ import { checkKey, readUnsaved, useUnsaved } from "../../data/unsaved";
 import { Alert, Button, Card, Chip, Cite, Empty, Skeleton, useToast } from "../../ui/kit";
 import { href } from "../../router";
 import { BLANK, domainOf, fetchAssessment, fetchAssessmentHistory, fetchHint, generatePractice, isGrounded, isHttp, kindOf, recordOpen, submitAssessment, submitAttempt, type PracticeQuestion, type AssessmentResult, type Hint, type StageAnswer, type StageAssessment, type StageQuestion } from "./api";
-import { useLabels } from "./labels";
+import { noQuestionsReason, useLabels } from "./labels";
 import type { SourceRef } from "./SourcePage";
 import type { SourceItem } from "./useStageSources";
 
@@ -21,7 +30,19 @@ export function citeLabel(c: ExerciseCitation | { title?: string | null; page?: 
 }
 
 /** One cited exercise with its three-step hint ladder (the last step shows the source’s solution). */
-function ExerciseRow({ n, item, nodeId, onOpenSource }: { n: number; item: ExerciseItem; nodeId: string; onOpenSource: (s: SourceRef) => void }) {
+function ExerciseRow({
+  n,
+  item,
+  nodeId,
+  onOpenSource,
+  onRemoveQuote,
+}: {
+  n: number;
+  item: ExerciseItem;
+  nodeId: string;
+  onOpenSource: (s: SourceRef) => void;
+  onRemoveQuote?: (item: ExerciseItem) => void;
+}) {
   const L = useLabels();
   const [hints, setHints] = useState<Hint[]>([]);
   // A refusal (e.g. "attempt first") is shown on its own and never takes a rung of the ladder.
@@ -156,6 +177,11 @@ function ExerciseRow({ n, item, nodeId, onOpenSource }: { n: number; item: Exerc
               {L.compare}
             </Button>
           )}
+          {onRemoveQuote && item.origin === "user_material" && (
+            <Button sm variant="ghost" data-testid="remove-quote-btn" onClick={() => onRemoveQuote(item)}>
+              {L.removeQuote}
+            </Button>
+          )}
         </div>
       </div>
     </details>
@@ -167,6 +193,7 @@ function AiPractice({ nodeId, onOpenSource }: { nodeId: string; onOpenSource: (s
   const L = useLabels();
   const [set, setSet] = useState<PracticeQuestion[] | null>(null);
   const [checkTier, setCheckTier] = useState<"full" | "basic" | null>(null);
+  const [fallbackReason, setFallbackReason] = useState<string | null>(null);
   const [picked, setPicked] = useState<Record<number, number>>({});
   const [seen, setSeen] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -183,9 +210,10 @@ function AiPractice({ nodeId, onOpenSource }: { nodeId: string; onOpenSource: (s
         avoid.unshift(prompt);
         chars += prompt.length;
       }
-      const { questions, check_tier, provider } = await generatePractice(nodeId, avoid);
+      const { questions, check_tier, provider, fallback_reason } = await generatePractice(nodeId, avoid);
       setSet(questions);
       setCheckTier(check_tier ?? (provider === "offline" ? "basic" : "full"));
+      setFallbackReason(fallback_reason ?? null);
       setPicked({});
       setSeen((s) => {
         const next = [...s, ...questions.map((q) => q.prompt.slice(0, 300))];
@@ -223,7 +251,11 @@ function AiPractice({ nodeId, onOpenSource }: { nodeId: string; onOpenSource: (s
       )}
       {error && <Alert tone="red">{error}</Alert>}
       {busy && !set && <Skeleton height={120} />}
-      {set && !set.length && <p className="muted" role="status">{L.aiPracticeNone}</p>}
+      {set && !set.length && (
+        <p className="muted" role="status" data-testid="ai-practice-empty">
+          {noQuestionsReason(fallbackReason, L)}
+        </p>
+      )}
       {(set ?? []).map((q, i) => {
         const mine = picked[i];
         const done = mine !== undefined;
@@ -307,7 +339,7 @@ function StageCheck({
   if (!data?.questions.length)
     return (
       <Empty title={L.noQuestions} action={<Button onClick={onExit}>{L.backToPractice}</Button>}>
-        {course?.origin === "ai_draft" ? L.noQuestionsAi : L.noQuestionsSub}
+        {noQuestionsReason(data?.fallback_reason, L, course?.origin === "ai_draft")}
       </Empty>
     );
 
@@ -632,6 +664,8 @@ export function Practice({
   onOpenSource,
   onCount,
   onShowSources,
+  onMaterialsChanged,
+  materialsVersion = 0,
   startCheck,
   sources,
 }: {
@@ -639,6 +673,8 @@ export function Practice({
   /** The stage's sources, best first, as its Sources tab lists them. */
   sources: SourceItem[];
   onShowSources: () => void;
+  onMaterialsChanged?: () => void;
+  materialsVersion?: number;
   locked: boolean;
   /** Bumped by the stage header's "Test me": opens the stage check straight away. */
   startCheck?: number;
@@ -649,13 +685,28 @@ export function Practice({
   const L = useLabels();
   const toast = useToast();
   const [checking, setChecking] = useState(() => Boolean(startCheck) && !locked);
+  const [extraExercises, setExtraExercises] = useState<ExerciseItem[]>([]);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [decidingFile, setDecidingFile] = useState<string | null>(null);
+  const [reviewTick, setReviewTick] = useState(0);
   useEffect(() => {
     if (startCheck && !locked) setChecking(true);
   }, [startCheck, locked]);
-  const ex = useAsync(() => fetchNodeExercises(nodeId), [nodeId]);
   useEffect(() => {
-    if (ex.data && !ex.loading && !ex.error) onCount?.(ex.data.exercises.length);
+    setExtraExercises([]);
+  }, [nodeId, materialsVersion, reviewTick]);
+  const ex = useAsync(() => fetchNodeExercises(nodeId, 50), [nodeId, materialsVersion, reviewTick]);
+  useEffect(() => {
+    if (ex.data && !ex.loading && !ex.error) onCount?.(ex.data.total ?? ex.data.exercises.length);
   }, [ex.data, ex.loading, ex.error, onCount]);
+  const materials = useAsync(
+    () => nodeMaterials(nodeId).catch(() => [] as MaterialFile[]),
+    [nodeId, materialsVersion, reviewTick],
+  );
+  const review = useAsync(
+    () => fetchExerciseReview(nodeId).catch(() => [] as ReviewExercise[]),
+    [nodeId, materialsVersion, reviewTick],
+  );
   const pointers = useAsync(() => fetchExercisePointers(nodeId), [nodeId]);
   // Past "Test me" checks (#524 R3); read again after each check ends.
   const history = useAsync(checking ? null : () => fetchAssessmentHistory(nodeId), [nodeId, checking]);
@@ -663,10 +714,83 @@ export function Practice({
 
   if (checking) return <StageCheck nodeId={nodeId} onDone={onResult} onExit={() => setChecking(false)} onOpenSource={onOpenSource} onShowSources={onShowSources} />;
 
-  const items = ex.data?.exercises ?? [];
+  const baseItems = ex.data?.exercises ?? [];
+  const seenIds = new Set(baseItems.map((it) => it.id));
+  const items = [...baseItems, ...extraExercises.filter((it) => !seenIds.has(it.id))];
+  const totalExercises = ex.data?.total ?? items.length;
+  const hasMore = items.length < totalExercises;
+  const suggestedWithExercises = (materials.data ?? []).filter(
+    (f) => f.status === "suggested" && (f.exercise_count ?? 0) > 0,
+  );
+  const removedQuotes = (review.data ?? []).filter((it) => it.removed);
   const reading = sources.filter((s) => s.group !== "other").slice(0, 3);
+
+  const loadMore = async () => {
+    if (loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    try {
+      const next = await fetchNodeExercises(nodeId, 50, items.length);
+      setExtraExercises((prev) => [...prev, ...next.exercises]);
+    } catch (e) {
+      toast(errorMessage(e, L.retry));
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  const decideSuggested = async (file: MaterialFile, attached: boolean) => {
+    setDecidingFile(file.file_name);
+    try {
+      await decideMaterial(nodeId, file, attached);
+      setReviewTick((n) => n + 1);
+      onMaterialsChanged?.();
+    } catch (e) {
+      toast(errorMessage(e, L.updateFileFailed));
+    } finally {
+      setDecidingFile(null);
+    }
+  };
+
+  const setRemoved = async (exerciseId: string, removed: boolean) => {
+    try {
+      await reviewExercise(nodeId, exerciseId, removed);
+      toast(removed ? L.quoteRemovedToast : L.quoteRestoredToast);
+      setReviewTick((n) => n + 1);
+    } catch (e) {
+      toast(errorMessage(e, L.quoteUpdateFailed));
+    }
+  };
+
   return (
     <div className="stack">
+      {suggestedWithExercises.map((f) => (
+        <div key={f.file_name} data-testid="suggested-exercises-banner">
+          <Alert
+            action={
+              <div className="row" style={{ gap: 6 }}>
+                <Button
+                  sm
+                  variant="primary"
+                  disabled={decidingFile === f.file_name}
+                  onClick={() => void decideSuggested(f, true)}
+                >
+                  {L.attach}
+                </Button>
+                <Button
+                  sm
+                  variant="ghost"
+                  disabled={decidingFile === f.file_name}
+                  onClick={() => void decideSuggested(f, false)}
+                >
+                  {L.skip}
+                </Button>
+              </div>
+            }
+          >
+            {L.suggestedExercises(f.exercise_count ?? 0, f.file_name)}
+          </Alert>
+        </div>
+      ))}
       <Card>
         {ex.loading ? (
           <div className="stack" aria-busy="true">
@@ -680,14 +804,48 @@ export function Practice({
         ) : items.length ? (
           <div className="stack" style={{ gap: 0 }}>
             {items.map((it, i) => (
-              <ExerciseRow key={it.id} n={i + 1} item={it} nodeId={nodeId} onOpenSource={onOpenSource} />
+              <ExerciseRow
+                key={it.id}
+                n={i + 1}
+                item={it}
+                nodeId={nodeId}
+                onOpenSource={onOpenSource}
+                onRemoveQuote={(target) => void setRemoved(target.id, true)}
+              />
             ))}
+            {hasMore && (
+              <div className="row" style={{ marginTop: 10 }}>
+                <Button sm disabled={loadingMore} data-testid="load-more-exercises" onClick={() => void loadMore()}>
+                  {L.loadMoreExercises(items.length, totalExercises)}
+                </Button>
+              </div>
+            )}
           </div>
         ) : (
           <>
             <Empty title={L.noExercises}>{L.noExercisesSub}</Empty>
             {reading.length > 0 && <ReadingInstead nodeId={nodeId} sources={reading} onOpenSource={onOpenSource} onShowSources={onShowSources} />}
           </>
+        )}
+        {removedQuotes.length > 0 && (
+          <details style={{ marginTop: 12 }} data-testid="removed-quotes">
+            <summary className="faint" style={{ cursor: "pointer", fontSize: 12.5 }}>
+              {L.removedQuotesHeading(removedQuotes.length)}
+            </summary>
+            <div className="stack" style={{ gap: 6, marginTop: 8 }}>
+              {removedQuotes.map((rq) => (
+                <div className="pr-row" key={rq.id}>
+                  <span style={{ flex: 1 }}>
+                    <strong>{rq.location}</strong> {rq.prompt}
+                    <span className="faint"> · {citeLabel(rq.citation)}</span>
+                  </span>
+                  <Button sm variant="ghost" onClick={() => void setRemoved(rq.id, false)}>
+                    {L.restoreQuote}
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </details>
         )}
         <div className="row between" style={{ marginTop: 14 }}>
           <span className="faint" style={{ fontSize: 12.5 }}>{L.practiceLine}</span>

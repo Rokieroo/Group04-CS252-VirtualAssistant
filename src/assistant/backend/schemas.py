@@ -646,7 +646,8 @@ class UploadOut(Output):
     material_kind: MaterialKind | None = None
     created_at: Timestamp | None = None
     status: Literal["processed"]
-    warning: Literal["scanned_pdf"] | None = None
+    warning: Literal["scanned_pdf", "unreadable_pages"] | None = None
+    unreadable_pages: list[int] = Field(default_factory=list)
     # The job that maps this material onto the roadmap (GET /jobs/{id}); None when
     # there is no roadmap yet: generating one maps every uploaded file.
     mapping_job_id: str | None = None
