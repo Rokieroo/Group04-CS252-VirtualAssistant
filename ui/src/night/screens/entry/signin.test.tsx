@@ -35,6 +35,7 @@ describe("Bug 1: per-account localStorage cleanup", () => {
     localStorage.setItem("pathly.night.studyTime", JSON.stringify({ weeklyHours: 20, dailyHours: 4 }));
     localStorage.setItem("pathly.night.minaMood", "stressed");
     localStorage.setItem("pathly.night.guide.hidden", "true");
+    localStorage.setItem("pathly.night.program.kinds", JSON.stringify({ c1: "syllabus" }));
     localStorage.setItem("pathly.night.hiddenCourses", JSON.stringify(["c1"]));
     localStorage.setItem("pathly.mina.trigger.2026-12-20.nudge", "1");
     localStorage.setItem("pathly.mina.trigger.2026-12-19.welcome", "1");
@@ -45,7 +46,7 @@ describe("Bug 1: per-account localStorage cleanup", () => {
     localStorage.setItem("pathly.mina.launcher", JSON.stringify({ pose: "seated", x: -40 }));
   };
 
-  const ACCOUNT_KEYS = ["pathly.night.course", "pathly.night.studyTime", "pathly.night.minaMood", "pathly.night.guide.hidden", "pathly.night.hiddenCourses", "pathly.mina.trigger.2026-12-20.nudge", "pathly.mina.trigger.2026-12-19.welcome", "pathly.preview.tutorial-enrollment.v1"];
+  const ACCOUNT_KEYS = ["pathly.night.course", "pathly.night.studyTime", "pathly.night.minaMood", "pathly.night.guide.hidden", "pathly.night.hiddenCourses", "pathly.night.program.kinds", "pathly.mina.trigger.2026-12-20.nudge", "pathly.mina.trigger.2026-12-19.welcome", "pathly.preview.tutorial-enrollment.v1"];
 
   it("starts another account from the defaults and keeps device preferences", () => {
     claimAccountStorage("user-a");

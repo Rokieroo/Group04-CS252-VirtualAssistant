@@ -391,6 +391,11 @@ export function describeProblem(e: unknown, { vi = false, file, curriculum = fal
     return vi
       ? { kind: "text", title: "Tài liệu vượt quá giới hạn 120.000 ký tự nên quá dài.", detail: "Hãy chỉ tải lên các trang đề cương (hoặc dán phần nội dung đề cương)." }
       : { kind: "text", title: "This document is too long (limit 120,000 characters).", detail: "Upload only the syllabus pages, or paste the syllabus section instead." };
+  // A small DOCX can unpack to far more text and formatting than the browser should read.
+  if (code === "document_too_large")
+    return vi
+      ? { kind: "text", title: "Tài liệu này có quá nhiều nội dung và định dạng để đọc một lần.", detail: "Hãy tải lên bản ngắn hơn, bản PDF, hoặc dán nội dung vào." }
+      : { kind: "text", title: "This document has too much text and formatting to read at once.", detail: "Upload a shorter version or a PDF, or paste the text instead." };
   if (code === "file_too_large" || err?.status === 413)
     return vi
       ? { kind: "big", title: mb ? `Tệp nặng ${mb} MB. Giới hạn là 20 MB.` : "Tệp vượt quá 20 MB.", detail: "Hãy nén PDF, hoặc chỉ tải lên các trang đề cương." }
