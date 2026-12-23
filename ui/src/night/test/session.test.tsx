@@ -580,6 +580,45 @@ it("keeps a tab-only sign-in on wake when localStorage is full (#638)", async ()
   }
 });
 
+it("a reloaded tab still honors a sign-out it missed (#638)", async () => {
+  vi.resetModules();
+  try {
+    const before = await import("../../api/backend");
+    before.session.set("shared-token");
+    // The browser discards this tab; another tab signs out; then this tab is loaded again.
+    localStorage.removeItem("pathly.session");
+    vi.resetModules();
+    const { session } = await import("../../api/backend");
+    expect(session.readShared(() => null)).toBeFalsy();
+    expect(session.get()).toBe("");
+  } finally {
+    sessionStorage.clear();
+    localStorage.clear();
+    vi.resetModules();
+  }
+});
+
+it("a sign-in that cannot be shared does not fall back to the previous account (#638)", async () => {
+  vi.resetModules();
+  try {
+    const { session } = await import("../../api/backend");
+    localStorage.setItem("pathly.session", "previous-account");
+    const setItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key, value) {
+      if (this === localStorage) throw new DOMException("Full", "QuotaExceededError");
+      setItem.call(this, key, value);
+    });
+    session.set("new-account");
+    expect(session.get()).toBe("new-account");
+    expect(session.readShared(() => null)).toBe("new-account");
+  } finally {
+    vi.restoreAllMocks();
+    sessionStorage.clear();
+    localStorage.clear();
+    vi.resetModules();
+  }
+});
+
 it("falls back to sessionStorage on a fresh tab when localStorage throws (#529)", async () => {
   vi.resetModules();
   try {
