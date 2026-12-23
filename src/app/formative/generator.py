@@ -8,6 +8,7 @@ import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 
+from app.formative.claims import contradicts, share_known
 from app.formative.filters import (
     LENGTH_GIVEAWAY_MIN_CHARS,
     LENGTH_GIVEAWAY_MIN_DIFF,
@@ -36,12 +37,16 @@ from app.formative.prompts import (
 from app.formative.prompts import build_llm_prompt as _build_llm_prompt
 from app.formative.text import STOPWORDS as _STOPWORDS
 from app.formative.text import TOKEN_RE as _TOKEN_RE
-from app.formative.text import normalize_for_match
+from app.formative.text import normalize_for_match, word_set
 from app.formative.text import tokenize_content as _tokens
 from app.formative.verifier import (
     LevelMix,
+    check_tier,
+    copies_the_source,
     has_duplicate_or_equivalent_choices,
     is_reasoning_grounded,
+    key_disagrees_with_explanation,
+    needs_harder_questions,
     normalize_question_level,
     select_balanced_questions,
     target_level_mix,
@@ -145,8 +150,8 @@ def _answer_grounded(choice: str, quote: str, passage_text: str = "") -> bool:
     choice_tokens = _tokens(choice)
     if len(choice_tokens) < 2:
         return False
-    quote_tokens = _tokens(quote)
-    return len(choice_tokens & quote_tokens) >= 2
+    # Two words of the quote may also say its opposite ("slows down reads", 16 bits for 8).
+    return len(choice_tokens & _tokens(quote)) >= 2 and not contradicts(choice, quote)
 
 
 def _replace_once(sentence: str, target: str, replacement: str) -> str:
@@ -231,9 +236,17 @@ def _clean_choice_explanations(raw: object, choice_count: int) -> list[str]:
     if not isinstance(raw, list) or len(raw) != choice_count:
         return []
     cleaned = [" ".join(str(item).split())[:280] for item in raw]
-    if any(not item for item in cleaned):
+    # "Wrong." or one sentence repeated for every choice explains nothing.
+    if any(len(item.split()) < 2 for item in cleaned) or len(set(cleaned)) == 1:
         return []
     return cleaned
+
+
+def _true_false_key_is_wrong(statement: str, correct_index: int, quote: str) -> bool:
+    """True for a quoted statement keyed False, or a near copy that changes the quote keyed True."""
+    if correct_index == 1:
+        return is_quote_grounded(statement, quote)
+    return share_known(statement, quote) >= 0.75 and contradicts(statement, quote)
 
 
 def _matching_passage(
@@ -368,12 +381,7 @@ def verify_grounded_question(
                 prompt, choices[raw_idx], passage.text
             )
             reasoning_ok = level in ("apply", "analyze") and is_reasoning_grounded(
-                prompt,
-                choices[raw_idx],
-                explanation,
-                quote,
-                passage.text,
-                direct_grounded_fn=_answer_grounded,
+                prompt, choices[raw_idx], explanation, quote, passage.text
             )
             if not (direct_ok or reasoning_ok):
                 return None
@@ -381,6 +389,8 @@ def verify_grounded_question(
         choice_explanations = _clean_choice_explanations(
             candidate.get("choice_explanations"), len(choices)
         )
+        if key_disagrees_with_explanation(choices, raw_idx, explanation, choice_explanations):
+            return None
     elif kind == "true_false":
         tf_choices = _normalize_true_false_choices(candidate.get("choices"))
         if tf_choices is None:
@@ -388,13 +398,15 @@ def verify_grounded_question(
         raw_idx = candidate.get("correct_index")
         if not isinstance(raw_idx, int) or isinstance(raw_idx, bool) or raw_idx not in (0, 1):
             return None
-        if answer_in_source and len(_tokens(prompt) & _tokens(quote)) < 2:
+        if answer_in_source and (
+            len(_tokens(prompt) & _tokens(quote)) < 2 or _true_false_key_is_wrong(prompt, raw_idx, quote)
+        ):
             return None
         choices = tf_choices
         correct_index = raw_idx
         choice_explanations = _clean_choice_explanations(
             candidate.get("choice_explanations"), len(choices)
-        )
+        ) or ([explanation] * 2 if explanation else [])
     elif kind == "fill_blank":
         raw_choices = candidate.get("choices")
         if raw_choices not in (None, []):
@@ -416,16 +428,17 @@ def verify_grounded_question(
             return None
         direct_ok = _answer_grounded(exp, quote, passage.text)
         reasoning_ok = level in ("apply", "analyze") and is_reasoning_grounded(
-            prompt,
-            exp,
-            explanation,
-            quote,
-            passage.text,
-            direct_grounded_fn=_answer_grounded,
+            prompt, exp, explanation, quote, passage.text
         )
         if not (direct_ok or reasoning_ok):
             return None
         expected_answer = exp
+
+    keyed_text = expected_answer or (choices[correct_index] if correct_index is not None else "")
+    if kind == "true_false":
+        keyed_text = quote  # the statement is the question: only its own wording can be new
+    if copies_the_source(prompt, keyed_text, quote, passage.text):
+        level = "recall"
 
     origin = str(candidate.get("origin") or passage.origin or default_origin).strip()
     if origin not in {"catalog", "user_material", "ai_formative"}:
@@ -463,10 +476,22 @@ _VI_JOINERS = re.compile(
 )
 
 
+# How something is done, not a concept: "một cách chính xác", "rất nhanh", "liên tục".
+_VI_MANNER_RE = re.compile(
+    r"\s+(?:một\s+cách|rất|khá|vô\s+cùng|cực\s+kỳ)\s+[^,.;:]+"
+    r"|\s+(?:liên\s+tục|lặp\s+lại|trực\s+tiếp|nhanh\s+chóng|dễ\s+dàng|đơn\s+giản|khác\s+nhau|với\s+nhau)(?!\w)",
+    re.IGNORECASE,
+)
+
+
+_VI_FINAL_VERB_RE = re.compile(r"\s+(?:được|bị|đang)(?:\s+[^\s.!?]+){1,2}(?=\s*[.!?]?\s*$)", re.IGNORECASE)
+
+
 def _vietnamese_target_phrase(sentence: str) -> str | None:
     """Vietnamese words are syllables ("trí tuệ nhân tạo"), so the longest token is half a
     word. Prefer an English technical term, then a short phrase between joiners, then the
     sentence's last two syllables, which usually close a compound noun."""
+    sentence = _VI_FINAL_VERB_RE.sub("", _VI_MANNER_RE.sub("", sentence))
     words = sentence.split()
     terms: list[str] = []
     for m in _LATIN_TERM.finditer(sentence):
@@ -503,46 +528,82 @@ def _vietnamese_target_phrase(sentence: str) -> str | None:
     return None
 
 
-# Filler words and adverbs that offline cloze must never blank out (#632).
-_FILLER_WORDS = frozenset(
-    {
-        "repeatedly", "usually", "always", "often", "sometimes", "rarely", "simply",
-        "merely", "generally", "typically", "quickly", "slowly", "directly", "carefully",
-        "easily", "actually", "basically", "effectively", "efficiently", "automatically",
-        "specifically", "especially", "primarily", "mainly", "mostly", "nearly", "almost",
-        "roughly", "approximately", "completely", "entirely", "properly", "correctly",
-        "clearly", "strongly", "widely", "commonly", "frequently", "eventually",
-        "continuously", "gradually", "immediately", "separately", "evenly",
-        "uniformly", "beforehand", "instead", "however", "therefore", "moreover",
-        "furthermore", "otherwise", "already", "never", "either", "neither",
-        "between", "without", "through", "during", "across", "within", "around", "about",
-        "thường", "luôn", "nhanh", "chậm", "chỉ", "rất", "khá", "nhiều", "mỗi",
-        "liên tục", "lặp lại", "trực tiếp", "đơn giản",
-    }
+# English nouns close the phrase that an article, a quantifier or a preposition opens
+# ("halves a sorted array", "with linked lists"), so grammar finds the term to blank without
+# a list of every verb and adverb. These are closed word classes.
+_DETERMINERS = word_set(
+    "a an the this these those its their his her our your each every some any no"
 )
-_TECH_LY_ALLOWLIST = frozenset({"assembly", "anomaly", "monopoly", "butterfly", "reply", "supply"})
-_GENERIC_EN_VERBS = frozenset(
-    {
-        "stores", "store", "handles", "handle", "picks", "pick", "divides", "divide",
-        "merges", "merge", "requires", "require", "halves", "halve", "checks", "check",
-        "uses", "use", "makes", "make", "takes", "take", "keeps", "keep", "gives", "give",
-        "allows", "allow", "prevents", "prevent", "means", "mean", "needs", "need",
-        "starts", "start", "stops", "stop", "finds", "find", "runs", "run",
-    }
+_PREPOSITIONS = word_set(
+    "of in into on onto from with without by for at through via using under over against between",
+    "around during within across per than like after before near towards toward inside"
+)
+_PHRASE_OPENERS = _DETERMINERS | _PREPOSITIONS | word_set("both all several many two three four")
+_SUBORDINATORS = word_set("that which who what when whenever while if because until where")
+_CLOSERS = _SUBORDINATORS | word_set(
+    "is are was were be been has have had can could will would may might must should does do",
+    "of and or but so then as to not"
+)
+_EDGE_PUNCTUATION = ",.:;()[]{}\"'!?"
+_ADVERBS = word_set(
+    "together again once twice later instead apart alone well fast often always never sometimes",
+    "too also only even very first last beforehand"
+)
+_NOT_TERMS = word_set(
+    "example order case cases general particular addition fact practice way ways time times",
+    "kind kinds number least most same other others different thing things need"
 )
 
 
-def _is_filler_word(word: str) -> bool:
-    low = word.strip().casefold()
-    if not low or low in _FILLER_WORDS or low in _STOPWORDS or low in _GENERIC_EN_VERBS:
-        return True
-    return bool(low.isascii() and len(low) >= 6 and low.endswith("ly") and low not in _TECH_LY_ALLOWLIST)
+def _is_adverb(word: str) -> bool:
+    return word in _ADVERBS or (len(word) >= 5 and word.endswith("ly"))
+
+
+def _noun_phrase_heads(sentence: str) -> list[str]:
+    """The nouns that end a phrase, skipping any phrase that may end in a verb or adverb."""
+    heads: list[str] = []
+    phrase: list[str] = []
+    opener = "."  # the word before the phrase; "." is the start of the sentence
+    previous = ""
+    parts = [part for part in sentence.split() if part.strip(_EDGE_PUNCTUATION)]
+
+    def _close(ended_by: str) -> None:
+        words = phrase[:]
+        if ended_by in _DETERMINERS:
+            words = words[:-1]  # "the client sends a ...": the last word is the verb
+        elif ended_by == ".":
+            if previous in _SUBORDINATORS:
+                return  # "what the team wants": a subject and its verb
+            if words and _is_adverb(words[-1].casefold()):
+                words.pop()  # "of the tree quickly", but not "several statements succeed together"
+                if len(words) > 1 and opener not in _PREPOSITIONS | {"a", "an"}:
+                    return
+            if opener in {"a", "an", "each", "every"} and re.search(r"[^s]s$", words[-1] if words else ""):
+                return  # "a function approaches"
+        elif ended_by not in _CLOSERS and len(words) > 1:
+            return
+        if words and (opener in _PHRASE_OPENERS or opener == ended_by == "."):
+            heads.append(words[-1])
+
+    for i, part in enumerate(parts):
+        word = part.strip(_EDGE_PUNCTUATION)
+        low = word.casefold()
+        if low in _PHRASE_OPENERS or low in _CLOSERS:
+            _close(low)
+            previous = opener if not phrase else ""
+            phrase, opener = [], low
+            continue
+        phrase.append(word)
+        if i == len(parts) - 1 or part[-1] in ",.:;)!?":
+            _close(".")
+            phrase, opener, previous = [], ",", ""
+    return heads
 
 
 def _extract_target_phrase(sentence: str) -> str | None:
-    """Pick an informative technical phrase inside ``sentence`` for cloze grounding.
+    """Pick the term of ``sentence`` to blank: a complexity, an acronym, or a noun.
 
-    Never blanks filler words, generic verbs, or ``-ly`` adverbs such as ``repeatedly`` (#632).
+    Returns None rather than a filler word, verb or adverb such as ``repeatedly`` (#632).
     """
     big_o = re.search(r"(?:O|Theta|Omega)\([^)]{1,20}\)", sentence)
     if big_o:
@@ -551,25 +612,29 @@ def _extract_target_phrase(sentence: str) -> str | None:
     if detect_language(unicodedata.normalize("NFC", sentence)) == "vi":
         return _vietnamese_target_phrase(sentence)
 
-    words = [w.strip(",.:;()[]{}\"'") for w in sentence.split()]
-    # Prefer substantive domain terms/acronyms over arbitrary long words.
-    candidates: list[tuple[int, int, str]] = []
-    for w in words:
-        if (
-            len(w) < 4
-            or w.isdigit()
-            or _LABEL_CODE_RE.match(w)
-            or _is_filler_word(w)
-        ):
-            continue
-        is_acronym = w.isupper() and 4 <= len(w) <= 6
-        low = w.casefold()
-        is_verbish = low.endswith(("ing", "ed"))
-        score = 2 if is_acronym else (0 if is_verbish else 1)
-        candidates.append((score, len(w), w))
-    if candidates:
-        candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
-        return candidates[0][2]
+    sentence = re.sub(r"^\W*\w+\s+\d+\s*[:.–-]\s+", "", sentence)  # "Week 7: "
+    words = [w.strip(_EDGE_PUNCTUATION) for w in sentence.split()]
+
+    def _is_term(word: str) -> bool:
+        low = word.casefold()
+        return (
+            len(low) >= 3
+            and not low[0].isdigit()
+            and low not in _NOT_TERMS | _STOPWORDS | _PHRASE_OPENERS | _CLOSERS
+            and not _is_adverb(low)
+            and not _LABEL_CODE_RE.match(word)
+            and not (len(low) > 5 and low.endswith("ed"))
+            and sentence.casefold().count(low) == 1  # or the sentence shows its own answer
+        )
+
+    acronyms = [w for w in words if w.isalpha() and w.isupper() and len(w) <= 6]
+    nouns = _noun_phrase_heads(sentence) + [w for w in words if "-" in w and len(w) >= 12]
+    # Failing those, the subject: "Mergesort splits ...", but not "Apply the chain rule".
+    subject = words[:1] if len(words) > 1 and words[1].casefold() not in _PHRASE_OPENERS else []
+    for group in (acronyms, nouns, subject):
+        terms = [w for w in group if _is_term(w)]
+        if terms:
+            return max(terms, key=len)
     return None
 
 
@@ -1057,7 +1122,7 @@ def _build_true_false_item(
     return verify_grounded_question(
         {
             "kind": "true_false",
-            "level": "apply" if make_false else "recall",
+            "level": "recall",
             "prompt": prompt,
             "choices": ["True", "False"],
             "choice_explanations": tf_choice_explanations,
@@ -1131,7 +1196,7 @@ def _build_short_answer_item(
     return verify_grounded_question(
         {
             "kind": "short_answer",
-            "level": "apply",
+            "level": "recall",  # the answer is the cited sentence itself
             "prompt": prompt,
             "choices": [],
             "correct_index": None,
@@ -1358,6 +1423,10 @@ def _call_llm_grounded(
             continue
         if is_meta_question(q.prompt):
             continue
+        if anchor is None and q.kind in CHOICE_KINDS and not q.choice_explanations:
+            # A learner who picks a wrong choice must be told why. An outline-only stage has no
+            # template questions to fall back on, so there the overall explanation has to do.
+            continue
         if q.origin != "ai_formative":
             # ADR 004 Option B: a question the model wrote is AI formative whatever origin
             # it claims; only verbatim catalog or learner exercises keep their own lanes.
@@ -1465,12 +1534,9 @@ def generate_formative_questions(
             if len(verified) >= MIN_QUESTION_COUNT and retry_err in (None, "ungrounded_llm_output"):
                 err = None
         elif rich_source and verified:
-            recall_n = sum(1 for q in verified if q.level == "recall")
-            higher_n = sum(1 for q in verified if q.level in ("apply", "analyze"))
-            needs_harder = recall_n > mix.max_recall or higher_n < mix.min_higher
             # Avoid futile retries on single-response FakeLLM stubs when all items are legacy unlabeled recall.
             has_explicit_levels = any(q.level != "recall" for q in verified) or is_live_client(llm)
-            if needs_harder and has_explicit_levels:
+            if needs_harder_questions(verified, mix) and has_explicit_levels:
                 more, _ = _call_llm_grounded(
                     topic_title,
                     passages,
@@ -1504,19 +1570,36 @@ def generate_formative_questions(
                     seen_prompts.add(q.prompt)
             if len(verified) >= MIN_QUESTION_COUNT and err in (None, "ungrounded_llm_output"):
                 err = None
-        selected = select_balanced_questions(verified, target, mix, mode=effective_mode)
-        diverse_enough = (
-            effective_mode != "mixed"
-            or anchor is not None
-            or len({q.kind for q in selected}) >= 2
+        # With enough material a shorter set beats one padded with recall questions.
+        can_trim = rich_source and sum(q.level != "recall" for q in verified) >= 2
+        selected = select_balanced_questions(
+            verified, target, mix, mode=effective_mode, fill_to=MIN_QUESTION_COUNT if can_trim else None
         )
+        def _is_diverse() -> bool:
+            return (
+                effective_mode != "mixed" or anchor is not None or len({q.kind for q in selected}) >= 2
+            )
+
+        if not _is_diverse() and not needs_harder_questions(selected, mix):
+            # Hard enough but all of one kind: swap in one template item rather than losing the set.
+            harder = [q for q in selected if q.level != "recall"][: target - 1]
+            selected = harder + _synthesize_from_passages(
+                topic_title,
+                passages,
+                count=1,
+                language=effective_language,
+                mode="mixed",
+                existing_prompts={*avoid_prompts, *(q.prompt for q in harder)},
+                existing_kinds=[harder[0].kind],
+            )
+        diverse_enough = _is_diverse()
         if len(selected) >= MIN_QUESTION_COUNT and err is None and diverse_enough:
             live = is_live_client(llm)
             return FormativeGenerationResult(
                 questions=selected,
                 provider="llm" if live else "offline",
                 fallback_reason=None if live else "not_configured",
-                check_tier="full" if live else "basic",
+                check_tier=check_tier("llm" if live else "offline", [q.level for q in selected]),
             )
         if effective_mode == "mixed" and selected and not diverse_enough:
             # Keep the first verified LLM item and top up remaining slots with other grounded kinds.

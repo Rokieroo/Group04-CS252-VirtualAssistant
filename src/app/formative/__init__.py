@@ -37,6 +37,7 @@ from app.formative.generator import (
 from app.formative.verifier import (
     QUESTION_LEVELS,
     LevelMix,
+    check_tier,
     normalize_question_level,
     select_balanced_questions,
     select_difficulty_profile,
@@ -60,6 +61,7 @@ __all__ = [
     "LevelMix",
     "SourcePassage",
     "are_near_duplicate_choices",
+    "check_tier",
     "content_first",
     "generate_formative_questions",
     "grade_formative_answer",

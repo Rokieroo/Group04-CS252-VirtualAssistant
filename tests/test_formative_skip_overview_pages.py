@@ -124,6 +124,7 @@ def test_llm_prompt_shows_lesson_pages_before_contents_and_syllabus():
 def _item(prompt, quote, answer, ref="Chapter 2.pdf · p.9", page=9):
     choices = [answer, "the quotient rule", "the power rule"]
     return {"prompt": prompt, "choices": choices, "correct_index": 0, "source_page": page,
+            "choice_explanations": [f"Why {choice} fits or not." for choice in choices],
             "source_ref": ref, "quote": quote, "explanation": "From the lesson."}
 
 
@@ -168,7 +169,7 @@ def test_offline_fallback_prefers_lesson_over_keyword_dense_syllabus():
     lesson_body = (
         "The tangent slope measures the instantaneous rate of change along a smooth curve.\n"
         "To differentiate sin(x^2), treat x^2 as the inner function g(x) before multiplying.\n"
-        "The outer cosine factor combines with the inner factor to yield 2x cos(x^2)."
+        "The outer cosine combines with the inner factor to yield 2x cos(x^2)."
     )
     passages = [
         _passage("Course syllabus_MTH251.docx · p.2", 2, dense_syllabus, "syl"),

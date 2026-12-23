@@ -71,6 +71,7 @@ def test_llm_questions_are_ai_formative_whatever_origin_they_claim():
         {
             "prompt": f"Which structure does graph traversal item {i} rely on?",
             "choices": ["A queue", "A heap", "A trie"],
+            "choice_explanations": ["It visits level by level.", "A heap sorts.", "A trie stores words."],
             "correct_index": 0,
             "source_ref": "Slides · p.1",
             "source_page": 1,

@@ -259,6 +259,8 @@ def test_generate_formative_filters_ungrounded_llm_and_resists_injection():
             },
         ]
     }
+    for item in payload["questions"]:
+        item["choice_explanations"] = [f"Why {choice} fits or not." for choice in item["choices"]]
     res = generate_formative_questions(
         "Sorting & Searching",
         passages,
@@ -787,6 +789,8 @@ def test_generate_formative_mixed_mode_llm_and_offline_fallback():
             },
         ]
     }
+    for item in payload["questions"]:
+        item["choice_explanations"] = [f"Why {choice} fits or not." for choice in item["choices"]]
     via_llm = generate_formative_questions(
         "Sorting & Searching",
         passages,
@@ -811,6 +815,7 @@ def test_generate_formative_mixed_mode_llm_and_offline_fallback():
                 "kind": "multiple_choice",
                 "prompt": f"Which runtime matches item {idx}?",
                 "choices": ["O(1)", "Theta(n log n)", "O(n^2)"],
+                "choice_explanations": ["Too fast.", "Merging costs n per level.", "Too slow."],
                 "correct_index": 1,
                 "source_ref": "Slides · p.1",
                 "source_page": 1,
