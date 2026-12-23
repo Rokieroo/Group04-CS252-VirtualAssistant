@@ -47,6 +47,13 @@ it.each([false, true])("does not blame the 20 MB limit for a small file that unp
   expect(problem.title + problem.detail).not.toMatch(/MB/);
 });
 
+it.each([false, true])("names 20 MB only when that is the limit that was met (#634, vi=%s)", (vi) => {
+  const file = new File(["x"], "syllabus.pdf");
+  const title = (code: string) => describeProblem(new BackendError(413, code), { vi, file }).title;
+  expect(title("file_too_large")).toContain("20 MB");
+  expect(title("refused_size")).not.toMatch(/MB/);
+});
+
 describe("curriculum import", () => {
   it("refuses text over the limit instead of sending only its start", async () => {
     const big = "CS101 Intro\n".repeat(20000); // 240,000 characters

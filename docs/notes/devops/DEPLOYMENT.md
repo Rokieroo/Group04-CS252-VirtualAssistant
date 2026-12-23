@@ -173,7 +173,7 @@ When the API runs on Vercel, `vercel.json` runs the same worker as a [Vercel Dae
 When the API itself runs on Vercel (`index.py`), two things differ from the Docker image (#634):
 
 - **No OCR.** The Python runtime installs `requirements.txt` only: `pytesseract` is there, the `tesseract` program and its Vietnamese data are not. They are in the root `Dockerfile`, but on Vercel that image runs only the background worker, and pictures are read during the upload request. Photos, scans and slides or Word pages made of pictures are stored without text. The upload answers `warning: "scanned_pdf"` or `"unreadable_pages"` with the page numbers, and the app names those pages.
-- **4.5 MB per upload, not 20 MB.** Vercel refuses a larger request body (`413 FUNCTION_PAYLOAD_TOO_LARGE`) before it reaches our code, so no backend change can answer it. The app has a message for that 413, but Vercel's reply has no CORS headers: from a UI on another origin the browser reports a network error, and the learner reads "cannot reach Pathly" instead.
+- **4.5 MB per upload, not 20 MB.** Vercel refuses a larger request body (`413 FUNCTION_PAYLOAD_TOO_LARGE`) before it reaches our code, so no backend change can answer it. That reply has no CORS headers, so from a UI on another origin the browser reports a lost connection. `postSource` (`ui/src/api/uploads.ts`) then asks `/health`: if Pathly answers, the learner is told that the file is too large for the server.
 
 Docker hosts (Render, Railway, Compose) have neither limit.
 

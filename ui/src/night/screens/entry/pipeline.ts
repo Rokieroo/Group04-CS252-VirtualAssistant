@@ -394,10 +394,15 @@ export function describeProblem(e: unknown, { vi = false, file, curriculum = fal
     return vi
       ? { kind: "text", title: "Tài liệu này có quá nhiều nội dung và định dạng để đọc một lần.", detail: "Hãy tải lên bản ngắn hơn, bản PDF, hoặc dán nội dung vào." }
       : { kind: "text", title: "This document has too much text and formatting to read at once.", detail: "Upload a shorter version or a PDF, or paste the text instead." };
-  if (code === "file_too_large" || err?.status === 413)
+  if (code === "file_too_large")
     return vi
       ? { kind: "big", title: mb ? `Tệp nặng ${mb} MB. Giới hạn là 20 MB.` : "Tệp vượt quá 20 MB.", detail: "Hãy nén PDF, hoặc chỉ tải lên các trang đề cương." }
       : { kind: "big", title: mb ? `This file is ${mb} MB. The limit is 20 MB.` : "This file is over 20 MB.", detail: "Try a compressed PDF, or upload only the syllabus pages." };
+  // Refused before it reached Pathly: a host may allow less than our 20 MB, as Vercel does.
+  if (err?.status === 413)
+    return vi
+      ? { kind: "big", title: "Máy chủ này không nhận tệp lớn như vậy.", detail: "Hãy nén PDF, hoặc chỉ tải lên các trang đề cương." }
+      : { kind: "big", title: "This server does not accept a file this large.", detail: "Try a compressed PDF, or upload only the syllabus pages." };
   if (code === "unsupported_type" || code === "not_pdf" || err?.status === 415)
     return vi
       ? { kind: "type", title: "Pathly đọc được tệp PDF, DOCX hoặc TXT.", detail: "Hãy xuất tài liệu sang một trong các định dạng này, hoặc dán nội dung vào." }

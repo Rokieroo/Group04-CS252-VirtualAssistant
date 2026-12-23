@@ -439,6 +439,7 @@ export function syllabusError(error: unknown): string {
       "This does not look like a syllabus. Choose the right document or paste syllabus text.",
     garbled_syllabus:
       "Text in this PDF is garbled, so the syllabus could not be read. Upload the DOCX or TXT, or a PDF saved with embedded fonts.",
+    file_too_large: "File exceeds 20 MB. Compress or split the file first.",
     invalid_text: "Text must be between 1 and 120,000 characters.",
     has_blocking_warnings: "Resolve blocking warnings before confirming.",
     scanned_pdf: "Scanned image PDFs are not supported yet. Paste the syllabus text instead.",
@@ -455,7 +456,7 @@ export function syllabusError(error: unknown): string {
         403: "You do not have permission to access this course.",
         404: "Course or source page not found. Please reload.",
         409: "The file is currently being processed. Wait a moment and try again.",
-        413: "File exceeds 20 MB. Compress or split the file first.",
+        413: "This server does not accept a file this large. Compress it or split it.",
         415: "Only PDF, DOCX or TXT files are supported.",
         422: "Invalid content. Check your syllabus and try again.",
         502: "The parsing result was invalid. Please try again.",
