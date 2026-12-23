@@ -1,4 +1,4 @@
--- Least-privilege roles for one PostgreSQL 16 database (issue #18).
+-- Least-privilege roles for one PostgreSQL 17 database (issue #18).
 --
 --   pathly_owner  owns the schema and runs `alembic upgrade head` (DDL).
 --   pathly_app    is what the API and the worker log in as: read and write rows,

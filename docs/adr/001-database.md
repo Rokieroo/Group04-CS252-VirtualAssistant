@@ -18,7 +18,7 @@ Thời gian đầu nhóm chưa cần sharding, full-text search chuyên dụng h
 ## Quyết định (Decision)
 
 1. **SQLite cho local và test**, mặc định `DATABASE_URL=sqlite:///./local.db`. Không cần server, file database nằm trong `.gitignore`.
-2. **PostgreSQL 16 cho staging/production**, cấu hình bằng cùng biến `DATABASE_URL` (ví dụ `postgresql+psycopg://...`).
+2. **PostgreSQL 17 cho staging/production**, cấu hình bằng cùng biến `DATABASE_URL` (ví dụ `postgresql+psycopg://...`). Ban đầu là bản 16; đổi sang 17 ngày 2026-12-23 cho khớp với bản mà CI kiểm tra (#637).
 3. **`db/schema.sql` là nguồn chuẩn của mô hình dữ liệu**, viết bằng DDL di động (TEXT/INTEGER/REAL, `CURRENT_TIMESTAMP`, không dùng cú pháp riêng của một hệ quản trị).
 4. **Alembic quản lý thay đổi schema**, bắt đầu bằng migration `0001_initial` tạo đúng 9 bảng và index `idx_cards_user_due`. Mọi thay đổi sau này phải là một migration mới, không sửa migration đã merge.
 5. **Kiểu dữ liệu chung**: `id` là `TEXT` chứa UUID dạng chuỗi; thời gian là `TEXT` theo ISO-8601 UTC; JSON (choices, fsrs_state, payload, source_pages) lưu trong `TEXT`. Có thể chuyển sang `JSONB` của PostgreSQL ở migration sau nếu cần.
@@ -47,4 +47,4 @@ Thời gian đầu nhóm chưa cần sharding, full-text search chuyên dụng h
 - **Tích cực**: thành viên chạy được database ngay bằng `python dev.py db init`; test nhanh và không tốn phí; staging/production dùng PostgreSQL với cùng schema và migration.
 - **Đánh đổi**: phải giữ `db/schema.sql` và migration `0001_initial` đồng bộ, đồng thời kiểm tra mọi thay đổi trên cả SQLite lẫn PostgreSQL. Test tự động kiểm tra số bảng, UNIQUE, NOT NULL và giá trị mặc định để giảm rủi ro lệch schema.
 - **Vận hành**: SQLite cần `PRAGMA foreign_keys = ON` trên từng connection; thiếu bước này khóa ngoại sẽ không được thực thi dù DDL có khai báo. Code đã bật pragma trong `src/app/db.py` và `alembic/env.py`.
-- **Mở rộng sau này**: khi cần tìm kiếm vector, JSONB, replication hoặc nhiều người dùng đồng thời, PostgreSQL 16 là đường nâng cấp tự nhiên; không phải viết lại mô hình dữ liệu.
+- **Mở rộng sau này**: khi cần tìm kiếm vector, JSONB, replication hoặc nhiều người dùng đồng thời, PostgreSQL 17 là đường nâng cấp tự nhiên; không phải viết lại mô hình dữ liệu.

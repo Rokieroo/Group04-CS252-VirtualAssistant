@@ -4,7 +4,7 @@ Runbook cho một server thật phục vụ người học (issue #18). Staging 
 
 | Thành phần | Ở đâu | Ghi chú |
 | --- | --- | --- |
-| `db` | PostgreSQL 16, volume `pgdata` | Không mở cổng ra ngoài; chỉ mạng `internal` |
+| `db` | PostgreSQL 17, volume `pgdata` | Không mở cổng ra ngoài; chỉ mạng `internal` |
 | `migrate` | chạy một lần mỗi lần `up` | `alembic upgrade head` bằng role `pathly_owner` |
 | `api` | FastAPI, 4 worker uvicorn (`API_WORKERS`) | Đăng nhập DB bằng `pathly_app` (chỉ đọc/ghi dòng), `RUN_MIGRATIONS=0`, pool giới hạn (`DB_POOL_SIZE=6`, `DB_MAX_OVERFLOW=4`) |
 | `worker` | job nền (tìm nguồn, kiểm tra link) | Cùng role `pathly_app` |
@@ -83,6 +83,34 @@ docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec -T 
 Khôi phục đè lên database đang chạy: dừng `api`, `worker`; `dropdb`/`createdb` database `pathly` với owner `pathly_owner`; `pg_restore` như trên; chạy lại `psql -f db/postgres/roles.sql` để cấp lại quyền cho `pathly_app`; `up -d`.
 
 Đã thử: backup 4 lần với `BACKUP_KEEP=2` chỉ giữ 2 bản mới nhất; khôi phục bản mới nhất vào database rỗng cho đủ dữ liệu.
+
+## Nâng PostgreSQL 16 lên 17
+
+Chỉ cần cho server đã có dữ liệu từ bản 16. PostgreSQL 17 không đọc được volume của bản 16: container `db` sẽ dừng với lỗi `database files are incompatible with server`, dữ liệu cũ vẫn còn nguyên. Làm lần lượt, và dừng lại nếu một bước lỗi:
+
+```bash
+DC="docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env"
+
+# 1. TRƯỚC khi git pull: ngừng ghi, dump, kiểm tra file dump đọc được
+$DC stop api worker backup
+$DC exec -T db pg_dump -U postgres -Fc --no-owner --no-privileges pathly > pathly-pg16.dump
+$DC exec -T db pg_restore --list < pathly-pg16.dump | tail -3
+
+# 2. Giữ một bản sao của volume cũ để có thể quay lại, rồi mới bỏ volume cũ
+$DC down
+docker run --rm -v pathly_pgdata:/from:ro -v pathly_pgdata_16:/to alpine cp -a /from/. /to/
+docker volume rm pathly_pgdata
+
+# 3. Lấy bản mới; volume trống nên db tự tạo role và database từ roles.sql
+git pull
+$DC up -d --wait db
+$DC exec -T db pg_restore -U postgres -d pathly --no-owner --role=pathly_owner --exit-on-error < pathly-pg16.dump
+
+# 4. Chạy migration và mở lại dịch vụ
+$DC up -d --build
+```
+
+Nếu `PATHLY_DB` khác `pathly`, thay tên database trong hai lệnh `pg_dump` và `pg_restore`. Kiểm tra đăng nhập và dữ liệu rồi mới xóa `pathly_pgdata_16`.
 
 ## Xoay mật khẩu
 

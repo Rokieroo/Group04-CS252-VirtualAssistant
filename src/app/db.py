@@ -1,7 +1,7 @@
 """Application database helpers.
 
 The connection URL comes from ``DATABASE_URL`` (default: ``sqlite:///./local.db``).
-SQLite is used for local development and tests; PostgreSQL 16 is used in
+SQLite is used for local development and tests; PostgreSQL 17 is used in
 staging/production. The canonical schema lives in ``db/schema.sql`` and is kept
 in sync with the Alembic migrations (enforced by ``tests/test_schema_sync.py``).
 """
