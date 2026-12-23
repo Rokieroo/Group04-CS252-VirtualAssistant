@@ -262,11 +262,12 @@ export function normalizeDate(value: string): string {
     ? iso
     : "";
 }
-/** Rejects input the backend would refuse, so mock and live uploads fail alike. */
+/** Rejects input the backend would refuse, so mock and live uploads fail alike.
+ *  Accents stored apart from their letters do not count toward the text limit (#638). */
 export function checkSyllabusInput(input: File | string): void {
   if (
     typeof input === "string"
-      ? !input.trim() || input.length > MAX_TEXT_CHARS
+      ? !input.trim() || input.normalize("NFC").length > MAX_TEXT_CHARS
       : input.size === 0
   )
     throw new BackendError(422, "invalid_text");

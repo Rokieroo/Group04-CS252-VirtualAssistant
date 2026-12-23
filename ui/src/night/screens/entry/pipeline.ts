@@ -14,7 +14,7 @@
 import { BackendError, call, session } from "../../../api/backend";
 import { liveCoreService, type RoadmapDraft, type SyllabusDraft, type Warning } from "../../../api/core";
 import { readPages } from "../../../api/demoParser";
-import { renameCourse, syllabusError, validateDraft } from "../../../api/syllabus";
+import { checkSyllabusInput, renameCourse, syllabusError, validateDraft } from "../../../api/syllabus";
 import { applySyllabusChanges, fetchSyllabusChanges } from "../../../api/syllabusUpdate";
 import type { Roadmap } from "../../../api/types";
 import { postSource } from "../../../api/uploads";
@@ -25,7 +25,6 @@ import { keepDraft } from "./drafts";
 
 export type Kind = "auto" | "subject" | "curriculum";
 export const MAX_BYTES = 20 * 1024 * 1024;
-const MAX_TEXT = 120000;
 const MAX_PROGRAM_TEXT = 200000;
 
 /** A course on the program map, as POST /program-map:import and GET /program-map return it. */
@@ -61,10 +60,6 @@ export function checkFile(file: File) {
   if (file.size > MAX_BYTES) throw new BackendError(413, "file_too_large");
   if (!/\.(pdf|docx|txt)$/i.test(file.name)) throw new BackendError(415, "unsupported_type");
   if (file.size === 0) throw new BackendError(400, "invalid_file");
-}
-
-export function checkText(text: string) {
-  if (!text.trim() || text.length > MAX_TEXT) throw new BackendError(422, "invalid_text");
 }
 
 const CURRICULUM_NAME = /curricul|program|programme|chuong.?trinh|chương.?trình|ctdt|ctđt|degree|khung/i;
@@ -229,7 +224,7 @@ export async function runCoursePipeline(
   },
   step: StepFn,
 ): Promise<CourseOutcome> {
-  if (typeof input === "string") checkText(input);
+  if (typeof input === "string") checkSyllabusInput(input);
   else checkFile(input);
   const { title, code } = courseNaming(input);
   const createdHere = !existing;
@@ -339,7 +334,7 @@ export async function runCurriculumPipeline(
 ): Promise<CurriculumOutcome> {
   let pages: string[];
   if (typeof input === "string") {
-    checkText(input);
+    checkSyllabusInput(input);
     pages = [input];
   } else {
     checkFile(input);
@@ -352,7 +347,8 @@ export async function runCurriculumPipeline(
     }
   }
   // Cutting the text would drop later courses and prerequisites and still report success.
-  const raw = pages.join("\n\n");
+  // Accents stored apart from their letters are joined first, so they do not count (#638).
+  const raw = pages.join("\n\n").normalize("NFC");
   if (raw.length > MAX_PROGRAM_TEXT) throw new BackendError(422, "curriculum_too_long");
   step(0, `${pages.length} page${pages.length === 1 ? "" : "s"}`);
   // Reading a large file takes a while: the learner may have signed out meanwhile.
