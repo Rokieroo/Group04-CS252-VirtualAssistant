@@ -196,7 +196,7 @@ export async function loadAllCourseBooks(courseIds: string[]): Promise<Record<st
   return out;
 }
 
-/** The latest roadmap of each course, for stage status and for finding a stage's course. */
+/** The latest roadmap of each course, for stage status. */
 export async function latestRoadmaps(courseIds: string[]): Promise<Map<string, Roadmap>> {
   const out = new Map<string, Roadmap>();
   await Promise.all(
@@ -211,13 +211,6 @@ export async function latestRoadmaps(courseIds: string[]): Promise<Map<string, R
     }),
   );
   return out;
-}
-
-/** /today gives a node id but no course: find the course whose roadmap holds it. */
-export async function courseOfNode(nodeId: string, courseIds: string[]): Promise<string | null> {
-  const maps = await latestRoadmaps(courseIds);
-  for (const [course, map] of maps) if (map.nodes.some((n) => n.id === nodeId)) return course;
-  return null;
 }
 
 // ------------------------------------------------------------------ Schedule
