@@ -52,6 +52,8 @@ export function calendarHourBounds(segments: readonly DaySegment[]): { startHour
 
 const overlaps = (a: { starts_at: string; ends_at: string }, b: { starts_at: string; ends_at: string }) =>
   Date.parse(a.starts_at) < Date.parse(b.ends_at) && Date.parse(b.starts_at) < Date.parse(a.ends_at);
+/** The order GET /tasks lists tasks in. */
+const taskOrder = (a: Task, b: Task) => a.priority - b.priority || Date.parse(a.due_at) - Date.parse(b.due_at);
 const nowMinute = () => Math.floor(Date.now() / 60000) * 60000;
 /** Same sessions: task and full interval for every entry, in order. */
 const samePlan = (a: Plan, b: Plan) =>
@@ -108,6 +110,13 @@ export default function Schedule({ arg }: { arg?: string }) {
   const tasksChanged = () => {
     taskRev.current += 1;
     setProposal(null);
+  };
+  // Show the server's copy of a saved task now: the reload waits for every schedule request, so
+  // one that is slow or fails would keep the old list on screen.
+  const taskSaved = (task: Task) => {
+    tasksChanged();
+    snap.setData((d) => d && { ...d, tasks: [...d.tasks.filter((t) => t.id !== task.id), task].sort(taskOrder) });
+    snap.reload();
   };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -330,9 +339,7 @@ export default function Schedule({ arg }: { arg?: string }) {
           onPlan={() => void preview()}
           onToggle={(t) =>
             void act(async () => {
-              await editTask(t.id, { status: t.status === "cancelled" ? "pending" : "cancelled" });
-              tasksChanged();
-              snap.reload();
+              taskSaved(await editTask(t.id, { status: t.status === "cancelled" ? "pending" : "cancelled" }));
             }, L("Task status updated.", "Đã cập nhật nhiệm vụ."))
           }
         />
@@ -360,11 +367,10 @@ export default function Schedule({ arg }: { arg?: string }) {
           task={taskForm === "new" ? null : taskForm}
           goals={data.goals}
           onClose={() => setTaskForm(null)}
-          onSaved={(msg) => {
-            tasksChanged();
+          onSaved={(task, msg) => {
+            taskSaved(task);
             setTaskForm(null);
             toast(msg);
-            snap.reload();
           }}
         />
       )}
@@ -876,7 +882,7 @@ function TasksCard({ tasks, tz, busy, onAdd, onEdit, onPlan, onToggle }: { tasks
 /** A task form that was open when the session expired or the page reloaded. */
 type KeptTask = { task: Task | null; values: Record<string, string> };
 
-function TaskModal({ task, goals, onClose, onSaved }: { task: Task | null; goals: { id: string; title: string }[]; onClose: () => void; onSaved: (msg: string) => void }) {
+function TaskModal({ task, goals, onClose, onSaved }: { task: Task | null; goals: { id: string; title: string }[]; onClose: () => void; onSaved: (task: Task, msg: string) => void }) {
   const L = useL();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -893,11 +899,11 @@ function TaskModal({ task, goals, onClose, onSaved }: { task: Task | null; goals
     setError("");
     try {
       if (task) {
-        await editTask(task.id, { title: s("title"), duration_minutes: Number(s("minutes")), priority: Number(s("priority")) });
-        onSaved(L("Task updated. Propose a new plan to reschedule it.", "Đã cập nhật nhiệm vụ. Hãy xếp lại lịch."));
+        const saved = await editTask(task.id, { title: s("title"), duration_minutes: Number(s("minutes")), priority: Number(s("priority")) });
+        onSaved(saved, L("Task updated. Propose a new plan to reschedule it.", "Đã cập nhật nhiệm vụ. Hãy xếp lại lịch."));
       } else {
-        await addTask({ title: s("title"), duration_minutes: Number(s("minutes")), priority: Number(s("priority")), due_at: isoOf(s("due")), goal_id: s("goal") || null });
-        onSaved(L("Task added. Plan your week to schedule it.", "Đã thêm nhiệm vụ. Hãy xếp lịch tuần để đưa vào lịch."));
+        const saved = await addTask({ title: s("title"), duration_minutes: Number(s("minutes")), priority: Number(s("priority")), due_at: isoOf(s("due")), goal_id: s("goal") || null });
+        onSaved(saved, L("Task added. Plan your week to schedule it.", "Đã thêm nhiệm vụ. Hãy xếp lịch tuần để đưa vào lịch."));
       }
     } catch (err) {
       setError(errorMessage(err, L("Could not save the task.", "Không lưu được nhiệm vụ.")));

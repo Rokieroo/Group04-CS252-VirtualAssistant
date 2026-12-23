@@ -6,6 +6,7 @@ import { fetchNodeExercises } from "../../../api/exercises";
 import { nodeMaterials } from "../../../api/materials";
 import { DEFAULT_PASS_THRESHOLD_PCT, type RoadmapNode } from "../../../api/types";
 import { useApp } from "../../data/AppData";
+import { courseOfNode } from "../../data/courseOfNode";
 import { useAsync } from "../../data/useAsync";
 import { checkKey, readUnsaved } from "../../data/unsaved";
 import { useLivingGraph } from "../../graph/LivingGraph";
@@ -28,7 +29,7 @@ const STUDIED = new Set(["self_marked", "done"]);
 /** Stage page (#stage/<roadmapNodeId>): what to study, practice and your files for one stage. */
 export default function Stage({ arg }: { arg?: string }) {
   const L = useLabels();
-  const { roadmap, graph, course, mode, reloadRoadmap } = useApp();
+  const { roadmap, graph, course, courses, mode, reloadRoadmap } = useApp();
   const nodes = useMemo(() => (roadmap?.nodes ?? []).filter((n) => n.type !== "milestone"), [roadmap]);
   const node: RoadmapNode | undefined = useMemo(
     () => (arg ? roadmap?.nodes.find((n) => n.id === arg) : nodes.find((n) => n.status !== "verified_passed" && n.status !== "locked") ?? nodes[0]),
@@ -36,16 +37,46 @@ export default function Stage({ arg }: { arg?: string }) {
   );
   useCrumb([...(course ? [course.code || course.title] : []), { label: L.roadmap, href: href("roadmap") }, node?.title ?? L.stage]);
 
-  if (roadmap === undefined)
-    return (
-      <div className="stack" aria-busy="true">
-        <Skeleton height={90} />
-        <Skeleton height={320} />
-      </div>
-    );
+  // Without the course list yet there is no roadmap to speak of either.
+  if (roadmap === undefined || !courses) return <StageLoading />;
+  if (arg && !node) return <FindStage nodeId={arg} />;
   if (!roadmap) return <Empty title={L.noRoadmap} action={<Button variant="primary" href={href("roadmap")}>{L.backRoadmap}</Button>} />;
   if (!node) return <Empty title={L.notFoundStage} action={<Button variant="primary" href={href("roadmap")}>{L.backRoadmap}</Button>} />;
   return <StageView key={node.id} node={node} all={roadmap.nodes} graph={graph} courseId={course?.id} soft={course?.gating_mode === "soft"} preview={mode === "preview"} reloadRoadmap={reloadRoadmap} />;
+}
+
+const StageLoading = () => (
+  <div className="stack" aria-busy="true">
+    <Skeleton height={90} />
+    <Skeleton height={320} />
+  </div>
+);
+
+/** A stage that is not on the selected course's roadmap: select the course that owns it. */
+function FindStage({ nodeId }: { nodeId: string }) {
+  const L = useLabels();
+  const { course, courses, setCourseId, reloadRoadmap } = useApp();
+  const owner = useAsync(async () => {
+    const id = await courseOfNode(nodeId, (courses ?? []).map((c) => c.id));
+    if (id && id === course?.id) {
+      // The roadmap here failed to load or is out of date. Reloading it replaces this component.
+      await reloadRoadmap();
+      throw new Error(L.findStageFailed);
+    }
+    return id;
+  }, [nodeId, courses]);
+  useEffect(() => {
+    if (owner.data) setCourseId(owner.data);
+  }, [owner.data, setCourseId]);
+
+  if (owner.error)
+    return (
+      <Alert tone="red" action={<Button sm onClick={owner.reload}>{L.retry}</Button>}>
+        {L.findStageFailed}
+      </Alert>
+    );
+  if (owner.data === null) return <Empty title={L.notFoundStage} action={<Button variant="primary" href={href("roadmap")}>{L.backRoadmap}</Button>} />;
+  return <StageLoading />;
 }
 
 function StageView({
