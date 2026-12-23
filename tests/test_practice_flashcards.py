@@ -10,6 +10,7 @@ from test_role_catalog import add_resource
 
 from assistant.backend.catalog_models import Exercise, Item, NodeExercise
 from assistant.backend.catalog_verification import verify_resource
+from assistant.backend.models import ReviewCard
 
 
 @pytest.fixture
@@ -128,3 +129,25 @@ def test_a_catalog_exercise_is_never_scheduled(app, client, clock, milestone_roa
     assert post(node, card, "reviews", {"rating": 3}).status_code == 404
     with app.state.database.sessions() as db:
         assert db.scalars(select(Item)).all() == []
+
+
+@pytest.mark.parametrize("gone", ["file", "course", "account"])
+def test_a_scheduled_exercise_goes_with_its_file_course_or_account(
+    app, client, headers, milestone_roadmap, deck, post, gone
+):
+    nodes, exercises = deck
+    card = exercises["Exercise 1:"]
+    post(nodes["Use case"], card["id"], "attempts", {"response": "x"})
+    assert post(nodes["Use case"], card["id"], "reviews", {"rating": 1}).status_code == 201
+
+    course = f"/api/v1/courses/{milestone_roadmap['course_id']}"
+    path = {
+        "file": f"{course}/sources/{card['citation']['title']}",
+        "course": f"{course}?confirm=true",
+        "account": "/api/v1/me?confirm=true",
+    }[gone]
+    deleted = client.delete(path, headers=headers)
+    assert deleted.status_code == 204, deleted.text
+    with app.state.database.sessions() as db:
+        assert db.scalars(select(Item)).all() == []
+        assert db.scalars(select(ReviewCard)).all() == []
