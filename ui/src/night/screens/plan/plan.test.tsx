@@ -293,6 +293,7 @@ it("shows the week's summary cards on the recap", async () => {
 
 it("compares upload names as the backend stores them before reserving or replacing", async () => {
   const calls: Call[] = [];
+  const posts = () => calls.filter((c) => c.method === "POST");
   const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   try {
     renderNight(<Library arg="mine" />, {
@@ -303,7 +304,9 @@ it("compares upload names as the backend stores them before reserving or replaci
               { id: "s1", file_name: "syllabus.pdf", page: 1, kind: "syllabus" },
               { id: "p1", file_name: "notes.pdf", page: 1, kind: "material" },
             ]
-          : undefined,
+          : p === "/courses/c1/sources" && m === "POST"
+            ? { file_name: "notes.pdf" }
+            : undefined,
       ),
     });
     await screen.findByText("notes.pdf");
@@ -311,17 +314,18 @@ it("compares upload names as the backend stores them before reserving or replaci
     // The backend strips the space and would delete the syllabus's pages.
     await userEvent.upload(input, new File(["x"], " syllabus.pdf", { type: "application/pdf" }));
     expect(await screen.findByText("A syllabus uses this filename. Choose a different name.")).toBeTruthy();
-    // A Windows path keeps only its base name, which is an existing upload: ask first.
+    expect(posts()).toHaveLength(0);
+    // A Windows path keeps only its base name, which is an existing upload: the server keeps the work on it (#626).
     await userEvent.upload(input, new File(["x"], "C:\\Users\\me\\ notes.pdf", { type: "application/pdf" }));
-    await waitFor(() => expect(confirm).toHaveBeenCalledWith("Replace notes.pdf and its extracted exercises?"));
-    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(confirm).not.toHaveBeenCalled();
   } finally {
     confirm.mockRestore();
   }
 });
 
 it("says when an upload changed nothing (#626)", async () => {
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   try {
     renderNight(<Library arg="mine" />, {
       route: "library",
@@ -336,6 +340,33 @@ it("says when an upload changed nothing (#626)", async () => {
     await screen.findByText("deck.pptx");
     await userEvent.upload(screen.getByLabelText("Upload materials", { selector: "input" }), new File(["x"], "deck.pptx"));
     expect(await screen.findByText("Nothing new in deck.pptx, so everything stays as it was.")).toBeTruthy();
+    expect(confirm).not.toHaveBeenCalled();
+  } finally {
+    confirm.mockRestore();
+  }
+});
+
+it("asks once before a re-upload that would lose work (#626)", async () => {
+  const calls: Call[] = [];
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  try {
+    renderNight(<Library arg="mine" />, {
+      route: "library",
+      api: api(calls, (m, p, b) =>
+        p !== "/courses/c1/sources"
+          ? undefined
+          : m === "GET"
+            ? [{ id: "p1", file_name: "exam.pdf", page: 1, kind: "material" }]
+            : (b as FormData).has("confirm_loss")
+              ? { file_name: "exam.pdf" }
+              : Response.json({ detail: { code: "upload_loses_work", answers: 1 } }, { status: 409 }),
+      ),
+    });
+    await screen.findByText("exam.pdf");
+    await userEvent.upload(screen.getByLabelText("Upload materials", { selector: "input" }), new File(["x"], "exam.pdf"));
+    await waitFor(() => expect(calls.filter((c) => c.method === "POST")).toHaveLength(2));
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Replacing it loses: 1 saved answer."));
   } finally {
     confirm.mockRestore();
   }

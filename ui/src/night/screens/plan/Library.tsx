@@ -585,7 +585,6 @@ function MyMaterials({
           msgs.push(L("Choose a replacement with the same file format.", "Hãy chọn tệp thay thế cùng định dạng."));
           continue;
         }
-        if (!replace && inv.files.some((f) => backendFileName(f.name) === key) && !window.confirm(L(`Replace ${key} and its extracted exercises?`, `Thay ${key} và các bài tập đã trích xuất?`))) continue;
         sent = true;
         try {
           const effectiveKind = matKind || toApiMaterialKind(guessKind(name));

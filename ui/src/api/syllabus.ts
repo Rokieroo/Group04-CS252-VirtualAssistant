@@ -10,6 +10,7 @@ import {
   repeatsByDesign,
 } from "./syllabusRows";
 import type { Syllabus } from "./types";
+import { postSource } from "./uploads";
 
 export {
   calendarWeekBound,
@@ -291,10 +292,7 @@ export async function uploadSyllabus(
     const body = new FormData();
     body.append("file", input);
     body.append("kind", "syllabus");
-    ({ file_name } = await call<{ file_name: string }>(
-      `/courses/${id}/sources`,
-      { method: "POST", body },
-    ));
+    ({ file_name } = await postSource<{ file_name: string }>(id, body));
   }
   const request = {
     ...(typeof input === "string"
