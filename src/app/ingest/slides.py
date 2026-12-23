@@ -12,7 +12,8 @@ from zipfile import BadZipFile, ZipFile
 
 from lxml import etree
 
-from app.ingest.base import DocumentFormat, InvalidDocument, check_package
+from app.ingest.base import DocumentFormat, Extracted, InvalidDocument, check_package
+from app.ingest.pictures import PictureReader, decode, page_text
 
 _NS = {
     "a": "http://schemas.openxmlformats.org/drawingml/2006/main",
@@ -20,6 +21,7 @@ _NS = {
     "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
     "rel": "http://schemas.openxmlformats.org/package/2006/relationships",
 }
+_EMBED = f"{{{_NS['r']}}}embed"
 # Untrusted XML: no entity expansion, no network, no huge trees.
 _PARSER = etree.XMLParser(resolve_entities=False, no_network=True, huge_tree=False)
 
@@ -31,16 +33,20 @@ class PptxFormat(DocumentFormat):
     extensions = (".pptx",)
     magic = b"PK\x03\x04"
 
-    def read(self, data: bytes) -> list[str]:
+    def extract(self, data: bytes) -> Extracted:
         check_package(data, "ppt/presentation.xml")
+        read = PictureReader()
         try:
             with ZipFile(BytesIO(data)) as package:
-                pages = [_slide_text(package.read(name)) for name in _slide_names(package)]
+                pages = [_read_slide(package, name, read) for name in _slide_names(package)]
         except (KeyError, BadZipFile, zlib.error, etree.XMLSyntaxError) as exc:
             raise InvalidDocument(type(exc).__name__) from exc
         if not pages:
             raise InvalidDocument("no slides")
-        return pages
+        return Extracted(
+            [text for text, _ in pages],
+            tuple(number for number, (_, missed) in enumerate(pages, start=1) if missed),
+        )
 
 
 def _xml(package: ZipFile, name: str):
@@ -62,10 +68,35 @@ def _slide_names(package: ZipFile) -> list[str]:
     ]
 
 
-def _slide_text(xml: bytes) -> str:
-    root = etree.fromstring(xml, _PARSER)
+def _read_slide(package: ZipFile, name: str, read) -> tuple[str, bool]:
+    slide = _xml(package, name)
+    return page_text(_slide_text(slide), lambda: _pictures(package, name, slide), read)
+
+
+def _pictures(package: ZipFile, name: str, slide) -> list:
+    """The pictures the slide embeds, None for each that is missing or cannot be opened."""
+    folder, file = posixpath.split(name)
+
+    def picture(link):
+        # A picture never fails the upload: its part may be missing, damaged or encrypted.
+        try:
+            target = next(
+                rel.get("Target")
+                for rel in _xml(package, f"{folder}/_rels/{file}.rels")
+                if rel.get("Id") == link
+            )
+            part = posixpath.normpath(posixpath.join("/", folder, target))
+            return decode(package.read(part.lstrip("/")))
+        except Exception:  # noqa: BLE001
+            return None
+
+    links = dict.fromkeys(blip.get(_EMBED) for blip in slide.iterfind(".//a:blip", _NS))
+    return [picture(link) for link in links]
+
+
+def _slide_text(root) -> str:
     lines = (
-        "".join(run.text or "" for run in paragraph.iterfind(".//a:t", _NS)).strip()
+        " ".join("".join(run.text or "" for run in paragraph.iterfind(".//a:t", _NS)).split())
         for paragraph in root.iterfind(".//a:p", _NS)
     )
     return "\n".join(line for line in lines if line)

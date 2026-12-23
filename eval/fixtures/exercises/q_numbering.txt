@@ -1,0 +1,10 @@
+Practice Quiz
+Q1. Which data structure supports LIFO order?
+A. Queue B. Stack C. Graph D. Hash table
+Q2:Compute 2 to the power of 4.
+Q.3 What is the time complexity of binary search on a sorted array of n items?
+Q 4) Explain why a hash table needs a collision strategy.
+Answer key
+Q1: B
+Q2: 16
+Q.3: O(log n)

@@ -3,7 +3,7 @@
 import re
 import unicodedata
 
-from app.ingest.base import DocumentFormat, InvalidDocument, split_text
+from app.ingest.base import DocumentFormat, Extracted, InvalidDocument, split_text
 from app.ingest.pdf import PdfFormat
 from app.ingest.word import DocxFormat
 
@@ -90,7 +90,7 @@ class TextFormat(DocumentFormat):
             _has_utf16_bom(data) or b"\x00" not in data[:1024]
         )
 
-    def read(self, data: bytes) -> list[str]:
+    def extract(self, data: bytes) -> Extracted:
         try:
             text = data.decode("utf-16" if _has_utf16_bom(data) else "utf-8-sig")
         except UnicodeDecodeError as exc:
@@ -105,4 +105,4 @@ class TextFormat(DocumentFormat):
         pages = split_text("\n".join(line for line in lines if line))
         if not pages:
             raise InvalidDocument("no text")
-        return pages
+        return Extracted(pages)

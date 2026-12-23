@@ -20,7 +20,7 @@ from app.catalog.exercises import exact, extract_numbered, quote_hash
 from app.catalog.grading import grade
 from app.formative import SourcePassage, generate_formative_questions
 from app.formative.prompts import build_llm_prompt, select_topic_excerpt
-from app.ingest import extract_pages, unreadable_page_numbers
+from app.ingest import extract_pages, read_document
 from app.ingest import pdf as pdf_module
 from app.llm import FakeLLM, RetryableError
 from assistant.backend import material_repository
@@ -142,23 +142,21 @@ def test_agenda_under_questions_heading_yields_zero_exercises():
     assert len(found) == 3
 
 
-def test_low_text_pdf_page_with_large_image_triggers_ocr(monkeypatch):
+def test_low_text_pdf_page_with_large_image_triggers_ocr():
     large_img = Image.new("RGB", (400, 300), "white")
     fake_page = SimpleNamespace(images=[SimpleNamespace(image=large_img)])
     seen = []
 
-    def fake_ocr(img, timeout=0):
+    def fake_ocr(img):
         seen.append((img.width, img.height))
         return "Câu 1. Tính tổng từ 1 đến 10?"
 
-    monkeypatch.setattr(pdf_module, "ocr", fake_ocr)
-    text = pdf_module._page_text(fake_page, "2")
+    text, missed = pdf_module._read_page(fake_page, "2", fake_ocr)
     assert seen == [(400, 300)]
-    assert text == "Câu 1. Tính tổng từ 1 đến 10?"
+    assert (text, missed) == ("Câu 1. Tính tổng từ 1 đến 10?", False)
 
     # When OCR is unavailable, a page with only a page number + large scan becomes "" (unreadable).
-    monkeypatch.setattr(pdf_module, "ocr", lambda img, timeout=0: "")
-    assert pdf_module._page_text(fake_page, "Trang 2/3") == ""
+    assert pdf_module._read_page(fake_page, "Trang 2/3", lambda img: "") == ("", True)
 
 
 def test_pptx_and_docx_report_exact_unreadable_pages(client):
@@ -177,11 +175,11 @@ def test_pptx_and_docx_report_exact_unreadable_pages(client):
     assert r_pptx.json()["unreadable_pages"] == [2, 4]
 
     docx_bytes = _make_docx_with_image_page()
-    pages = extract_pages(
+    document = read_document(
         docx_bytes,
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     )
-    assert unreadable_page_numbers(pages) == [2]
+    assert (document.pages[1], document.unreadable) == ("", (2,))
     r_docx = upload(client, headers, course, "notes.docx", docx_bytes)
     assert r_docx.status_code == 201, r_docx.text
     assert r_docx.json()["warning"] == "unreadable_pages"
@@ -342,13 +340,11 @@ def test_docx_text_box_is_still_read():
     assert "Câu 1. Stack là gì?" in pages[0]
 
 
-def test_ocr_of_a_slide_picture_keeps_the_slide_title(monkeypatch):
+def test_ocr_of_a_slide_picture_keeps_the_slide_title():
     page = SimpleNamespace(images=[SimpleNamespace(image=Image.new("RGB", (400, 300), "white"))])
-    monkeypatch.setattr(
-        pdf_module, "ocr", lambda img, timeout=0: "def push(stack, item): stack.append(item)"
-    )
-    text = pdf_module._page_text(page, "Chương 3: Ngăn xếp\n12")
-    assert text == "Chương 3: Ngăn xếp\ndef push(stack, item): stack.append(item)"
+    code = "def push(stack, item): stack.append(item)"
+    text, _ = pdf_module._read_page(page, "Chương 3: Ngăn xếp\n12", lambda img: code)
+    assert text == f"Chương 3: Ngăn xếp\n{code}"
 
 
 def test_excerpt_of_one_long_line_contains_the_match():

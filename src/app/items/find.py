@@ -64,11 +64,11 @@ def find_items(concept, sources):
     page and the answer the file's key prints for it.
     """
     starting_on = _items_by_page(sources)
-    return [
-        {**item, "source_id": page["id"]}
-        for page in pick_pages(concept, sources)
-        for item in starting_on.get(page["id"], [])
-    ][:MAX_ITEMS]
+    found = {}  # quote hash -> its first copy: a file may be stored under two names (#626)
+    for page in pick_pages(concept, sources):
+        for item in starting_on.get(page["id"], []):
+            found.setdefault(item["quote_hash"], {**item, "source_id": page["id"]})
+    return list(found.values())[:MAX_ITEMS]
 
 
 def _items_by_page(sources):
@@ -115,15 +115,19 @@ def save_items(db, concept_id, items):
     }
     known = set(
         db.scalars(
-            text("SELECT exercise_id FROM items WHERE concept_id=:c"), {"c": concept_id}
+            text(
+                "SELECT e.quote_hash FROM items i JOIN exercises e ON e.id = i.exercise_id "
+                "WHERE i.concept_id=:c"
+            ),
+            {"c": concept_id},
         )
     )
     saved = []
     for item in items:
         exercise = exercises.get((item.get("source_id"), item.get("quote_hash")))
-        if exercise is None or exercise["id"] in known:
+        if exercise is None or exercise["quote_hash"] in known:
             continue
-        known.add(exercise["id"])
+        known.add(exercise["quote_hash"])
         saved.append(
             {
                 "id": str(uuid4()),

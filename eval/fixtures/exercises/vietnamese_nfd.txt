@@ -1,0 +1,8 @@
+ĐỀ KIỂM TRA NFD
+Câu 1. Chọn đáp án đúng về độ phức tạp của sắp xếp trộn?
+A. O(n) B. O(n log n) C. O(n^2) D. O(log n)
+Bài 2. Tính tổng 10 + 15.
+Đáp án: 25
+Câu 3. Giải thích vì sao cây nhị phân tìm kiếm cần cân bằng.
+ĐÁP ÁN
+Câu 1: B

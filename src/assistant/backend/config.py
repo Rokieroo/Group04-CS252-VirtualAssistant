@@ -23,6 +23,8 @@ def _flag(value: str) -> bool:
 class Settings:
     database_url: str = "sqlite:///./local.db"
     cors_origins: tuple[str, ...] = ("http://127.0.0.1:5173", "http://localhost:5173")
+    # Matched against the whole origin: preview deployments get a new address per branch.
+    cors_origin_regex: str | None = None
     session_minutes: int = 60
     llm_base_url: str = "https://api.openai.com/v1"
     llm_api_key: str = field(default="", repr=False)
@@ -77,6 +79,7 @@ class Settings:
                 ).split(",")
                 if value.strip()
             ),
+            cors_origin_regex=os.getenv("CORS_ORIGIN_REGEX", "").strip() or None,
             girlfriend_enabled=os.getenv("COMPANION_GIRLFRIEND_ENABLED", "").lower()
             in {"1", "true", "yes"},
             session_minutes=int(os.getenv("SESSION_MINUTES", "60")),

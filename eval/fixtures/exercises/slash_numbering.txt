@@ -1,0 +1,12 @@
+Bài tập
+Ghi chú ngày 1/9/2026: ví dụ 1/2 cốc nước không phải câu hỏi.
+1/9/2026
+1/2 cốc nước
+1/ Tính tổng các số nguyên từ 1 đến 5.
+2/Tìm x biết 3x - 2 = 10.
+3/ Chọn cấu trúc dữ liệu vào trước ra trước (FIFO):
+A. Stack B. Tree C. Queue D. Heap
+Đáp án
+1/ 15
+2/ 4
+3/ C

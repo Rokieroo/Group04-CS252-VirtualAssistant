@@ -167,6 +167,7 @@ const EN = {
   choose: "Choose files",
   uploading: (n: string) => `Uploading ${n}…`,
   added: (n: number) => `Added ${n} file${n > 1 ? "s" : ""} to this stage.`,
+  unchanged: (names: string) => `Nothing new in ${names}, so everything stays as it was.`,
   unreadableSaved: (names: string, many: boolean) =>
     many
       ? `Saved ${names}, but their text could not be read, so they will not be used for questions.`
@@ -175,7 +176,7 @@ const EN = {
   unreadablePagesSaved: (files: string) => `Saved, but these pages have no readable text and will not be used for questions: ${files}.`,
   unreadablePagesDetail: (name: string, pages: string) => `${name} (p.${pages})`,
   // The upload error sentences the rest of the app shows (concepts.ts), plus a lost connection.
-  uploadErrors: { ...ERRORS, unreachable: "Cannot reach Pathly. Check your connection and try again." } as Record<string, string>,
+  uploadErrors: { ...ERRORS, unreachable: "Cannot reach Pathly. Check your connection and try again.", refused_size: "This server does not accept a file this large. Compress it or split it." } as Record<string, string>,
   uploadFailed: (name: string) => `Could not upload ${name}.`,
   updateFileFailed: "Could not update this file.",
   belongs: (f: string) => `Does ${f} belong to this stage?`,
@@ -364,6 +365,7 @@ const VI: StageLabels = {
   choose: "Chọn tệp",
   uploading: (n) => `Đang tải ${n}…`,
   added: (n) => `Đã thêm ${n} tệp vào chặng này.`,
+  unchanged: (names) => `${names} không có gì mới nên mọi thứ được giữ nguyên.`,
   unreadableSaved: (names) => `Đã lưu ${names}, nhưng không đọc được chữ nên sẽ không dùng để tạo câu hỏi.`,
   unreadableTag: "không đọc được chữ",
   unreadablePagesSaved: (files) => `Đã lưu, nhưng các trang sau không có chữ đọc được nên sẽ không dùng để tạo câu hỏi: ${files}.`,
@@ -378,6 +380,7 @@ const VI: StageLabels = {
     upload_in_progress: "Tệp này đang được tải lên. Hãy chờ hoàn tất.",
     concepts_unavailable: "Pathly tạm thời không đọc được tệp này. Hãy thử lại sau.",
     unreachable: "Không thể kết nối tới Pathly. Kiểm tra kết nối mạng rồi thử lại.",
+    refused_size: "Máy chủ này không nhận tệp lớn như vậy. Hãy nén hoặc chia nhỏ tệp.",
   },
   uploadFailed: (name) => `Không thể tải lên ${name}.`,
   updateFileFailed: "Không thể cập nhật tệp này.",
@@ -455,6 +458,8 @@ export function formatUploadError(e: unknown, fileName: string, L: StageLabels):
   if (e instanceof BackendError) {
     if (e.status === 0) return L.uploadErrors.unreachable;
     if (L.uploadErrors[e.code]) return L.uploadErrors[e.code];
+    // Refused before it reached Pathly: a host may allow less than our 20 MB, as Vercel does.
+    if (e.status === 413) return L.uploadErrors.refused_size;
     if (isCode(e.code)) return L.uploadFailed(fileName);
   }
   const msg = errorMessage(e, L.uploadFailed(fileName));

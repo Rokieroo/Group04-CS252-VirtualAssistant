@@ -102,6 +102,20 @@ describe("#56 real syllabus adapter", () => {
     expect(actual.id).toBe("");
     expect(actual.warnings).toEqual(draft.warnings);
   });
+  it("asks before a syllabus upload that would lose work, and stops on a no (#626)", async () => {
+    const fetch = vi.fn().mockResolvedValue(
+      Response.json({ detail: { code: "upload_loses_work", answers: 1 } }, { status: 409 }),
+    );
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("window", { confirm });
+    vi.stubGlobal("document", { documentElement: { lang: "en" } });
+    await expect(
+      uploadSyllabus(new File(["pdf"], "CSC10014.pdf")),
+    ).rejects.toThrow("Kept the old version of CSC10014.pdf.");
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(fetch).toHaveBeenCalledOnce();
+  });
   it("parses pasted text directly without creating a persisted syllabus", async () => {
     const fetch = vi.fn().mockResolvedValue(reply(preview));
     vi.stubGlobal("fetch", fetch);
