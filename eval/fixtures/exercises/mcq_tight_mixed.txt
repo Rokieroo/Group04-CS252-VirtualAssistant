@@ -1,0 +1,21 @@
+ĐỀ KIỂM TRA CẤU TRÚC DỮ LIỆU
+PHẦN I. TRẮC NGHIỆM
+Câu 1. Ngăn xếp lấy phần tử ra theo thứ tự nào?
+A.Vào trước ra trước	B.Vào sau ra trước
+C.Ngẫu nhiên	D.Tăng dần
+Câu 2. Độ phức tạp của tìm kiếm nhị phân là:
+A. O(1)	B. O(log n)	C. O(n)	D. O(n^2)
+Câu 3. Cấu trúc nào sau đây hoạt động theo FIFO?
+a) ngăn xếp  b) hàng đợi  c) cây  d) đồ thị
+Câu 4 : Chọn phát biểu đúng về danh sách liên kết.
+A. Các phần tử luôn nằm ở những ô nhớ liền nhau trong bộ nhớ của
+máy tính B. Mỗi nút giữ địa chỉ của nút kế tiếp C. Không thể thêm nút
+vào đầu danh sách D. Truy cập phần tử thứ k mất O(1)
+Câu 5. Giá trị của 7 / 2 trong Python là:
+(A) 3  (B) 3.0  (C) 3.5  (D) 4
+PHẦN II. TỰ LUẬN (3 điểm)
+Câu hỏi 6: Trình bày cách đảo ngược một ngăn xếp.
+--- HẾT ---
+Thí sinh không được sử dụng tài liệu.
+ĐÁP ÁN PHẦN I
+1B 2B 3B 4B 5C

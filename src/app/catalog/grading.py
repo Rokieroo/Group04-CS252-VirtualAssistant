@@ -33,8 +33,9 @@ def grade(kind, choices, answer, response):
         key = _option(choices, answer)
         if key is None:  # "B", then the reason or the next heading on the lines below
             key = _option(choices, answer.strip().splitlines()[0])
-        if key is not None:
-            return _option(choices, response) == key
+        if key is None:  # a worked solution, or an option the exam does not have
+            return None
+        return _option(choices, response) == key
     elif kind == "numeric":
         key = _number(answer)
         if key is not None:

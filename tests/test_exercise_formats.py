@@ -139,6 +139,47 @@ def test_a_right_choice_is_right_whatever_is_printed_below_the_answer(below):
     assert marked == [False, True, False]
 
 
+def _read(*pages):
+    return [
+        (item["location"], item["prompt"], item["choices"], item["answer"])
+        for item in extract_document(list(pages))
+    ]
+
+
+@pytest.mark.parametrize(
+    ("printed", "choices"),
+    [
+        ("A.12  B.13  C.14  D.1.5", ["12", "13", "14", "1.5"]),
+        ("(A) Huế  (B) Hà Nội", ["Huế", "Hà Nội"]),
+        ("A. x | B. y | C. |z|", ["x", "y", "|z|"]),  # tabs and table cells
+        ("a) 2.5  b) 3.0  c) 3.5", ["2.5", "3.0", "3.5"]),
+        ("a. stack\nb. queue\nc. tree", ["stack", "queue", "tree"]),
+        ("A. java.util.List  B. St. John  C. v1.2.", ["java.util.List", "St. John", "v1.2."]),
+        (
+            "A. một danh sách rất dài\nchưa hết B. hai C. ba D. bốn",
+            ["một danh sách rất dài\nchưa hết", "hai", "ba", "bốn"],
+        ),
+        ("A. x B. y C. z D. một danh sách\nliên kết", ["x", "y", "z", "một danh sách\nliên kết"]),
+    ],
+)
+def test_options_in_the_ways_exams_print_them(printed, choices):
+    [item] = _read(f"Câu 1. Chọn đúng?\n{printed}\nĐÁP ÁN\n1. B")
+    assert item == ("Câu 1.", "Chọn đúng?", choices, "B")
+
+
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        "Rút gọn:\na) 2x + 3x\nb) 5x - x\nc) x * x",
+        "Với giá trị nào của m thì\na) phương trình có nghiệm\nb) phương trình vô nghiệm",
+        "Phát biểu nào đúng, phát biểu nào sai?\na) 2 là số chẵn\nb) 3 là số chẵn",
+        "Chọn một trong hai đề sau:\na) Viết một hàm đệ quy\nb) Giải thích đệ quy",
+    ],
+)
+def test_lettered_tasks_are_not_options(prompt):
+    assert _read(f"Câu 1. {prompt}") == [("Câu 1.", prompt, [], None)]
+
+
 # --- 2. Numbering with no space or another mark, and KEY_ENTRY ---
 
 
@@ -218,6 +259,93 @@ def test_answer_key_accepts_new_marks_and_preserves_fractions():
         "7": "True",
         "8": "42",
     }
+
+
+MCQ = "Câu {}. {}?\nA. 1\nB. 2\n"
+
+
+def _answers(*pages):
+    return [answer for *_, answer in _read(*pages)]
+
+
+def test_each_chapter_or_exam_keeps_its_own_key():
+    exams = [
+        MCQ.format(1, "a") + MCQ.format(2, "b") + f"ĐÁP ÁN MÃ ĐỀ {code}\n1. {one}\n2. {two}"
+        for code, one, two in ((101, "A", "B"), (102, "B", "A"))
+    ]
+    assert _answers(*exams) == ["A", "B", "B", "A"]
+    # A chapter after a key is still read; nothing answers it.
+    assert _answers(MCQ.format(1, "a") + "ĐÁP ÁN\n1. B\nChương 2\n" + MCQ.format(2, "b")) == ["B", None]
+
+
+def test_a_key_that_fits_two_questions_answers_neither():
+    versions = MCQ.format(1, "a") + "Mã đề 102\n" + MCQ.format(1, "b")
+    assert _answers(versions + "ĐÁP ÁN\n1. B") == [None, None]
+    # Only the first can be answered with a letter.
+    parts = MCQ.format(1, "a") + "PHẦN II. TỰ LUẬN\nCâu 1. Giải thích đệ quy.\nĐÁP ÁN\n1. B"
+    assert _answers(parts) == ["B", None]
+
+
+@pytest.mark.parametrize("key", ["Đáp án: 1A 2B", "ĐÁP ÁN\n1A 2B", "Đáp án: 1.A 2.B", "ĐÁP ÁN ĐỀ THI\n1. A\n2. B"])
+def test_a_key_is_read_however_it_starts(key):
+    text = "ĐỀ THI\n" + MCQ.format(1, "a") + MCQ.format(2, "b") + key
+    assert _answers(text) == ["A", "B"]
+    assert "A" not in without_answers([text])[0].split("2\n")[-1]
+
+
+def test_an_answer_below_its_own_heading_is_not_part_of_the_question():
+    text = "Câu 1. Đệ quy là gì?\nĐáp án\nHàm tự gọi nó\nCâu 2. Viết hàm đó.\nLời giải\ndef f(): f()"
+    assert _read(text) == [
+        ("Câu 1.", "Đệ quy là gì?", [], "Hàm tự gọi nó"),
+        ("Câu 2.", "Viết hàm đó.", [], "def f(): f()"),
+    ]
+    assert without_answers([text]) == ["Câu 1. Đệ quy là gì?\nCâu 2. Viết hàm đó.\n"]
+
+
+def test_a_key_that_names_no_option_marks_nobody_wrong():
+    solved = "1 + 1 = 2 nên chọn B"
+    assert grade("mcq", ["1", "2"], solved, "B") is None
+    assert grade("mcq", ["1", "2"], "B", "B") is True
+
+
+# --- 2b. An exam over several pages ---
+
+
+def test_running_titles_and_page_numbers_stay_out_of_a_question_split_over_pages():
+    title = "Trường THPT Pathly - Đề thi giữa kỳ"
+    pages = [
+        f"{title}\nCâu 1. Số nào chẵn?\nA. 1\nB. 2\nTổ Tin học - trang 1",
+        f"{title}\nC. 3\nD. 5\nCâu 2. Chứng minh rằng tổng\nTổ Tin học - trang 2",
+        f"{title}\ncủa hai số chẵn là số chẵn.\nĐÁP ÁN\n1. B\nTổ Tin học - trang 3",
+    ]
+    items = extract_document(pages)
+    assert [(item["page"], item["choices"], item["answer"]) for item in items] == [
+        (1, ["1", "2", "3", "5"], "B"),
+        (2, [], None),
+    ]
+    assert items[1]["prompt"] == "Chứng minh rằng tổng\ncủa hai số chẵn là số chẵn."
+    # The title is kept once: it may be the heading that says these are exercises.
+    assert document_text(pages)[0].count(title) == 1
+
+
+def test_lines_that_only_look_alike_at_the_top_of_pages_are_kept():
+    pages = ["Câu 1. Tính tổng của dãy số?", "Câu 2. Tính tổng của dãy số?"]
+    assert len(extract_document(pages)) == 2
+    pages = ["Câu 1. In ra gì?\nx = 1", "#include <iostream>\nint a;", "#include <iostream>\nint b;"]
+    assert document_text(pages)[0].count("#include") == 2
+    pages = ["Exercises on trees\n1. Draw it.", "Week 1", "Week 2", "Exercises on trees\n2. Trace it."]
+    assert document_text(pages)[0].count("Exercises on trees") == 2
+
+
+def test_the_next_part_and_the_end_of_the_exam_are_not_in_the_last_question():
+    text = (
+        "Câu 1. Số nào chẵn?\nA. 1\nB. 2\nPHẦN II. TỰ LUẬN (3 điểm)\n"
+        "Câu 2. Dựa vào phần 2 của\nphần I trong bài giảng, giải thích.\n---- HẾT ----\nGiám thị ký tên"
+    )
+    first, second = extract_numbered(text)
+    assert first["choices"] == ["1", "2"]
+    assert text[first["quote_start"] : first["quote_end"]].endswith("B. 2")
+    assert second["prompt"] == "Dựa vào phần 2 của\nphần I trong bài giảng, giải thích."
 
 
 # --- 3. Unicode NFD normalization ---
@@ -351,6 +479,29 @@ def test_an_agenda_after_real_exercises_is_a_list_of_its_own():
     assert [item["prompt"].split("\n")[0] for item in extract_numbered(text)] == ["Tính 3x4.", "Tìm x."]
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Questions\n1. Linked list\n2. Finite state machines\n3. Software design",
+        "Questions\n1. What we covered last week\n2. How to submit\n3. Q&A",
+        "Câu hỏi\n1. Tìm kiếm nhị phân\n2. Sắp xếp nổi bọt\n3. Lập trình động\n4. Đánh giá",
+        "Questions\n1. Describe data ........ 7\n2. Write queries ........ 9",
+        "Mục lục\nBài 1. Mảng ........ 3\nBài 2: Cây …… 12",
+        "Course policies\n1. Attendance is mandatory.\n2. Late work loses 10%.\n3. Questions? Email us.",
+        "Outcomes\n1. Explain recursion\n2. Implement a stack\nIntroduction\nWhat is recursion?",
+    ],
+)
+def test_lists_that_are_not_exercises_give_nothing(text):
+    assert extract_numbered(text) == []
+
+
+def test_every_question_under_an_ambiguous_heading_is_found():
+    text = "Câu hỏi\n1. Thế nào là đệ quy\n2. Với n = 5, tính n!\n3. Theo em, vì sao cần cây cân bằng"
+    assert len(extract_numbered(text)) == 3
+    text = "Questions\n1. Briefly explain recursion\n2. What is a queue\n3. List three sorting methods"
+    assert len(extract_numbered(text)) == 3
+
+
 def test_agenda_and_exercises_under_separate_headings_are_decided_per_list():
     text = (
         "Questions\n"
@@ -385,6 +536,14 @@ def test_agenda_and_exercises_under_separate_headings_are_decided_per_list():
         ("Câu 1: x?", ["\nB. y", "\nA. x"]),
         ("Câu 1: x?", ["\nA. x", " foo B. y"]),
         ("Câu 1: x", ["? A. ", " B. y"]),
+        ("Câu 1: ", ["nào sai "]),
+        ("", ["Câu 1. A. x B. y\nĐáp án\n1. A\n"]),
+        ("Câu 1. x\n", ["Đáp án\n2. B\n"]),
+        ("Đáp án", [" 1"]),
+        ("", ["1"]),
+        ("1. a?\n", ["2"]),
+        ("Questions\n1. ", ["hãy "]),
+        ("Câu 1. ", ["x…… "]),
     ],
 )
 def test_hostile_input_is_read_in_linear_time(start, repeated):
