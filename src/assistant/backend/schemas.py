@@ -648,12 +648,44 @@ class UploadOut(Output):
     created_at: Timestamp | None = None
     status: Literal["processed"]
     warning: Literal["scanned_pdf", "unreadable_pages"] | None = None
+    # Pages with no text, or with a big picture that could not be read (#634).
     unreadable_pages: list[int] = Field(default_factory=list)
+    exercise_count: int = 0  # numbered exercises quoted from the file
+    # The file was stored already with the same words: everything stays as it was (#626).
+    unchanged: bool = False
     # The job that maps this material onto the roadmap (GET /jobs/{id}); None when
     # there is no roadmap yet: generating one maps every uploaded file.
     mapping_job_id: str | None = None
     provider: Literal["llm", "offline"] = "offline"
     fallback_reason: str | None = None
+
+
+class CourseMaterialStageOut(Output):
+    """The pages of one file on one stage: attached, or suggested and awaiting one tap."""
+
+    node_id: str
+    title: str
+    week: int | None = None
+    status: Literal["attached", "suggested"]
+    pages: list[int]
+
+
+class CourseMaterialOut(Output):
+    source_id: str  # its first page, to open the file at
+    file_name: str
+    material_kind: MaterialKind | None = None
+    created_at: Timestamp | None = None
+    pages: int
+    unreadable_pages: list[int] = Field(default_factory=list)  # stored without any text
+    exercise_count: int = 0
+    stages: list[CourseMaterialStageOut] = Field(default_factory=list)
+
+
+class CourseMaterialsOut(Output):
+    course_id: str
+    files: list[CourseMaterialOut]
+    # Syllabus files: material uploaded under one of these names would replace its pages.
+    reserved_names: list[str] = Field(default_factory=list)
 
 
 class ConceptOut(Output):

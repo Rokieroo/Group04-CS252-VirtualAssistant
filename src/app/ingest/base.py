@@ -4,6 +4,7 @@ Document text is data only, never a prompt (spec 12.3).
 """
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from io import BytesIO
 from zipfile import BadZipFile, ZipFile, ZipInfo
 
@@ -11,6 +12,15 @@ MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 MAX_UNZIPPED_BYTES = 100 * 1024 * 1024
 MAX_FILE_NAME_CHARS = 255
 PAGE_CHARS = 3000  # a "page" for formats without real pages (spec 9.2)
+
+
+@dataclass(frozen=True)
+class Extracted:
+    """A file's pages in order, and the numbers (from 1) of those with no text, or with a
+    big picture that could not be read."""
+
+    pages: list[str]
+    unreadable: tuple[int, ...] = ()
 
 
 class InvalidFileName(ValueError):
@@ -61,8 +71,11 @@ class DocumentFormat(ABC):
         return data.startswith(self.magic)
 
     @abstractmethod
-    def read(self, data: bytes) -> list[str]:
+    def extract(self, data: bytes) -> Extracted:
         """One string per page, in order. Raises InvalidDocument or UnsupportedType."""
+
+    def read(self, data: bytes) -> list[str]:
+        return self.extract(data).pages
 
     def as_pdf(self, data: bytes) -> bytes | None:
         """The pages as a PDF the vision model can look at, or None when there is nothing
@@ -107,8 +120,3 @@ def split_text(text: str, limit: int = PAGE_CHARS) -> list[str]:
     if text:
         pieces.append(text)
     return pieces
-
-
-def unreadable_page_numbers(pages: list[str]) -> list[int]:
-    """Return 1-based page/slide numbers whose extracted text is empty."""
-    return [index for index, page in enumerate(pages, start=1) if not (page or "").strip()]

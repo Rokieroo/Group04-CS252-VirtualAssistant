@@ -9,13 +9,14 @@ from io import BytesIO
 
 from PIL import Image
 
-from app.ingest.base import DocumentFormat, InvalidDocument
+from app.ingest.base import DocumentFormat, Extracted, InvalidDocument
 from app.ingest.ocr import ocr
 
 
 class _ImageFormat(DocumentFormat):
-    def read(self, data: bytes) -> list[str]:
-        return [ocr(self._open(data))]
+    def extract(self, data: bytes) -> Extracted:
+        text = ocr(self._open(data))
+        return Extracted([text], () if text else (1,))
 
     def as_pdf(self, data: bytes) -> bytes:
         output = BytesIO()

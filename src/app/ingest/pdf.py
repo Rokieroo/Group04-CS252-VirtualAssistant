@@ -6,8 +6,8 @@ from statistics import median
 
 from pypdf import PdfReader
 
-from app.ingest.base import DocumentFormat, InvalidDocument
-from app.ingest.ocr import ocr
+from app.ingest.base import DocumentFormat, Extracted, InvalidDocument
+from app.ingest.pictures import PictureReader, page_text
 
 SCANNED_RATIO = 0.8
 # Median plain/layout line ratio above which plain mode split every text run onto
@@ -32,20 +32,27 @@ class PdfFormat(DocumentFormat):
     extensions = (".pdf",)
     magic = b"%PDF"
 
-    def read(self, data: bytes) -> list[str]:
+    def extract(self, data: bytes) -> Extracted:
         """Normalize whitespace within lines, preserving syllabus section boundaries."""
         try:
             reader = PdfReader(BytesIO(data))
             if reader.is_encrypted:
                 raise InvalidPdf("encrypted")
-            pages = [_page_text(page, text) for page, text in zip(reader.pages, _layers(reader.pages))]
+            read = PictureReader()
+            pages = [
+                _read_page(page, layer, read)
+                for page, layer in zip(reader.pages, _layers(reader.pages))
+            ]
         except InvalidPdf:
             raise
         except Exception as exc:  # pypdf raises many types for malformed files
             raise InvalidPdf(type(exc).__name__) from exc
         if not pages:
             raise InvalidPdf("no pages")
-        return pages
+        return Extracted(
+            [text for text, _ in pages],
+            tuple(number for number, (_, missed) in enumerate(pages, start=1) if missed),
+        )
 
     def as_pdf(self, data: bytes) -> bytes:
         return data
@@ -100,40 +107,9 @@ def _layers(pages) -> list[str]:
     return [_COLUMN_GAP.sub(" | ", lay) if lay.strip() else p for p, lay in zip(plain, layout)]
 
 
-# Page-number furniture ignored when checking whether a page holds real text (#634).
-_PAGE_NUMBER_LINE = re.compile(
-    r"(?i)^\s*(?:(?:trang|page)\s+\d+(?:\s*(?:/|of|trên)\s*\d+)?|-\s*\d+\s*-|\d+(?:\s*/\s*\d+)?)\s*$"
-)
-_SPARSE_TEXT_CHARS = 40
-_LARGE_IMAGE_MIN_SIDE = 200
-_LARGE_IMAGE_MIN_AREA = 80_000
-
-
-def _meaningful_text(layer: str) -> str:
-    return "\n".join(
-        line for line in layer.splitlines() if line.strip() and not _PAGE_NUMBER_LINE.match(line)
-    ).strip()
-
-
-def _largest_picture(page):
-    try:
-        pictures = [picture.image for picture in page.images if picture.image is not None]
-    except Exception:  # noqa: BLE001 - pypdf raises many types for odd image streams
-        return None
-    return max(pictures, key=lambda p: p.width * p.height) if pictures else None
-
-
-def _has_large_picture(image) -> bool:
-    return (
-        image is not None
-        and image.width >= _LARGE_IMAGE_MIN_SIDE
-        and image.height >= _LARGE_IMAGE_MIN_SIDE
-        and (image.width * image.height) >= _LARGE_IMAGE_MIN_AREA
-    )
-
-
-def _page_text(page, layer: str) -> str:
-    """The page's text layer, or OCR of its biggest picture when blank, garbled, or scan-like.
+def _read_page(page, layer: str, read) -> tuple[str, bool]:
+    """The page's text layer, with OCR of its biggest picture when it says almost nothing
+    (a scan), and whether the page stays unread.
 
     Many fonts map the hyphen they draw to U+00AD (soft hyphen); in a text layer it is a
     visible "-", so it is read as one and a quote matches what the page shows.
@@ -143,25 +119,26 @@ def _page_text(page, layer: str) -> str:
         for line in layer.replace("\xad", "-").splitlines()
         if line.strip()
     )
-    if not layer:
-        return _picture_text(page)
     if garbled_char_count(layer) >= GARBLED_MIN:
-        ocr_text = _picture_text(page)
-        if len(ocr_text) >= len(layer) // 2:
-            return ocr_text
-        return layer
-    meaningful = _meaningful_text(layer)
-    if len(meaningful) < _SPARSE_TEXT_CHARS:
-        picture = _largest_picture(page)
-        if _has_large_picture(picture):
-            # The text layer may hold the slide's title, which the picture does not repeat.
-            return "\n".join(part for part in (meaningful, ocr(picture)) if part)
-    return layer
+        ocr_text, _ = page_text("", lambda: _pictures(page), read)
+        return (ocr_text if len(ocr_text) >= len(layer) // 2 else layer), False
+    return page_text(layer, lambda: _pictures(page), read)
 
 
-def _picture_text(page) -> str:
-    picture = _largest_picture(page)
-    return ocr(picture) if picture is not None else ""
+def _pictures(page) -> list:
+    """The page's pictures, None for each that pypdf cannot decode."""
+    try:
+        images = page.images
+        count = len(images)
+    except Exception:  # noqa: BLE001 - pypdf raises many types for odd resources
+        return []
+    pictures = []
+    for index in range(count):
+        try:
+            pictures.append(images[index].image)
+        except Exception:  # noqa: BLE001 - and for odd image streams
+            pictures.append(None)
+    return pictures
 
 
 def looks_scanned(pages: list[str]) -> bool:

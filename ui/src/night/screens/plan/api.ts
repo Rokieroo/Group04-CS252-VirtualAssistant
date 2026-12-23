@@ -9,6 +9,7 @@ import { fetchCourseWorkspace } from "../../../api/courseWorkspace";
 import { domainOf, safeUrl, type LibraryItem } from "../../../api/personalLibrary";
 import { fetchSavedSyllabus } from "../../../api/syllabus";
 import type { Roadmap } from "../../../api/types";
+import { postSource } from "../../../api/uploads";
 import { latestRoadmap } from "../../data/AppData";
 
 const enc = encodeURIComponent;
@@ -315,7 +316,7 @@ export const isEmptyWeek = (r: Report) => !r.total_tasks && !r.planned_minutes &
 
 // ------------------------------------------------------------------ Uploads and prepared courses
 
-export type UploadResult = { file_name?: string; mapping_job_id?: string; warning?: string | null; pages?: number; unreadable_pages?: number[] };
+export type UploadResult = { file_name?: string; mapping_job_id?: string; warning?: string | null; pages?: number; unreadable_pages?: number[]; unchanged?: boolean };
 /** POST /courses/{id}/sources as the classic My materials upload (kind=material). */
 export async function uploadMaterial(
   courseId: string,
@@ -328,10 +329,12 @@ export async function uploadMaterial(
   form.append("kind", "material");
   if (materialKind) form.append("material_kind", materialKind);
   try {
-    return await call<UploadResult>(`/courses/${enc(courseId)}/sources`, { method: "POST", body: form });
+    return await postSource<UploadResult>(courseId, form);
   } catch (error) {
     if (error instanceof BackendError) {
-      if (error.code === "file_too_large" || error.status === 413) throw new Error("File exceeds the 20 MB limit.");
+      if (error.code === "file_too_large") throw new Error("File exceeds the 20 MB limit.");
+      // Refused before it reached Pathly: a host may allow less, as Vercel does.
+      if (error.status === 413) throw new Error("This server does not accept a file this large. Compress it or split it.");
       if (error.status === 415) throw new Error("Unsupported file format.");
     }
     throw error;

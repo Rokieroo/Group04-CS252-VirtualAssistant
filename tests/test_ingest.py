@@ -70,6 +70,8 @@ def test_three_page_pdf_stores_three_numbered_pages(client, app, headers, course
         "status": "processed",
         "warning": None,
         "unreadable_pages": [],
+        "exercise_count": 0,
+        "unchanged": False,
         "mapping_job_id": None,  # no roadmap yet: nothing to map onto
         "provider": "offline",
         "fallback_reason": "not_configured",

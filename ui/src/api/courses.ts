@@ -1,5 +1,6 @@
 import { checkFile } from "../concepts";
 import { BackendError, call, session } from "./backend";
+import { postSource } from "./uploads";
 
 // Spec 8.1–8.2 on the real backend.
 export type UploadResult = {
@@ -8,6 +9,8 @@ export type UploadResult = {
   status: "processing" | "processed" | "error";
   warning?: "scanned_pdf" | "unreadable_pages" | null;
   unreadable_pages?: number[];
+  /** The same words were stored already, so nothing changed (#626). */
+  unchanged?: boolean;
 };
 type Code =
   | "not_pdf"
@@ -89,12 +92,10 @@ export async function uploadSource(
   form.append("file", file);
   if (materialKind) form.append("material_kind", materialKind);
   // Slow on purpose: the vision model reads the slides before this returns.
-  const result = await backend<UploadResult>(
-    `/courses/${selectedCourseId || (await courseId(course))}/sources`,
-    {
-      method: "POST",
-      body: form,
-    },
+  const result = await postSource<UploadResult>(
+    selectedCourseId || (await courseId(course)),
+    form,
+    backend,
   );
   return { ...result, warning: result.warning ?? undefined };
 }

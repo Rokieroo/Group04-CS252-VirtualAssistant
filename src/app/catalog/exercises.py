@@ -12,24 +12,27 @@ import hashlib
 import json
 import re
 import unicodedata
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from itertools import pairwise
 from uuid import NAMESPACE_URL, uuid5
 
 from sqlalchemy import bindparam, text
 
+from app.catalog.requote import match_quotes, once_per_page
+
 # Line starts below skip spaces only, never line breaks: "^\s*" would rescan every blank
 # line of a run from each of them.
 # A numbered question at the start of a line: "Câu 1", "Câu 1:Tính", "Bài tập 2.3:",
-# "Exercise 4", "Q1.", "1/", "1a)", "2.". Lettered parts ("a)", "b.") stay inside
-# the question they belong to. Decimals ("1.5"), fractions ("2/3"), dates ("1/12/2026"),
-# and prose ("Q1 revenue") are excluded.
+# "Exercise 4", "Q1.", "Q.1", "1/", "1a)", "2.", "2.Tìm". Lettered parts ("a)", "b.") stay
+# inside the question they belong to. Decimals ("1.5"), fractions ("2/3"), dates
+# ("1/12/2026"), and prose ("Q1 revenue") are excluded.
 NUMBER = re.compile(
     r"(?im)^[^\S\n]*("
-    r"(?:câu|bài(?:\s+tập)?|exercise|problem|question)\s*\d+(?:\.\d+)*[a-z]?(?:[:)/]|\.(?!\d)|(?=\s))"
-    r"|q\.?\s*\d+(?:\.\d+)*[a-z]?(?:[:)/]|\.(?!\d))"
-    r"|\d+[a-z]?(?:[.)](?=\s)|/(?=\s*[^\d\s]))"
+    r"(?:câu|bài(?:[^\S\n]+tập)?|exercise|problem|question)[^\S\n]*"
+    r"\d+(?:\.\d+)*[a-z]?(?:[:)/]|\.(?!\d)|(?=\s))"
+    r"|q\.?\s*\d+(?:\.\d+)*[a-z]?(?:[:)/]|\.(?!\d))|q\.\s*\d+[a-z]?(?=\s)"
+    r"|\d+[a-z]?(?:[.)](?=\s|[^\W\d_])|/(?=\s*[^\d\s]))"
     r")\s*"
 )
 # Unambiguous exercise headings vs ambiguous "Questions" / "Câu hỏi" headings (which can
@@ -41,22 +44,38 @@ SECTION = re.compile(
 _AMBIGUOUS_SECTION = re.compile(
     r"(?im)^[^\S\n]*(?:questions|câu hỏi)\b[^\n]{0,60}$"
 )
+# A line that is only one of these, numbered or not, ends the exercises above it: the books
+# listed below "Tài liệu tham khảo" are not questions. "Topics: sorting" is no such line.
+_OTHER_SECTION = re.compile(
+    r"(?im)^[^\S\n]*(?:\d+(?:\.\d+)*[.)/]?[^\S\n]*)?"
+    r"(?:agenda|outline|(?:table of )?contents|announcements|summary|references|bibliography"
+    r"|overview|objectives|learning materials|nội dung|mục lục|tổng quan|tổng kết"
+    r"|tài liệu (?:tham khảo|học tập)|thông báo)"
+    r"(?:[^\S\n]*\([^()\n]{0,60}\))?[^\S\n]*(?::[^\S\n]*)?$"
+)
 _EXERCISE_CUE = re.compile(
     r"(?i)(?:[=∑∫^]|<=|>=|\bO\s*\(|\bf\s*\()"
     r"|\b(?:compute|calculate|solve|find|prove|show|explain|describe|compare|contrast"
     r"|analy[sz]e|define|list|identify|determine|evaluate|write|implement|design|construct"
     r"|trace|convert|state|verify|derive|sketch|give|name|choose|select|what|which|why|how"
-    r"|when|where|tính|giải|tìm|chứng minh|chứng tỏ|giải thích|mô tả|so sánh|phân tích"
+    r"|when|where|tính(?! (?:chất|năng|toán)\b)|giải(?! (?:thuật|pháp|tích)\b)|tìm(?! hiểu\b)"
+    r"|chứng minh|chứng tỏ|giải thích|mô tả|so sánh|phân tích"
     r"|trình bày|viết|cài đặt|thiết kế|xác định|đánh giá|cho|hãy|nêu|chọn|lập"
     r"|vì sao|tại sao|như thế nào|là gì|draw|distinguish|justify|summari[sz]e"
     r"|vẽ|phân biệt|liệt kê|kể tên|định nghĩa|phát biểu|biểu diễn|sắp xếp|xây dựng|áp dụng)\b"
 )
-ANSWER = re.compile(r"(?im)^[^\S\n]*(?:answer|đáp án|solution|lời giải)\s*[:.]\s*")
+# "Đáp án: B" on a line of its own, or, capitalized, after the last option of a line.
+ANSWER = re.compile(
+    r"(?m)^[^\S\n]*(?i:answer|đáp án|solution|lời giải)\s*[:.]\s*"
+    r"|(?<=\s)(?:Answer|ANSWER|Đáp án|ĐÁP ÁN)\s*:\s*"
+)
 # The answer key printed after the questions, under a heading of its own.
-KEY = re.compile(r"(?im)^[^\S\n]*(?:bảng\s+)?(?:đáp án|answer key|answers)\s*:?\s*$")
-# One key entry: "1. B", "Câu 2: C", "3) 12", "1a | True"; several may share a line.
+KEY = re.compile(r"(?im)^[^\S\n]*(?:bảng\s+)?(?:đáp án|answer key|answers)[^\S\n]*(?::[^\S\n]*)?$")
+# One key entry: "1. B", "Câu 2:C", "3) 12", "4/ B", "Q5: B", "1a | True"; several may share
+# a line. The answer itself may be "3.14" or "1/2".
 KEY_ENTRY = re.compile(
-    r"(?i)(?:^|(?<=\s)|(?<=\|))(?:câu\s*)?(\d+(?:\.\d+)*[a-z]?)\s*[.:)|\-–]\s*"
+    r"(?i)(?:^|(?<=\s)|(?<=\|))(?:(?:câu|bài|exercise|question|q\.?)\s*)?"
+    r"(\d+(?:\.\d+)*[a-z]?)\s*(?:[:)|\-–]|[./](?!\d))\s*"
 )
 # The same key as a table: a "Câu | 1 | 2" row above an "Đáp án | B | C" row.
 KEY_NUMBERS = re.compile(r"(?i)^câu\b\s*[|:]?\s*(.+)$")
@@ -132,10 +151,10 @@ def quote_hash(prompt, choices=(), answer=None):
 
 
 def exact(item, source_text):
-    return _quoted(item, collapse(source_text))
+    return quoted_in(item, collapse(source_text))
 
 
-def _quoted(item, text):
+def quoted_in(item, text):
     """:func:`exact` for a source already collapsed: a whole file is collapsed only once."""
     parts = [item.get("prompt"), *(item.get("choices") or []), item.get("answer")]
     return bool(item.get("prompt")) and all(
@@ -207,18 +226,19 @@ def _key_section(source_text):
     The last heading followed by entries wins, so a stray "Answers" line between the
     questions is never mistaken for the key.
     """
+    end = len(source_text)
     for heading in reversed(list(KEY.finditer(source_text))):
-        key = answer_key(source_text[heading.end() :])
-        if key:
+        # What follows the next heading was read already, and had no entries.
+        if key := answer_key(source_text[heading.end() : end]):
             return heading.start(), key
+        end = heading.start()
     return len(source_text), {}
 
 
 def _find_choice_marks(block):
     """The A, B, C... marks of a block's choices: one per line, inline, or a mix of both."""
-    marks = defaultdict(list)
-    for mark in _CHOICE_CANDIDATE.finditer(block):
-        marks[mark.group(1)].append(mark)
+    breaks = [found.start() for found in re.finditer("\n", block)]
+    marks, apart = defaultdict(list), defaultdict(list)  # letter -> its marks, in order
 
     def before(mark):
         return block[max(0, mark.start(1) - 2) : mark.start(1)]
@@ -227,25 +247,51 @@ def _find_choice_marks(block):
         gap = before(mark)
         return gap.isspace() or gap[-1:] in ("", "\n", "\t")
 
+    def after(found, end):
+        index = bisect_left(found, end, key=lambda mark: mark.start())
+        return found[index] if index < len(found) else None
+
+    for mark in _CHOICE_CANDIDATE.finditer(block):
+        marks[mark.group(1)].append(mark)
+        if set_apart(mark):
+            apart[mark.group(1)].append(mark)
     best = []
     for start in marks["A"]:
         if not set_apart(start) and before(start)[0] not in "?:":
             continue
         run = [start]
         for letter in "BCDEFGH":
-            later = [mark for mark in marks[letter] if mark.start() >= run[-1].end()]
+            end = run[-1].end()
             # The initial in "A. J. B. Smith" never wins over a "B." that is set apart.
-            following = next(filter(set_apart, later), None) or next(
-                (m for m in later if "\n" not in block[run[-1].end() : m.start(1)]), None
-            )
+            following = after(apart[letter], end)
             if following is None:
-                break
+                following = after(marks[letter], end)
+                if following is None or bisect_left(breaks, end) != bisect_left(
+                    breaks, following.start(1)
+                ):  # none, or only on a later line, inside a sentence
+                    break
             run.append(following)
         if len(run) >= 2 and len(run) > len(best):
             best = run
             if set_apart(start):
                 break
     return best
+
+
+def _sections(body):
+    """(where each heading starts, what the text below it is): exercises under SECTION,
+    perhaps under _AMBIGUOUS_SECTION, None otherwise. An exam's own "Câu hỏi" changes nothing."""
+    found = {}
+    for kind in (_AMBIGUOUS_SECTION, SECTION, _OTHER_SECTION):
+        found.update((heading.start(), kind) for heading in kind.finditer(body))
+    starts, sections, current = sorted(found), [], None
+    for start in starts:
+        if found[start] is _OTHER_SECTION:
+            current = None
+        elif current is not SECTION:
+            current = found[start]
+        sections.append(current)
+    return starts, sections
 
 
 def extract_numbered(source_text):
@@ -258,7 +304,7 @@ def extract_numbered(source_text):
     # With "Câu 1" questions in the file, the key answers those: a bare "1." it also
     # matches is a chapter heading, not a question.
     labelled = any(not match.group(1)[0].isdigit() for match in matches)
-    strong, ambiguous = SECTION.search(body), _AMBIGUOUS_SECTION.search(body)
+    headings, sections = _sections(body)
     result = []
     for index, match in enumerate(matches):
         end = matches[index + 1].start() if index + 1 < len(matches) else len(body)
@@ -289,17 +335,13 @@ def extract_numbered(source_text):
         if answer is None:
             answer = key.get(LABEL.search(location).group().lower())
             asks = asks or (answer is not None and not labelled)
-        if (
-            match.group(1)[0].isdigit()
-            and not asks
-            and not (strong and strong.start() < match.start())
-            and not (
-                ambiguous
-                and ambiguous.start() < match.start()
-                and _EXERCISE_CUE.search(prompt)
-            )
-        ):
-            continue
+        if match.group(1)[0].isdigit() and not asks:
+            above = bisect_right(headings, match.start())
+            section = sections[above - 1] if above else None
+            if section is not SECTION and not (
+                section is _AMBIGUOUS_SECTION and _EXERCISE_CUE.search(prompt)
+            ):
+                continue
         item = {
             **classify(prompt, choices, answer),
             "prompt": prompt,
@@ -310,7 +352,7 @@ def extract_numbered(source_text):
             "quote_start": match.start(1),
             "quote_end": match.end() + len(body[match.end() : end].rstrip()),
         }
-        if prompt and _quoted(item, collapsed):
+        if prompt and quoted_in(item, collapsed):
             item["quote_hash"] = quote_hash(prompt, choices, answer)
             result.append(item)
     return result
@@ -389,79 +431,106 @@ def file_documents(db, course_id, file_names):
     return {name: document_text(texts)[0] for name, texts in pages.items()}
 
 
-def store_private(db, course_id, file_name, owner_id):
-    """Quote every numbered exercise of one file of the owner's material.
+def store_private(db, course_id, file_name, owner_id, *, leaving=(), drop_unprinted=False):
+    """Make the stored exercises of one file of the owner's material what it prints now.
 
-    Model-free and idempotent: an exercise's ID comes from its page and its words, so
-    a rerun inserts only what is new and keeps what the learner removed on review. A
-    question an older parser misread is corrected in its own row, attempts kept (#634).
+    Model-free and idempotent. A question keeps its row, and with it the learner's answers,
+    review cards and removal, when it moved to another page or is read better than before
+    (#626); a new one gets an ID from its page and its words. ``leaving`` are the IDs of
+    pages about to be deleted, whose questions move to the page that prints them now. A row
+    whose question is no longer printed goes when nothing hangs on it, or in any case with
+    ``drop_unprinted``: the learner agreed to lose that work.
     """
     owner = db.scalar(text("SELECT owner_id FROM courses WHERE id=:id"), {"id": course_id})
     if owner != owner_id:
         raise LookupError("Source not found")
-    pages = db.execute(
+    leaving = set(leaving)
+    rows = db.execute(
         text(
             "SELECT id, page, text FROM sources WHERE course_id=:course_id "
             "AND file_name=:file_name ORDER BY page"
         ),
         {"course_id": course_id, "file_name": file_name},
-    ).mappings().all()
-    items = extract_document([page["text"] for page in pages])
-    if not items:
-        return []
-
-    # (page, where the question starts) -> its row. The page's text never changes under
-    # its ID (a new upload makes new pages), so the same place is the same question.
-    stored = {}
-    lookup_stmt = text(
-        "SELECT id, source_id, quote_start, quote_hash FROM exercises "
-        "WHERE origin='user_material' AND source_id IN :ids"
-    ).bindparams(bindparam("ids", expanding=True))
-    page_ids = [page["id"] for page in pages]
-    for start in range(0, len(page_ids), 500):
-        for row in db.execute(lookup_stmt, {"ids": page_ids[start : start + 500]}):
-            stored[row.source_id, row.quote_start] = row
-    existing = {row.id for row in stored.values()}
-
-    page_hashes = {}
-    insert_rows, corrected_rows, candidates = [], [], []
-    for item in items:
+    ).mappings()
+    pages = [row for row in rows if row["id"] not in leaving]
+    hashes = {}
+    items = []
+    for item in extract_document([page["text"] for page in pages]):
         page = pages[item["page"] - 1]
-        identifier = str(uuid5(NAMESPACE_URL, page["id"] + ":" + item["quote_hash"]))
-        choices = json.dumps(item["choices"], ensure_ascii=False)
-        old = stored.get((page["id"], item["quote_start"]))
-        if old is not None and (old.quote_hash == item["quote_hash"] or identifier not in existing):
-            identifier = old.id
-            if old.quote_hash != item["quote_hash"]:
-                corrected_rows.append({**item, "id": identifier, "choices": choices})
-        candidates.append((identifier, page, item))
-        if identifier in existing:
-            continue
-        existing.add(identifier)
-        if page["id"] not in page_hashes:
-            page_hashes[page["id"]] = hashlib.sha256(page["text"].encode()).hexdigest()
-        insert_rows.append(
+        if page["id"] not in hashes:
+            hashes[page["id"]] = hashlib.sha256(page["text"].encode()).hexdigest()
+        items.append(
             {
                 **item,
-                "id": identifier,
                 "source_id": page["id"],
-                "page": page["page"],
-                "owner_id": owner_id,
-                "source_hash": page_hashes[page["id"]],
-                "choices": choices,
+                "page": page["page"],  # the stored number: a file may not start at page 1
+                "source_hash": hashes[page["id"]],
             }
         )
+    # The file's own exercises, and every quote the learner removed in the course.
+    stored, removed = [], set()
+    for row in db.execute(
+        text(
+            "SELECT e.id, e.source_id, e.page, e.quote_hash, e.source_hash, e.location, "
+            "e.prompt, e.choices, e.quote_start, e.quote_end, e.verification_status, s.file_name "
+            "FROM exercises e JOIN sources s ON s.id=e.source_id "
+            "WHERE s.course_id=:course_id AND e.owner_id=:owner_id "
+            "AND (s.file_name=:file_name OR e.verification_status='rejected') "
+            # Its own page number: the file's rows may already have their new ones.
+            "ORDER BY e.page, e.quote_start, e.id"
+        ),
+        {"course_id": course_id, "owner_id": owner_id, "file_name": file_name},
+    ).mappings():
+        if row["file_name"] == file_name:
+            stored.append({**row, "choices": json.loads(row["choices"] or "[]")})
+        if row["verification_status"] == "rejected":
+            removed.add(row["quote_hash"])
 
-    if corrected_rows:
-        db.execute(
-            text(
-                "UPDATE exercises SET type=:type, prompt=:prompt, choices=:choices, answer=:answer, "
-                "location=:location, quote_hash=:quote_hash, quote_end=:quote_end, "
-                "difficulty=:difficulty, bloom_level=:bloom_level WHERE id=:id"
-            ),
-            corrected_rows,
+    printed = once_per_page(items)
+    matched = match_quotes(stored, printed)
+    for old, new in matched.same + matched.reread:
+        printed[new]["id"] = stored[old]["id"]
+    moved = [
+        printed[new]
+        for old, new in matched.same
+        if any(stored[old][key] != printed[new][key] for key in _PLACE)
+    ]
+    if moved:
+        db.execute(text(f"UPDATE exercises SET {_assign(_PLACE)} WHERE id=:id"), moved)
+    reread = [
+        {**printed[new], "choices": json.dumps(printed[new]["choices"], ensure_ascii=False)}
+        for _, new in matched.reread
+    ]
+    if reread:
+        db.execute(text(f"UPDATE exercises SET {_assign(_PLACE + _WORDS)} WHERE id=:id"), reread)
+    changed = [*moved, *(printed[new] for _, new in matched.reread)]
+    if changed:
+        _follow(db, changed)
+    unprinted = [stored[old]["id"] for old in matched.gone]
+    if unprinted:
+        _drop(db, unprinted, owner_id, everything=drop_unprinted)
+
+    taken = {row["id"] for row in stored}
+    fresh = []
+    for index in matched.new:
+        item = printed[index]
+        # A row that was read differently before may have kept the ID these words would get.
+        name = item["source_id"] + ":" + item["quote_hash"]
+        identifier = str(uuid5(NAMESPACE_URL, name))
+        while identifier in taken:
+            name += "+"
+            identifier = str(uuid5(NAMESPACE_URL, name))
+        taken.add(identifier)
+        item["id"] = identifier
+        fresh.append(
+            {
+                **item,
+                "owner_id": owner_id,
+                "choices": json.dumps(item["choices"], ensure_ascii=False),
+                "status": "rejected" if item["quote_hash"] in removed else "verified",
+            }
         )
-    if insert_rows:
+    if fresh:
         db.execute(
             text(
                 "INSERT INTO exercises (id,origin,source_id,page,owner_id,type,prompt,choices,answer,"
@@ -469,12 +538,65 @@ def store_private(db, course_id, file_name, owner_id):
                 "bloom_level,verification_status) "
                 "VALUES (:id,'user_material',:source_id,:page,:owner_id,:type,:prompt,:choices,:answer,"
                 ":location,:quote_hash,:source_hash,:quote_start,:quote_end,'private',:difficulty,"
-                ":bloom_level,'verified')"
+                ":bloom_level,:status)"
             ),
-            insert_rows,
+            fresh,
+        )
+    ids = {(item["source_id"], item["quote_hash"]): item["id"] for item in printed}
+    return [{**item, "id": ids[item["source_id"], item["quote_hash"]]} for item in items]
+
+
+# Where a quote sits, and what it says: the columns a new version of its file may change.
+_PLACE = ("source_id", "page", "source_hash", "quote_start", "quote_end")
+_WORDS = (
+    "type", "prompt", "choices", "answer", "location", "quote_hash", "difficulty", "bloom_level",
+)
+
+
+def _assign(columns):
+    return ", ".join(f"{column}=:{column}" for column in columns)
+
+
+def _follow(db, exercises):
+    """Review items repeat their exercise's words and are shown only while both agree."""
+    lookup = text("SELECT DISTINCT exercise_id FROM items WHERE exercise_id IN :ids").bindparams(
+        bindparam("ids", expanding=True)
+    )
+    ids, reviewed = [exercise["id"] for exercise in exercises], set()
+    for start in range(0, len(ids), 500):
+        reviewed.update(db.scalars(lookup, {"ids": ids[start : start + 500]}))
+    if reviewed:
+        db.execute(
+            text(
+                "UPDATE items SET source_id=:source_id, type=:type, prompt=:prompt, "
+                "choices=:choices, answer=:answer WHERE exercise_id=:id"
+            ),
+            [
+                {
+                    **exercise,
+                    "choices": json.dumps(exercise["choices"], ensure_ascii=False),
+                    "answer": exercise["answer"] or "",
+                }
+                for exercise in exercises
+                if exercise["id"] in reviewed
+            ],
         )
 
-    return [
-        {**item, "id": identifier, "source_id": page["id"], "page": page["page"]}
-        for identifier, page, item in candidates
-    ]
+
+def _drop(db, exercise_ids, owner_id, *, everything):
+    """Delete exercises their file no longer prints; unless ``everything``, only those the
+    learner never answered, removed or put in review."""
+    unused = (
+        ""
+        if everything
+        else " AND verification_status<>'rejected'"
+        " AND NOT EXISTS (SELECT 1 FROM exercise_attempts a"
+        " WHERE a.user_id=:owner_id AND a.exercise_id=exercises.id)"
+        " AND NOT EXISTS (SELECT 1 FROM items i WHERE i.exercise_id=exercises.id)"
+    )
+    statement = text(f"DELETE FROM exercises WHERE id IN :ids{unused}").bindparams(
+        bindparam("ids", expanding=True)
+    )
+    for start in range(0, len(exercise_ids), 500):
+        ids = {"ids": exercise_ids[start : start + 500]}
+        db.execute(statement, ids if everything else {**ids, "owner_id": owner_id})
