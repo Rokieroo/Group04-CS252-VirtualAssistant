@@ -282,3 +282,15 @@ def test_unknown_email_lockout_on_sqlite_counts_and_triggers_429(app, client, cl
         row = db.get(UnknownLoginLockout, key)
         assert row.failed_attempts == 0
         assert row.locked_until == active_until
+
+
+def test_bare_alembic_ignores_the_database_in_dotenv(monkeypatch):
+    """``alembic upgrade head`` migrates only what the real environment names."""
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delitem(sys.modules, "app.db", raising=False)
+    monkeypatch.setattr(
+        "dotenv.load_dotenv",
+        lambda *_args, **_kwargs: monkeypatch.setenv("DATABASE_URL", "postgresql://shared/prod"),
+    )
+    module, _ = _load_alembic_env(monkeypatch)
+    assert module.DATABASE_URL == "sqlite:///./local.db"

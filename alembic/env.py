@@ -17,7 +17,7 @@ from sqlalchemy import create_engine, event, pool
 from sqlalchemy.engine import make_url
 
 from alembic import context
-from app.db import psycopg_url as _psycopg_url
+from app.db_url import psycopg_url as _psycopg_url
 
 config = context.config
 
