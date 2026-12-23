@@ -1,6 +1,7 @@
 """What to study today (#158): the pure plan and GET /today for three learner profiles."""
 
 import random
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -15,14 +16,14 @@ from app.planner.today import (
     today,
 )
 from app.roadmap import Edge
-from assistant.backend.models import ReviewCard, RoadmapNode
+from assistant.backend.models import ReviewCard, RoadmapNode, ScheduleEntry, Task
 
 DAY = datetime(2030, 1, 7, tzinfo=UTC)
 END = DAY + timedelta(days=1)
 
 
-def day(nodes, edges=(), reviews=(), free=((DAY, END),)):
-    return LearnerDay(DAY, END, list(nodes), list(edges), list(reviews), list(free))
+def day(nodes, edges=(), reviews=(), free=((DAY, END),), limit=None):
+    return LearnerDay(DAY, END, list(nodes), list(edges), list(reviews), list(free), limit)
 
 
 def _random_day(rng: random.Random) -> LearnerDay:
@@ -198,6 +199,63 @@ def test_time_already_past_today_does_not_count():
     assert plan.free_minutes == 30 and plan.items[0].minutes == 30
 
 
+def test_the_study_limit_caps_the_day_and_defers_the_rest():
+    """#679: free time says when, the Settings limits say how much."""
+    nodes = [
+        StudyNode("a", "A", "topic", 80, due_at=DAY + timedelta(days=1)),
+        StudyNode("b", "B", "topic", 60, due_at=DAY + timedelta(days=2)),
+        StudyNode("c", "C", "topic", 60, due_at=DAY + timedelta(days=3)),
+    ]
+    free = [(DAY + timedelta(hours=18), DAY + timedelta(hours=21))]
+    plan = today(day(nodes, free=free, limit=120), DAY)
+    assert [(item.node_id, item.minutes) for item in plan.items] == [("a", 80), ("b", 40)]
+    assert [item.node_id for item in plan.deferred] == ["c"]
+    assert plan.free_minutes == 180  # still the free time, not the limit
+
+    used_up = today(day(nodes, free=free, limit=-30), DAY)
+    assert used_up.items == [] and len(used_up.deferred) == 3
+    assert today(day(nodes, free=free, limit=500), DAY) == today(day(nodes, free=free), DAY)
+
+
+def test_sessions_already_planned_today_keep_their_minutes_under_the_limit():
+    reviews = [DueReview(f"c{i}", DAY, None) for i in range(20)]
+    first = StudyNode("a", "A", "topic", 120, planned_today=True, planned_minutes=60)
+    second = StudyNode("b", "B", "topic", 60, planned_today=True, planned_minutes=60)
+    plan = today(day([first, second], reviews=reviews, limit=130), DAY)
+    assert [(item.node_id, item.minutes) for item in plan.items] == [(None, 10), ("a", 60), ("b", 60)]
+    assert plan.deferred == []
+
+    # A short planned session counts too; without one, so little time is not worth starting.
+    short = StudyNode("a", "A", "topic", 120, planned_today=True, planned_minutes=15)
+    assert [item.minutes for item in today(day([short], limit=15), DAY).items] == [15]
+    assert today(day([first], limit=15), DAY).items == []
+
+
+def test_a_session_whose_stage_is_still_locked_uses_up_the_limit():
+    learner = day(
+        [
+            StudyNode("a", "A", "topic", 60, planned_today=True, planned_minutes=60),
+            StudyNode("b", "B", "topic", 60, planned_today=True, planned_minutes=60),
+            StudyNode("c", "C", "topic", 60),
+        ],
+        [Edge("a", "b")],
+        limit=120,
+    )
+    plan = today(learner, DAY)
+    assert [(item.node_id, item.minutes) for item in plan.items] == [("a", 60)]
+    assert [item.node_id for item in plan.deferred] == ["c"]
+
+
+def test_no_day_goes_over_its_study_limit():
+    rng = random.Random(679)
+    for _ in range(500):
+        learner = _random_day(rng)
+        limit = rng.randint(-30, 240)
+        plan = today(replace(learner, limit=limit), DAY)
+        assert plan.total_minutes <= max(0, min(limit, plan.free_minutes))
+        assert plan.free_minutes == today(learner, DAY).free_minutes
+
+
 # --- GET /today, one learner per profile ----------------------------------------------
 
 LOCAL = timedelta(hours=7)  # every learner below keeps the default Asia/Ho_Chi_Minh
@@ -345,6 +403,87 @@ def test_today_only_reads_the_learners_own_roadmaps(client, clock, headers_a, he
     plan = _today(client, headers_b)
     assert plan["items"] == [] and plan["deferred"] == []
     assert plan["free_minutes"] == 60
+
+
+def _limits(client, headers, **limits):
+    response = client.patch("/api/v1/me/learning-preferences", headers=headers, json=limits)
+    assert response.status_code == 200, response.text
+
+
+def _session(app, client, headers, now, day_offset, hour, status="planned", minutes=60,
+             actual=0, node_id=None):
+    """A calendar session ``day_offset`` days from today, of its own task or of ``node_id``."""
+    user_id = client.get("/api/v1/me", headers=headers).json()["id"]
+    starts = _local(now, 24 * day_offset + hour)
+    with app.state.database.sessions() as db:
+        task = Task(owner_id=user_id, assignee_id=user_id, title="Lab", duration_minutes=minutes,
+                    due_at=now + timedelta(days=6), roadmap_node_id=node_id)
+        db.add(task)
+        db.flush()
+        db.add(ScheduleEntry(user_id=user_id, task_id=task.id, starts_at=starts,
+                             ends_at=starts + timedelta(minutes=minutes), status=status,
+                             actual_minutes=actual))
+        db.commit()
+
+
+def _three_stages(client, email, now, windows=((17, 22),)):
+    headers = _learner(client, "Minh", email)
+    _, ids = _roadmap(client, headers, [
+        {"title": title, "week": 1, "duration_minutes": 60} for title in ("A", "B", "C")
+    ])
+    _free(client, headers, now, *windows)
+    return headers, ids
+
+
+def test_today_stays_inside_the_daily_limit(app, client, clock):
+    now = clock[0]
+    headers, _ = _three_stages(client, "daily@example.com", now)
+    assert _today(client, headers)["total_minutes"] == 180  # no limit set: as before
+    _limits(client, headers, max_daily_minutes=120)
+    plan = _today(client, headers)
+    assert (plan["total_minutes"], plan["free_minutes"], len(plan["deferred"])) == (120, 300, 1)
+
+    # Work done today counts by its real minutes, another planned session by its length.
+    _session(app, client, headers, now, 0, 7, status="completed", actual=30)
+    assert _today(client, headers)["total_minutes"] == 90
+    _session(app, client, headers, now, 0, 20, minutes=30)
+    plan = _today(client, headers)
+    assert (plan["total_minutes"], plan["free_minutes"]) == (60, 270)
+    # A missed session is no study, and other days do not count against today.
+    _session(app, client, headers, now, 0, 8, status="missed")
+    _session(app, client, headers, now, 1, 8)
+    assert _today(client, headers)["total_minutes"] == 60
+
+
+def test_today_stays_inside_what_is_left_of_the_week(app, client, clock):
+    now = clock[0] = clock[0] + timedelta(days=2)  # Wednesday
+    headers, _ = _three_stages(client, "weekly@example.com", now)
+    _limits(client, headers, weekly_hours=6)
+    assert _today(client, headers)["total_minutes"] == 180
+    # Monday 00:30 local is still Sunday in UTC, and belongs to this week.
+    _session(app, client, headers, now, -2, 0.5, status="completed", minutes=120, actual=120)
+    _session(app, client, headers, now, 4, 22)  # Sunday evening
+    # Neither the week before, the week after, nor an old session nobody checked in.
+    _session(app, client, headers, now, -3, 22, status="completed", actual=60)
+    _session(app, client, headers, now, 5, 0.5)
+    _session(app, client, headers, now, -1, 9)
+    assert _today(client, headers)["total_minutes"] == 180
+    _session(app, client, headers, now, 3, 9)
+    assert _today(client, headers)["total_minutes"] == 120
+    _session(app, client, headers, now, 1, 9, minutes=120)
+    plan = _today(client, headers)
+    assert plan["items"] == [] and len(plan["deferred"]) == 3
+
+
+def test_a_stage_the_planner_put_on_today_is_not_deferred_by_the_limit(app, client, clock):
+    now = clock[0]
+    headers, ids = _three_stages(client, "planned@example.com", now)
+    _limits(client, headers, weekly_hours=2, max_daily_minutes=60)
+    _session(app, client, headers, now, 0, 18, node_id=ids["C"])
+    _session(app, client, headers, now, 1, 18, node_id=ids["B"])
+    plan = _today(client, headers)
+    assert _studied(plan) == [ids["C"]] and plan["total_minutes"] == 60
+    assert set(_studied(plan, "deferred")) == {ids["A"], ids["B"]}
 
 
 def _due_card(app, client, headers, node_id, due_at):

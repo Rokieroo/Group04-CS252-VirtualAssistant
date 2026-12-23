@@ -14,6 +14,7 @@ from app.planner import (
     LearnerDay,
     StudyNode,
     TodayItem,
+    minutes,
     subtract,
     today,
 )
@@ -105,18 +106,26 @@ def _learner_day(
         if node_ids
         else {}
     )
-    planned = list(
+    # Weeks run from local Monday, as in the planner.
+    monday = day - timedelta(days=day.weekday())
+    week_starts = datetime.combine(monday, time.min, zone)
+    week_ends = datetime.combine(monday + timedelta(days=7), time.min, zone)
+    week = list(
         db.scalars(
             select(ScheduleEntry).where(
                 ScheduleEntry.user_id == user.id,
                 ScheduleEntry.status.in_(("planned", "completed")),
-                ScheduleEntry.starts_at < ends,
-                ScheduleEntry.ends_at > starts,
+                ScheduleEntry.starts_at < week_ends,
+                ScheduleEntry.ends_at > week_starts,
             )
         )
     )
+    planned = [entry for entry in week if entry.starts_at < ends and entry.ends_at > starts]
     study_tasks = {task.id for task in tasks.values()}
-    planned_tasks = {entry.task_id for entry in planned if entry.status == "planned"}
+    planned_tasks: dict[str, int] = defaultdict(int)
+    for entry in planned:
+        if entry.status == "planned":
+            planned_tasks[entry.task_id] += minutes(entry.starts_at, entry.ends_at)
     resolved_by_roadmap: dict[str, dict[str, int | None]] = {}
     nodes_by_roadmap: dict[str, list[RoadmapNode]] = defaultdict(list)
     for node in nodes:
@@ -160,8 +169,40 @@ def _learner_day(
                 if entry.status == "completed" or entry.task_id not in study_tasks
             ],
         ),
+        limit=_study_limit(
+            user,
+            planned,
+            # An earlier session nobody checked in counts as missed, as in the planner.
+            [e for e in week if e.status == "completed" or e.ends_at > min(starts, now)],
+            study_tasks,
+        ),
     )
     return learner, {node.id: node for node in nodes}, roadmaps
+
+
+def _study_limit(
+    user: User,
+    day: list[ScheduleEntry],
+    week: list[ScheduleEntry],
+    study_tasks: set[str],
+) -> int | None:
+    """What the Settings limits leave for today, next to work already done or planned.
+    Today's own study sessions are left out: today() places those itself."""
+    own = {e.id for e in day if e.status == "planned" and e.task_id in study_tasks}
+
+    def used(entries: list[ScheduleEntry]) -> int:
+        return sum(
+            e.actual_minutes if e.status == "completed" else minutes(e.starts_at, e.ends_at)
+            for e in entries
+            if e.id not in own
+        )
+
+    limits = []
+    if user.max_daily_minutes is not None:
+        limits.append(user.max_daily_minutes - used(day))
+    if user.weekly_hours is not None:
+        limits.append(user.weekly_hours * 60 - used(week))
+    return min(limits, default=None)
 
 
 def _current_roadmaps(db: Session, user_id: str) -> dict[str, Roadmap]:
@@ -180,7 +221,7 @@ def _study_node(
     node: RoadmapNode,
     task: Task | None,
     roadmap: Roadmap,
-    planned_tasks: set[str],
+    planned_tasks: dict[str, int],
     resolved_week: int | None = None,
     weekly_hours: int | None = None,
 ) -> StudyNode:
@@ -213,6 +254,7 @@ def _study_node(
             lead_weeks=lead_weeks(node, weekly_hours),
         ),
         planned_today=task is not None and task.id in planned_tasks,
+        planned_minutes=planned_tasks.get(task.id, 0) if task is not None else 0,
     )
 
 
