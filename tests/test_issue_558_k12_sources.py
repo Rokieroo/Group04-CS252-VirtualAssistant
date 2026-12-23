@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy.orm import object_session
 
 from app.catalog.taxonomy import tag_node
 from assistant.backend.catalog_repository import refresh_node_sources
@@ -82,13 +82,13 @@ def test_every_k12_framework_course_has_sources(shown):
     assert all(_share(shown[code], 2) >= 0.6 for code in FILLED)
 
 
-def test_k12_stages_show_only_verified_k12_sources_vietnamese_first(app, shown):
-    with app.state.database.sessions() as db:
-        levels = dict(db.execute(select(CatalogCourse.id, CatalogCourse.level)).all())
+def test_k12_stages_show_only_verified_k12_sources_vietnamese_first(shown):
     for code, topics in shown.items():
         for rows in topics.values():
             assert all(row.verification_status == "verified" for row in rows)
-            assert {levels[row.catalog_course_id] for row in rows} <= {"k12"}, code
+            # Same session as the fixture: PostgreSQL hides its uncommitted rows from any other.
+            levels = {object_session(row).get(CatalogCourse, row.catalog_course_id).level for row in rows}
+            assert levels <= {"k12"}, code
             languages = [row.lang for row in rows]
             if not code.startswith("ENG"):  # English courses are taught from English pages
                 assert set(languages) <= {"vi"}, (code, languages)
