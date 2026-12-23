@@ -180,6 +180,7 @@ class DomainThrottle:
         self.sleep = sleep
         self._next: dict[str, float] = {}
         self._sent: dict[str, deque[float]] = {}  # domain -> request times, oldest first
+        self._next_prune: float = 0.0
         self._lock = threading.Lock()
 
     def _domain(self, host: str) -> str:
@@ -194,13 +195,16 @@ class DomainThrottle:
         host_key = host.lower().rstrip(".")
         with self._lock:
             now = self.clock()
-            if len(self._next) > 4096:
+            if now >= self._next_prune and (len(self._next) > 4096 or len(self._sent) > 4096):
                 self._next = {k: v for k, v in self._next.items() if v > now}
-            if len(self._sent) > 4096:
                 cutoff = now - 3600
                 self._sent = {
                     k: dq for k, dq in self._sent.items() if dq and dq[-1] > cutoff
                 }
+                self._next_prune = now + 60.0
+            start = max(now, self._next.get(host_key, now))
+            if deadline is not None and start > deadline:
+                raise FetchError("timeout")
             if self.per_hour is not None:
                 domain = self._domain(host_key)
                 sent = self._sent.setdefault(domain, deque())
@@ -209,9 +213,6 @@ class DomainThrottle:
                 if len(sent) >= self.per_hour:
                     raise RateBudgetExceeded(domain)
                 sent.append(now)
-            start = max(now, self._next.get(host_key, now))
-            if deadline is not None and start > deadline:
-                raise FetchError("timeout")
             self._next[host_key] = start + self.interval(host_key)
         if start > now:
             self.sleep(start - now)
@@ -338,7 +339,7 @@ class SafeFetcher:
 
     def _send(self, target: httpx.URL, address: str, deadline: float) -> httpx.Response:
         if self.throttle is not None:
-            self.throttle.wait(target.raw_host.decode("ascii"))
+            self.throttle.wait(target.raw_host.decode("ascii"), deadline=deadline)
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise FetchError("timeout")
