@@ -18,10 +18,11 @@ A licensed copy on a known host (OpenStax, a university) is never asked about.
 """
 
 import re
-from html.parser import HTMLParser
+from collections.abc import Iterator
 from urllib.parse import urlsplit
 
 from app.vetting.policy import DomainPolicy
+from app.vetting.tags import tag_pattern
 
 HOST_WORDS = frozenset({
     "leak", "leaks", "leaked", "pirate", "pirated", "piracy", "warez", "crack", "cracked",
@@ -58,42 +59,28 @@ _OFFERS = [
     )
 ]
 _SENTENCE = re.compile(r"[^.!?\n]+")
+_ANCHOR = tag_pattern("/?a")
+_HREF = re.compile(r"""\bhref\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s"'>]+))""", re.IGNORECASE)
 
 
-class _LinkScanner(HTMLParser):
-    """Linear-time extractor for ``<a href="...">label</a>`` pairs (#629)."""
+def _links(html: str) -> Iterator[tuple[list[str], str]]:
+    """(link targets, raw HTML of the label) of every link on the page.
 
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self.links: list[tuple[str, str]] = []
-        self._href: str | None = None
-        self._parts: list[str] = []
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag != "a":
-            return
-        for key, value in attrs:
-            if key == "href" and value:
-                self._href = value
-                self._parts = []
-                return
-
-    def handle_data(self, data: str) -> None:
-        if self._href is not None:
-            self._parts.append(data)
-
-    def handle_endtag(self, tag: str) -> None:
-        if tag == "a" and self._href is not None:
-            self.links.append((self._href, "".join(self._parts)))
-            self._href = None
-            self._parts = []
-
-
-def _extract_links(html: str) -> list[tuple[str, str]]:
-    parser = _LinkScanner()
-    parser.feed(html)
-    parser.close()
-    return parser.links
+    A link ends at ``</a>`` or, as in a browser, where the next one starts. Every
+    ``href`` in the tag counts, ``data-href`` too: script-driven download buttons use it.
+    """
+    hrefs: list[str] = []
+    start = 0
+    for tag in _ANCHOR.finditer(html):
+        closing = tag.group().startswith("</")
+        found = [] if closing else ["".join(values) for values in _HREF.findall(tag.group())]
+        if hrefs and (found or closing):
+            yield hrefs, html[start:tag.start()]
+            hrefs = []
+        if found:
+            hrefs, start = found, tag.end()
+    if hrefs:
+        yield hrefs, html[start:]
 
 
 def _host_words(url: str) -> list[str]:
@@ -102,12 +89,13 @@ def _host_words(url: str) -> list[str]:
 
 
 def _download_hub(html: str) -> bool:
-    links = _extract_links(html)
-    downloads = [
-        href for href, label in links
-        if href.casefold().split("?")[0].endswith(FILE_EXTENSIONS) or "download" in label.casefold()
-    ]
-    return len(links) >= MIN_LINKS and len(downloads) >= DOWNLOAD_SHARE * len(links)
+    links = downloads = 0
+    for hrefs, label in _links(html):
+        links += 1
+        downloads += "download" in label.casefold() or any(
+            href.casefold().split("?")[0].endswith(FILE_EXTENSIONS) for href in hrefs
+        )
+    return links >= MIN_LINKS and downloads >= DOWNLOAD_SHARE * links
 
 
 def signs(url: str, text: str, html: str, policy: DomainPolicy) -> tuple[list[str], list[str]]:

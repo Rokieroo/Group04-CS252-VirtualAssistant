@@ -19,6 +19,7 @@ from app.ingest import PDF, InvalidDocument, extract_pages
 from app.language import detect_language
 from app.search import Candidate
 from app.vetting.fetch import FetchResult
+from app.vetting.tags import tag_pattern
 
 __all__ = [
     "Document",
@@ -32,8 +33,9 @@ __all__ = [
 
 WORDS_PER_MINUTE = 200
 _SPACE = re.compile(r"\s+")
-_HTML_LANG = re.compile(r"<html\b[^<>]{0,2000}\blang\s*=\s*[\"']?([a-z]{2,3})", re.IGNORECASE)
-_META = re.compile(r"<meta\b[^<>]{0,2000}>", re.IGNORECASE)
+_HTML = tag_pattern("html")
+_LANG = re.compile(r".*\blang\s*=\s*[\"']?([a-z]{2,3})", re.IGNORECASE | re.DOTALL)
+_META = tag_pattern("meta")
 _RATING_NAME = re.compile(r"\bname\s*=\s*[\"']?rating\b")
 _ADULT_VALUE = re.compile(r"\b(?:adult|mature|rta-5042)")
 # Title or URL words naming an adult topic, matched on folded ASCII text: an
@@ -63,6 +65,14 @@ def _is_adult(html: str) -> bool:
         _RATING_NAME.search(tag) and _ADULT_VALUE.search(tag)
         for tag in (tag.casefold() for tag in _META.findall(html))
     )
+
+
+def _declared_lang(html: str) -> str | None:
+    """The page's own ``<html lang>``; the last one wins, so an ``xml:lang`` before it does not."""
+    for tag in _HTML.finditer(html):
+        if lang := _LANG.match(tag.group()):
+            return lang.group(1).casefold()
+    return None
 
 
 def fold_ascii_words(text: str) -> str:
@@ -120,10 +130,9 @@ def read_document(candidate: Candidate, fetched: FetchResult) -> Document:
         date_extraction_params={"original_date": False, "extensive_search": True},
     )
     text = collapse(extracted.text or "") if extracted else ""
-    declared = _HTML_LANG.search(html)
     return Document(
         text,
-        declared.group(1).casefold() if declared else detect_language(text),
+        _declared_lang(html) or detect_language(text),
         published=_date(extracted.date if extracted else None),
         minutes=_minutes(text),
         adult=adult or _is_adult(html),
