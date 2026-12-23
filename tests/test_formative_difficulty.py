@@ -243,6 +243,8 @@ def test_llm_pipeline_rejects_low_quality_mcqs_and_falls_back_cleanly():
             },
         ]
     }
+    for item in payload["questions"]:
+        item["choice_explanations"] = [f"Why {choice} fits or not." for choice in item["choices"]]
     res = generate_formative_questions(
         "Sorting & Searching",
         passages,

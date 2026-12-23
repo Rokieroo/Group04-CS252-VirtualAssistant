@@ -24,6 +24,8 @@ NEGATION_TOKENS = frozenset(
         "nowhere",
         "without",
         "unable",
+        "missing",
+        "lacks",
         "fail",
         "fails",
         "failed",
@@ -96,6 +98,11 @@ STOPWORDS = frozenset(
 )
 
 
+def word_set(*lines: str) -> frozenset[str]:
+    """A closed word class written as plain lines of words."""
+    return frozenset(" ".join(lines).split())
+
+
 def normalize_for_match(text: str) -> str:
     """Normalize Unicode NFKC, typography, whitespace, and case for deterministic matching."""
     # NFKC expands PDF ligatures such as "ﬁ" -> "fi" and "ﬂ" -> "fl".
@@ -145,4 +152,5 @@ __all__ = [
     "normalize_for_match",
     "tokenize_content",
     "tokens_match",
+    "word_set",
 ]

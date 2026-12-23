@@ -19,6 +19,7 @@ from app.formative import (
     DEFAULT_QUESTION_COUNT,
     FormativeQuestion,
     SourcePassage,
+    check_tier,
     generate_formative_questions,
     is_overview_page,
     is_quote_grounded,
@@ -460,7 +461,7 @@ def _payload(node_id: str, title: str, provider: str, fallback_reason, rows) -> 
         "threshold_pct": THRESHOLD_PCT,
         "time_limit_seconds": TIME_LIMIT_SECONDS,
         "provider": provider,
-        "check_tier": "full" if provider == "llm" else "basic",
+        "check_tier": check_tier(provider, [row.level for row in rows]),
         "fallback_reason": fallback_reason,
         "questions": [_serialize_question(row) for row in rows],
     }
@@ -761,6 +762,6 @@ def generate_practice(
     _record_practice_prompts(db, user_id, node_id, [q["prompt"] for q in questions], now=now)
     return {
         "node_id": node_id, "provider": made.provider,
-        "check_tier": getattr(made, "check_tier", "full" if made.provider == "llm" else "basic"),
+        "check_tier": check_tier(made.provider, [q["level"] for q in questions]),
         "fallback_reason": made.fallback_reason, "questions": questions,
     }

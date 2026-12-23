@@ -3,6 +3,10 @@
 Usage:
     python eval/run_formative_difficulty.py --offline
     python eval/run_formative_difficulty.py --llm --json
+
+Each case has a ``split``: "original" shipped with PR #654, "dev" shaped the current rules,
+"heldout" and "fresh" were written before anyone looked at how the rules did on them and were
+used to fix general bugs only after their first run (first-run numbers are in the note).
 """
 
 from __future__ import annotations
@@ -80,26 +84,22 @@ def run_eval(*, use_llm: bool = False) -> dict:
     cases = _load_cases(DATASET)
     llm = get_client() if use_llm else None
 
-    # 1. Reasoning verification (Tier 1)
-    valid_total = valid_accepted = 0
-    defect_total = defect_accepted = 0
+    # 1. Offline question check, per split and kind of defect. "accepted" is good only for "valid".
+    checks: dict[str, Counter[str]] = {}
     accepted_questions = []
     for c in cases:
         if c["section"] != "reasoning_verify":
             continue
         passages = [SourcePassage(**p) for p in c["passages"]]
         q = verify_grounded_question(c["candidate"], passages)
-        if c["expect_accept"]:
-            valid_total += 1
-            if q is not None:
-                valid_accepted += 1
-                accepted_questions.append(q)
-        else:
-            defect_total += 1
-            if q is not None:
-                defect_accepted += 1
+        category = c.get("category") or ("valid" if c["expect_accept"] else "defect")
+        count = checks.setdefault(f"{c.get('split', 'original')}/{category}", Counter())
+        count["total"] += 1
+        count["accepted"] += q is not None
+        if c["expect_accept"] and q is not None:
+            accepted_questions.append(q)
 
-    # 2. Tier-2 audit defect rejection (wrong math & two right answers)
+    # 2. Whether a rejecting verdict is obeyed. The verdicts are canned: this does not measure a model.
     audit_defect_total = audit_defect_accepted = 0
     for c in cases:
         if c["section"] != "tier2_audit":
@@ -116,23 +116,23 @@ def run_eval(*, use_llm: bool = False) -> dict:
         if kept:
             audit_defect_accepted += 1
 
-    # 3. Short-answer grading accuracy
-    grade_by_cat: dict[str, list[bool]] = {}
-    grade_ok = grade_total = 0
+    # 3. Short-answer grading: wrong answers let through, and right answers refused
+    grades: dict[str, Counter[str]] = {}
     for c in cases:
         if c["section"] != "grading":
             continue
-        pred = grade_formative_answer(
+        passed = grade_formative_answer(
             "short_answer",
             answer_text=c["answer_text"],
             expected_answer=c["expected_answer"],
             quote=c.get("quote", ""),
             llm=llm if use_llm else None,
         )
-        ok = pred is bool(c["expect_correct"])
-        grade_total += 1
-        grade_ok += int(ok)
-        grade_by_cat.setdefault(c["category"], []).append(ok)
+        for key in (c.get("split", "original"), c["category"]):
+            count = grades.setdefault(key, Counter())
+            side = "right" if c["expect_correct"] else "wrong"
+            count[side] += 1
+            count[f"{side}_passed"] += passed
 
     # 4. Offline filler-word check + basic check_tier
     filler_total = filler_bad = 0
@@ -141,8 +141,11 @@ def run_eval(*, use_llm: bool = False) -> dict:
             continue
         filler_total += 1
         target = _extract_target_phrase(c["sentence"])
-        if target and target.casefold() in {w.casefold() for w in c["forbidden"]}:
-            filler_bad += 1
+        low = (target or "").casefold()
+        if "concepts" in c:
+            filler_bad += bool(low) and not any(word in low for word in c["concepts"])
+        else:
+            filler_bad += low in {w.casefold() for w in c["forbidden"]}
 
     offline_sets_basic = 0
     offline_sets_total = 0
@@ -213,9 +216,10 @@ def run_eval(*, use_llm: bool = False) -> dict:
     offline_level_total = max(1, sum(offline_levels.values()))
     return {
         "mode": "llm" if use_llm else "offline",
-        "reasoning_acceptance_rate": f"{valid_accepted}/{valid_total}",
-        "tier1_defect_acceptance_rate": f"{defect_accepted}/{defect_total}",
-        "tier2_audit_defect_acceptance_rate": f"{audit_defect_accepted}/{audit_defect_total}",
+        "offline_check_accepted": {
+            key: f"{count['accepted']}/{count['total']}" for key, count in sorted(checks.items())
+        },
+        "model_verdicts_ignored (canned verdicts)": f"{audit_defect_accepted}/{audit_defect_total}",
         "level_mix_shares_pct": mix_shares,
         "offline_generated_level_shares_pct": {
             lvl: round(100.0 * offline_levels.get(lvl, 0) / offline_level_total, 1)
@@ -223,9 +227,13 @@ def run_eval(*, use_llm: bool = False) -> dict:
         },
         "source_blind_80_pass_rate_pct": blind_pass_80,
         "source_blind_sets_evaluated": len(blind_scores),
-        "short_answer_grading_accuracy": f"{grade_ok}/{grade_total}",
-        "short_answer_by_category": {
-            cat: f"{sum(vals)}/{len(vals)}" for cat, vals in sorted(grade_by_cat.items())
+        "short_answers": {
+            key: ", ".join(
+                f"{side} answers passed {count[f'{side}_passed']}/{count[side]}"
+                for side in ("wrong", "right")
+                if count[side]
+            )
+            for key, count in grades.items()
         },
         "offline_filler_blank_rate": f"{filler_bad}/{filler_total}",
         "offline_sets_marked_basic": f"{offline_sets_basic}/{offline_sets_total}",
@@ -248,7 +256,12 @@ def main() -> int:
     for key, value in report.items():
         if key == "mode":
             continue
-        print(f"- {key}: {value}")
+        if isinstance(value, dict):
+            print(f"- {key}:")
+            for name, entry in value.items():
+                print(f"    {name}: {entry}")
+        else:
+            print(f"- {key}: {value}")
     return 0
 
 

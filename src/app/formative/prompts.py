@@ -205,7 +205,7 @@ _LINE_PART = re.compile(r".{1,200}(?:\s|$)|.{1,200}")
 
 
 def select_topic_excerpt(text: str, topic_title: str, *, max_chars: int = 1200) -> str:
-    """Return a verbatim slice of ``text`` centered on lines most relevant to ``topic_title`` (#634).
+    """Return the verbatim slice of ``text`` that says most about ``topic_title`` (#634).
 
     Never alters text, so every quote copied from the returned excerpt remains verbatim
     in the original page text (ADR 004).
@@ -228,15 +228,29 @@ def select_topic_excerpt(text: str, topic_title: str, *, max_chars: int = 1200) 
         else 0
         for _, _, seg in lines
     ]
-    if max(scores, default=0) <= 0:
+    best = max(scores)
+    if best <= 0:
         cut = raw.rfind("\n", 0, max_chars + 1)
         if cut >= max_chars - 200:
             return raw[:cut].rstrip()
         return raw[:max_chars]
 
-    # Pick the single best line anchor, then expand outward with adjacent lines up to max_chars.
-    best_idx = max(range(len(lines)), key=lambda i: (scores[i], -i))
-    lo = hi = best_idx
+    # Slide a window of max_chars over the lines and keep the one with the highest total, so a
+    # section beats a contents line; on a tie the later one, as contents come first. Lines with
+    # half the best score or less do not count: many "sắp xếp" must not outweigh "ngăn xếp".
+    scores = [score if score * 2 > best else 0 for score in scores]
+    start = total = top = lo = hi = 0
+    for end, score in enumerate(scores):
+        total += score
+        while start < end and lines[end][1] - lines[start][0] > max_chars:
+            total -= scores[start]
+            start += 1
+        if score and total >= top:
+            top, lo, hi = total, start, end
+    while not scores[lo]:
+        lo += 1
+
+    # Add the lines around that section up to max_chars.
     while True:
         expanded = False
         if hi + 1 < len(lines) and (lines[hi + 1][1] - lines[lo][0]) <= max_chars:

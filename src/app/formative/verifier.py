@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import ast
 import json
-import math
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from operator import add, mul, sub, truediv
 from typing import Protocol
 
-from app.formative.text import normalize_for_match, tokenize_content
+from app.formative.claims import parse_claim, share_known, shared_units
+from app.formative.text import normalize_for_match
 from app.llm import LLMClient, can_invoke_llm, is_live_client
 from app.llm.blocks import BLOCKS
 
@@ -31,62 +33,6 @@ _LEVEL_ALIASES: dict[str, str] = {
     "create": "analyze",
 }
 
-_REASONING_BRIDGE_TOKENS = frozenset(
-    {
-        "log",
-        "log2",
-        "logarithm",
-        "logarithmic",
-        "half",
-        "halves",
-        "halving",
-        "discard",
-        "discards",
-        "discarded",
-        "eliminate",
-        "eliminates",
-        "sorted",
-        "unsorted",
-        "order",
-        "ordered",
-        "comparison",
-        "comparisons",
-        "step",
-        "steps",
-        "iteration",
-        "iterations",
-        "worst",
-        "space",
-        "miss",
-        "misses",
-        "wrong",
-        "skip",
-        "skips",
-        "fail",
-        "fails",
-        "because",
-        "therefore",
-        "since",
-        "divide",
-        "divides",
-        "divided",
-        "chia",
-        "giảm",
-        "nửa",
-        "sắp",
-        "xếp",
-        "bước",
-        "loại",
-        "bỏ",
-        "sai",
-        "sót",
-        "nên",
-        "vì",
-        "do",
-    }
-)
-
-_NUMBER_RE = re.compile(r"^[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?$")
 _CHOICE_KINDS = frozenset({"multiple_choice", "true_false"})
 
 
@@ -242,8 +188,11 @@ def select_balanced_questions(
     mix: LevelMix,
     *,
     mode: str = "mcq",
+    fill_to: int | None = None,
 ) -> list:
-    """Select up to ``count`` questions respecting ``mix`` (and kind diversity in mixed mode)."""
+    """Select up to ``count`` questions respecting ``mix`` (and kind diversity in mixed mode).
+
+    Recall questions beyond the mix only fill the set up to ``fill_to`` (default ``count``)."""
     if count <= 0 or not candidates:
         return []
     indexed = list(enumerate(candidates))
@@ -297,108 +246,166 @@ def select_balanced_questions(
     # 3. Allow recall up to mix.max_recall.
     _pick_from(by_level["recall"], min(mix.max_recall, count - len(selected)))
 
-    # 4. Last resort (thin sources): fill any remaining slots so we don't drop below count unnecessarily.
-    if len(selected) < count:
-        leftover = [(idx, q) for idx, q in indexed if idx not in used_indices]
-        _pick_from(leftover, count - len(selected))
+    # 4. Last resort: recall beyond the mix, so a thin source still gets a set.
+    leftover = [(idx, q) for idx, q in indexed if idx not in used_indices]
+    _pick_from(leftover, (count if fill_to is None else fill_to) - len(selected))
 
     selected.sort(key=lambda item: item[0])
     return [q for _, q in selected]
 
 
-def _extract_explanation_terms(text: str) -> set[str]:
-    low = normalize_for_match(text)
-    terms = tokenize_content(text)
-    # Add short math/reasoning tokens (e.g. "log", "o(log", "2^20") that tokenize_content drops if < 2 chars.
-    for match in re.findall(r"log2?|o\([^)]{1,16}\)|theta\([^)]{1,16}\)|omega\([^)]{1,16}\)|\d[\d,.]*", low):
-        cleaned = match.strip()
-        if cleaned:
-            terms.add(cleaned)
-    return terms
+def _number(text: str) -> float | None:
+    """The value of "1,000,000", "9,8", "0.5", "1/2" or "50%"; None for anything else."""
+    text = text.strip().rstrip(".,")
+    if text.endswith("%"):
+        value = _number(text[:-1])
+        return None if value is None else value / 100
+    if "/" in text:
+        top, _, bottom = text.partition("/")
+        a, b = _number(top), _number(bottom)
+        return a / b if a is not None and b else None
+    if re.fullmatch(r"[+-]?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?", text):
+        text = text.replace(",", "")
+    return float(text.replace(",", ".")) if re.fullmatch(r"[+-]?\d+(?:[.,]\d+)?", text) else None
 
 
-def _has_math_derivation_link(choice: str, explanation: str) -> bool:
-    norm_choice = normalize_for_match(choice)
-    norm_exp = normalize_for_match(explanation)
-    if norm_choice and norm_choice in norm_exp:
-        return True
-    choice_terms = _extract_explanation_terms(choice)
-    exp_terms = _extract_explanation_terms(explanation)
-    if not choice_terms or not exp_terms:
+_OPERATORS = {ast.Add: add, ast.Sub: sub, ast.Mult: mul, ast.Div: truediv, ast.Pow: pow}
+# "2^6 - 2 = 62" or "9,8 x 3 = 29,4": plain numbers only, not the tail of "x^2 + 3 - 1 = 5".
+_EQUATION_RE = re.compile(
+    r"(?P<left>[(\d][\d\s.,+\-*/^×÷·()]*[)\d])\s*(?P<sign>=|≈)\s*(?P<right>-?\d+(?:[.,]\d+)*)"
+)
+
+
+def _evaluate(node: ast.AST) -> float:
+    if isinstance(node, ast.Constant):
+        return float(node.value)
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        return -_evaluate(node.operand)
+    if isinstance(node, ast.BinOp) and type(node.op) in _OPERATORS:
+        left, right = _evaluate(node.left), _evaluate(node.right)
+        if isinstance(node.op, ast.Pow) and abs(right) > 64:
+            raise ValueError("exponent too large")
+        return _OPERATORS[type(node.op)](left, right)
+    raise ValueError("not plain arithmetic")
+
+
+def _reaches_by_wrong_sum(explanation: str, answer: float) -> bool:
+    """True when the explanation gets ``answer`` from a sum that does not hold ("10 / 2 = 20").
+
+    Sums that lead elsewhere are ignored: an item about a wrong step has to quote one."""
+    clean = normalize_for_match(explanation)
+    if "xor" in clean:
         return False
-    overlap = choice_terms & exp_terms
-    if len(overlap) >= 2:
-        return True
-    # Short worked-out answers like "20", "O(log n)", or "4" need at least 1 exact term match in explanation.
-    if len(choice_terms) <= 2 and overlap:
-        return True
-    # Bare number inside choice (e.g. "about 20 comparisons") matched inside explanation.
-    choice_nums = {
-        m.replace(",", "")
-        for m in re.findall(r"\d+(?:,\d{3})*(?:\.\d+)?", norm_choice)
-    }
-    exp_nums = {
-        m.replace(",", "")
-        for m in re.findall(r"\d+(?:,\d{3})*(?:\.\d+)?", norm_exp)
-    }
-    return bool(choice_nums and (choice_nums & exp_nums))
+    for match in _EQUATION_RE.finditer(clean):
+        left, right = match["left"], _number(match["right"])
+        if right != answer or not re.search(r"\d\s*\)?\s*[+\-*/^×÷·]", left):
+            continue
+        if re.search(r"(?:[\w.,)]|[+\-*/^×÷·(]\s*)$", clean[: match.start()]):
+            continue  # only the end of a longer expression was read
+        if re.fullmatch(r"[01\D]*[01]{2}[01\D]*", left):
+            continue  # may be binary
+        python = re.sub(r"\d+(?:[.,]\d+)*", lambda m: str(_number(m.group())), left)
+        for symbol, operator in (("^", "**"), ("×", "*"), ("·", "*"), ("÷", "/")):
+            python = python.replace(symbol, operator)
+        try:
+            value = _evaluate(ast.parse(python.strip(), mode="eval").body)
+        except (SyntaxError, TypeError, ValueError, ArithmeticError):
+            continue
+        allowed = max((0.1 if match["sign"] == "≈" else 0.02) * abs(value), 0.01)
+        if "/" in python:
+            allowed = max(allowed, 0.999)  # integer division
+        readings = [right]
+        if re.fullmatch(r"-?\d+,\d+", match["right"]):
+            readings.append(float(match["right"].replace(",", ".")))  # "3,143" as a Vietnamese decimal
+        if all(abs(value - reading) > allowed for reading in readings):
+            return True
+    return False
 
 
-def is_reasoning_grounded(
-    prompt: str,
-    choice: str,
-    explanation: str,
-    quote: str,
-    passage_text: str,
-    *,
-    direct_grounded_fn: Callable[[str, str, str], bool],
+_MARKED_RIGHT_RE = re.compile(r"(?:correct|đúng|chính xác)\s*(?:[:.,;!-]|because|since|vì)", re.IGNORECASE)
+
+
+def _leading_number(text: str) -> float | None:
+    match = re.match(r"-?\d+(?:[.,]\d+)*(?:/\d+|%)?", text.strip())
+    return _number(match.group()) if match else None
+
+
+def key_disagrees_with_explanation(
+    choices: Sequence[str], correct_index: int, explanation: str, choice_explanations: Sequence[str]
 ) -> bool:
-    """Tier-1 deterministic check allowing worked-out apply/analyze answers backed by a quote."""
-    if direct_grounded_fn(choice, quote, passage_text):
+    """True when the item's own explanation ends on another choice, or on wrong arithmetic."""
+    marked = {i for i, text in enumerate(choice_explanations) if _MARKED_RIGHT_RE.match(text.strip())}
+    if marked and correct_index not in marked:
         return True
-    clean_exp = (explanation or "").strip()
-    if len(clean_exp) < 20:
+    values = [_leading_number(choice) for choice in choices]
+    keyed = values[correct_index]
+    if keyed is None:
         return False
-    exp_tokens = tokenize_content(clean_exp)
-    quote_tokens = tokenize_content(quote)
-    passage_tokens = tokenize_content(passage_text)
-    prompt_tokens = tokenize_content(prompt)
+    results = re.findall(
+        r"(?:\^\s*(\d+)\s*)?[=≈]\s*(-?\d+(?:[.,]\d+)*)", normalize_for_match(explanation)
+    )
+    if results:
+        exponent, result = map(_number, results[-1])
+        # "4 levels, since 2^4 = 16" checks the answer rather than reaching 16.
+        if result != keyed and exponent != keyed and result in values:
+            return True
+    return _reaches_by_wrong_sum(explanation, keyed)
 
-    # Prompt must anchor to the quoted text or passage.
-    if not (prompt_tokens & (quote_tokens | passage_tokens)):
+
+def is_reasoning_grounded(prompt: str, answer: str, explanation: str, quote: str, passage_text: str) -> bool:
+    """Accept an answer worked out from the quote when the explanation ties the two together.
+
+    The quote gives the rule, so the answer's words need not be in it. This only checks that
+    the reasoning is present and touches both ends; ``verify_questions_with_llm`` judges it."""
+    if len(explanation.strip()) < 20:
         return False
-
-    # Explanation must explicitly connect back to the cited quote.
-    shared_quote = exp_tokens & quote_tokens
-    has_bridge = bool(exp_tokens & _REASONING_BRIDGE_TOKENS)
-    if len(shared_quote) < 2 and not (len(shared_quote) >= 1 and has_bridge):
+    if not shared_units(prompt, passage_text) and not shared_units(prompt, explanation):
         return False
+    if len(shared_units(explanation, quote)) < (1 if "=" in explanation else 2):
+        return False
+    stated = parse_claim(answer)
+    if stated.numbers:
+        return stated.numbers <= parse_claim(explanation).numbers
+    if not stated.units:  # a bare symbol such as "D"
+        return re.search(rf"(?<!\w){re.escape(answer)}(?!\w)", explanation) is not None
+    return len(shared_units(answer, explanation)) >= min(2, len(set(stated.units)))
 
-    # Explanation must justify the keyed choice (worked-out number, complexity, or consequence).
-    return _has_math_derivation_link(choice, clean_exp)
+
+def copies_the_source(prompt: str, answer: str, quote: str, passage_text: str) -> bool:
+    """True when the answer stands in the quote and the question adds no situation of its own,
+    so it only asks the learner to remember the text whatever level the model claimed."""
+    return (
+        normalize_for_match(answer) in normalize_for_match(quote)
+        and share_known(prompt, passage_text) >= 0.6
+    )
 
 
 def has_duplicate_or_equivalent_choices(choices: Sequence[str]) -> bool:
     """Return True when two choices normalize identically or represent the exact same number."""
-    seen_norm: set[str] = set()
-    seen_nums: set[float] = set()
+    seen: set[str | float] = set()
     for raw in choices:
         norm = normalize_for_match(raw).strip(" .,;:!?\"'()")
-        if not norm:
+        value = _number(norm)
+        key = norm if value is None else round(value, 9)
+        if not norm or key in seen:
             return True
-        if norm in seen_norm:
-            return True
-        seen_norm.add(norm)
-        if _NUMBER_RE.match(norm):
-            try:
-                val = float(norm.replace(",", ""))
-            except ValueError:
-                val = None
-            if val is not None and math.isfinite(val):
-                if any(abs(val - prev) <= 1e-9 for prev in seen_nums):
-                    return True
-                seen_nums.add(val)
+        seen.add(key)
     return False
+
+
+def needs_harder_questions(questions: Sequence, mix: LevelMix) -> bool:
+    """True when ``questions`` cannot fill ``mix``: too few of the harder levels."""
+    levels = [q.level for q in questions]
+    return (
+        len(levels) - levels.count("recall") < mix.min_higher
+        or levels.count("analyze") < mix.min_analyze
+    )
+
+
+def check_tier(provider: str, levels: Sequence[str]) -> str:
+    """"full" only for a model-written set with at least two questions beyond recall."""
+    harder = sum(normalize_question_level(level) != "recall" for level in levels)
+    return "full" if provider == "llm" and harder >= 2 else "basic"
 
 
 def _build_verification_prompt(
@@ -543,8 +550,12 @@ __all__ = [
     "VERIFICATION_JSON_SCHEMA",
     "VERIFICATION_SYSTEM_PROMPT",
     "LevelMix",
+    "check_tier",
+    "copies_the_source",
     "has_duplicate_or_equivalent_choices",
     "is_reasoning_grounded",
+    "key_disagrees_with_explanation",
+    "needs_harder_questions",
     "normalize_question_level",
     "select_balanced_questions",
     "select_difficulty_profile",
