@@ -107,7 +107,7 @@ export function AuthScreen({
                   aria-invalid={!!errors.parentalConsent}
                   aria-describedby={errors.parentalConsent ? "parentalConsent-error" : undefined}
                 />
-                <span>My parent or guardian agrees to me using Pathly (required under 18).</span>
+                <span>My parent or guardian agrees to me using Pathly (required if you turn 18 this year or are younger).</span>
                 {errors.parentalConsent && (
                   <span id="parentalConsent-error" className="auth-error">
                     {errors.parentalConsent}

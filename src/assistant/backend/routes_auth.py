@@ -193,9 +193,11 @@ def issue_session(db, user, request):
 async def register(data: Register, request: Request):
     now = request.app.state.now()
     # We store only birth_year, so anyone turning 18 this calendar year may still be 17 (#628).
-    is_under_18 = now.year - data.birth_year <= 18
-    if is_under_18 and not data.parental_consent:
-        raise HTTPException(422, "Parental consent is required for learners under 18")
+    may_be_minor = now.year - data.birth_year <= 18
+    if may_be_minor and not data.parental_consent:
+        raise HTTPException(
+            422, "Parental consent is required if you turn 18 this year or are younger"
+        )
 
     # Run Argon2id off the event loop and before checking out a DB connection (#233).
     password_hash = await hash_password_async(data.password)
