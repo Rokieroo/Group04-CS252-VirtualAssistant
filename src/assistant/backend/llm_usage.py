@@ -31,6 +31,7 @@ FEATURES = (
     "program_prereqs",
     "source_upload",
     "map_materials",
+    "assessment_grade",
 )
 
 

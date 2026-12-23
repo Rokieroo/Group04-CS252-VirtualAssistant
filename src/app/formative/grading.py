@@ -315,6 +315,12 @@ def _judge_short_answer_with_llm(
     return False
 
 
+def needs_model_grading(answer_text: str, expected_answer: str, quote: str = "") -> bool:
+    """True when the offline rules neither accept nor rule out a short answer, so
+    ``grade_formative_answer`` would ask a live model."""
+    return _deterministic_short_answer_match(answer_text, expected_answer, quote) == (False, False)
+
+
 def grade_formative_answer(
     kind: str,
     *,
@@ -362,4 +368,5 @@ __all__ = [
     "SHORT_ANSWER_JUDGE_SCHEMA",
     "SHORT_ANSWER_JUDGE_SYSTEM",
     "grade_formative_answer",
+    "needs_model_grading",
 ]

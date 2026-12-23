@@ -33,6 +33,8 @@ from .program_repository import (
 from .rate_limit import (
     ASSESSMENT_GEN_PER_DAY,
     ASSESSMENT_GEN_PER_MINUTE,
+    ASSESSMENT_GRADE_PER_DAY,
+    ASSESSMENT_GRADE_PER_MINUTE,
     PRACTICE_PER_DAY,
     PRACTICE_PER_MINUTE,
     PROGRAM_IMPORT_PER_DAY,
@@ -299,16 +301,38 @@ def post_stage_assessment_submit(
 ):
     """Grade stage quiz (>= 80%), update FSRS & gating states, unlock dependents."""
     node, roadmap, course = _owned_node_context(db, node_id, user.id)
-    return submit_stage_assessment(
-        db,
-        node,
-        roadmap,
-        course,
-        user,
-        [item.model_dump() for item in data.answers],
-        request.app.state.now(),
-        llm=llm,
-    )
+    now = request.app.state.now()
+
+    def _allow_model(calls: int) -> bool:
+        try:
+            enforce_rate_limit(
+                db,
+                user.id,
+                "assessment_grade",
+                per_minute=ASSESSMENT_GRADE_PER_MINUTE,
+                per_day=ASSESSMENT_GRADE_PER_DAY,
+                detail="Assessment grading rate limit reached",
+                now=now,
+                units=calls,
+            )
+        except HTTPException as exc:
+            if exc.status_code != 429:
+                raise
+            return False  # grade offline: a finished test must not be lost (#625)
+        return True
+
+    with track_llm_usage(db, "assessment_grade", now, keep_empty=False):
+        return submit_stage_assessment(
+            db,
+            node,
+            roadmap,
+            course,
+            user,
+            [item.model_dump() for item in data.answers],
+            now,
+            llm=llm,
+            allow_model=_allow_model,
+        )
 
 
 @router.get("/library", response_model=LibraryOut, tags=["Library"])
