@@ -5,7 +5,8 @@ from io import BytesIO
 import docx
 import pytest
 from conftest import make_pdf, register
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
+from sqlalchemy.dialects import postgresql
 
 from app.catalog.requote import match_pages, match_quotes
 from assistant.backend.catalog_models import (
@@ -219,6 +220,22 @@ def test_a_course_deleted_while_its_file_is_read_is_not_found(app, client, heade
     monkeypatch.setattr("assistant.backend.routes_courses.can_invoke_llm", lambda _llm: True)
     monkeypatch.setattr("assistant.backend.routes_courses.read_visuals_with_status", slow)
     assert upload(client, headers, course, make_pdf("Notes"), name="a.pdf").status_code == 404
+
+
+def test_an_upload_locks_its_course_against_another_upload(app, client, headers, stage):
+    locks = []
+
+    def track(state):
+        if state.is_select:
+            sql = " ".join(str(state.statement.compile(dialect=postgresql.dialect())).split())
+            if sql.startswith("SELECT courses.id FROM courses") and " FOR " in sql:
+                locks.append(sql.partition(" FOR ")[2])
+
+    event.listen(app.state.database.sessions, "do_orm_execute", track)
+    assert upload(client, headers, stage[0], document(*EXAM)).status_code == 201
+
+    # A shared lock lets two uploads in; FOR UPDATE also stops rows that refer to the course.
+    assert locks == ["NO KEY UPDATE"]
 
 
 def test_a_stage_that_loses_the_file_is_named(app, client, headers, stage, milestone_roadmap):

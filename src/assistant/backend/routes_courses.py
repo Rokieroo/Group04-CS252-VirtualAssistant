@@ -315,6 +315,7 @@ def upload_source(
     try:
         # One upload at a time per course: the plan holds until it is stored. The learner
         # may also have worked on the old version while the model was reading the new one.
+        # FOR NO KEY UPDATE: rows that only refer to the course can still be added.
         row = select(Course.id).where(Course.id == course_id).with_for_update(key_share=True)
         if db.scalar(row) is None:
             raise HTTPException(404, "Course not found")  # deleted in the meantime
