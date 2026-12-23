@@ -354,7 +354,10 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             origin="ai_formative",
             source_ref="Wikipedia, \"Bayes' theorem\"",
             source_page=1,
-            quote="Independently of Bayes, Pierre-Simon Laplace used conditional probability to formulate the relation of an updated posterior probability from a prior probability, given evidence.",
+            quote=(
+                "In other words, the posterior is proportional to the prior times the "
+                "likelihood."
+            ),
             public_quote="In probability theory, Bayes' theorem (alternatively Bayes' law or Bayes' rule), named after Thomas Bayes",
             source_provider="wikipedia",
             quote_kind="verbatim",
@@ -816,7 +819,11 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_ref="Wikipedia, \"Thread (computing)\"",
             source_page=1,
             quote="In particular, the threads of a process share its executable code and the values of its dynamically allocated variables and non-thread-local global variables at any given time.",
-            public_quote="The multiple threads of a given process may be executed concurrently (via multithreading capabilities), sharing resources such as memory, while different processes do not share these resources.",
+            public_quote=(
+                "In computer science, a thread of execution is the smallest sequence of "
+                "programmed instructions that can be managed independently by a scheduler, "
+                "which is typically a part of the operating system."
+            ),
             source_provider="wikipedia",
             quote_kind="verbatim",
             explanation="Các thread cùng process chia sẻ code, heap, biến toàn cục và file đang mở nhưng có stack/register riêng.",
