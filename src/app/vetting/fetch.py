@@ -28,6 +28,7 @@ import httpx
 import truststore
 
 from app.vetting.policy import DomainPolicy, DomainTier, default_policy
+from app.vetting.tags import tag_pattern
 
 __all__ = [
     "DomainThrottle",
@@ -54,7 +55,8 @@ ROBOTS_CACHE_SIZE = 4096
 _SCHEMES = ("http", "https")
 _REDIRECTS = {301, 302, 303, 307, 308}
 _AUTH_STATUSES = {401, 402, 403}
-_PASSWORD_INPUT = re.compile(r"<input\b[^>]*\btype\s*=\s*[\"']?password\b", re.IGNORECASE)
+_INPUT = tag_pattern("input")
+_PASSWORD_TYPE = re.compile(r"\btype\s*=\s*[\"']?password\b", re.IGNORECASE)
 _LOGIN_PATH = re.compile(
     r"/(?:log-?in|sign-?in|dang-?nhap|auth|sso)\b", re.IGNORECASE
 )
@@ -409,7 +411,9 @@ class SafeFetcher:
             return "known_domain"
         if final != requested and _LOGIN_PATH.search(final.path):
             return "login_redirect"
-        if "html" in result.content_type.casefold() and _PASSWORD_INPUT.search(result.text):
+        if "html" in result.content_type.casefold() and any(
+            _PASSWORD_TYPE.search(tag.group()) for tag in _INPUT.finditer(result.text)
+        ):
             return "login_form"
         return None
 
