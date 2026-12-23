@@ -1,0 +1,10 @@
+BÀI TẬP ÔN TẬP
+Câu 1:Tính giá trị của 6 * 7.
+A. 36 B. 42 C. 48 D. 54
+Bài 2.Tìm x biết 2x + 4 = 10.
+Câu 3)Cho biết độ phức tạp của tìm kiếm tuyến tính trên mảng n phần tử.
+Bài 4/Giải thích sự khác nhau giữa ngăn xếp và hàng đợi.
+ĐÁP ÁN
+Câu 1:B
+Bài 2. 3
+Câu 3:O(n)

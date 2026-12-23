@@ -50,6 +50,7 @@ from .models import (
     Course,
     LearningOutcome,
     NodeResource,
+    PersonalSource,
     Resource,
     Roadmap,
     RoadmapNode,
@@ -457,6 +458,14 @@ def nodes_sources(
         Source.course_id.in_(course_ids),
         NodeMaterial.confidence >= 0.6,
     )
+    marked = {
+        tuple(row)
+        for row in db.execute(
+            select(PersonalSource.node_id, PersonalSource.source_key).where(
+                PersonalSource.node_id.in_(identifiers)
+            )
+        )
+    }
     materials = defaultdict(dict)  # node -> file name -> one item for all its pages
     for node_id, source_course_id, source_id, file_name, page in db.execute(
         # Page text stays in the database: only the citation is needed here.
@@ -493,6 +502,9 @@ def nodes_sources(
             },
         )
         item["pages"].append(page)
+        # A pin, hide or note names the page that came first then; others may precede it now.
+        if (node_id, source_id) in marked and (node_id, item["id"]) not in marked:
+            item["id"] = item["source_id"] = source_id
     covered_subjects = defaultdict(set)  # what the learner's own pages already teach
     for node_id, source_course_id, subject_id in db.execute(
         select(NodeMaterial.node_id, Source.course_id, SourceSubject.subject_id)

@@ -19,6 +19,12 @@ Branch: `ai-thinh/634-reliable-file-practice`
 - **Low-text + large-image PDF OCR (`src/app/ingest/pdf.py`):** Pages whose text layer is only page-number furniture or `< 40` meaningful chars alongside a large embedded image (`>= 200x200` and `>= 80,000 px^2`) are sent to OCR. If OCR yields nothing and there is no meaningful text, the page returns `""` so it is reported in `unreadable_pages`.
 - **Topic-relevant excerpts (`src/app/formative/prompts.py`):** `select_topic_excerpt` selects a contiguous verbatim slice (up to `1200` chars) anchored on lines with the highest bilingual overlap with `topic_title`, replacing blind `p.text[:900]` truncation.
 
+## Follow-up (2026-12-23, #626 and #634)
+- **Exercises are quoted when a file is uploaded**, not only by the mapping job. Uploading the file again updates its rows, so answers, removed quotes and stage links stay (`src/app/catalog/requote.py`, `src/assistant/backend/source_repository.py`).
+- **Answer keys written `1/ 15` or `Q1: B` are read as answers.** They used to replace the questions. `D. 4 Đáp án: B` no longer shows the answer inside option D, and a right choice is marked right when the key continues with a reason ("B", then "Giải thích: ...").
+- **A numbered list under "Tài liệu tham khảo", "Mục lục" or a similar heading is not a list of exercises.**
+- **Pictures are read on slides and in Word files too** (`src/app/ingest/pictures.py`), for at most 120 s per upload. A page with a short title and a big picture nobody could read is listed in `unreadable_pages`.
+
 ## Vercel Deployment Constraints (Checked 2026-12-23)
 - **No `vercel.json` is present** at repository root or `ui/` on this branch (PR `#622` tracks the background worker setup).
 - **OCR availability:** Serverless deployments (including Vercel Python functions) typically do **not** include the `tesseract` binary or `vie` traineddata. When Tesseract is missing, `app.ingest.ocr.ocr` logs a warning once and returns `""`, and affected pages now surface explicitly via `warning="unreadable_pages"` / `"scanned_pdf"` and `unreadable_pages` instead of silently appearing processed with no warning.

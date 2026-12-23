@@ -585,13 +585,12 @@ function MyMaterials({
           msgs.push(L("Choose a replacement with the same file format.", "Hãy chọn tệp thay thế cùng định dạng."));
           continue;
         }
-        if (!replace && inv.files.some((f) => backendFileName(f.name) === key) && !window.confirm(L(`Replace ${key} and its extracted exercises?`, `Thay ${key} và các bài tập đã trích xuất?`))) continue;
         sent = true;
         try {
           const effectiveKind = matKind || toApiMaterialKind(guessKind(name));
           const res = await uploadMaterial(id, file, name, effectiveKind);
           rememberJob(path, key, res.mapping_job_id);
-          toast(L("Uploaded. Pathly is indexing it page by page.", "Đã tải lên. Pathly đang lập chỉ mục từng trang."));
+          toast(res.unchanged ? labels.unchanged(key) : L("Uploaded. Pathly is indexing it page by page.", "Đã tải lên. Pathly đang lập chỉ mục từng trang."));
           const bad = unreadablePages(res);
           if (bad) msgs.push(unreadableNote({ [res.file_name || key]: bad }, labels));
         } catch (e) {

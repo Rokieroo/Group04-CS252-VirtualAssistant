@@ -41,32 +41,42 @@ export function MyFiles({ nodeId, version = 0, onChanged, onCount }: { nodeId: s
   const [over, setOver] = useState(false);
   // Per stage: StageView is keyed by the node, so another stage starts with an empty list.
   const [unreadable, setUnreadable] = useState<Record<string, number[]>>({});
+  /** The file is gone, or its new version can be read: an earlier warning no longer holds. */
+  const forgetUnreadable = (name: string) => setUnreadable(({ [name]: _forgotten, ...rest }) => rest);
 
   const add = async (files: File[]) => {
     if (!files.length || !course) return;
-    let done = 0;
+    let added = 0;
+    const same: string[] = [];
     const unreadableNow: Record<string, number[]> = {};
     for (const f of files) {
       setBusy(f.name);
       try {
-        if (mode === "preview") setPreviewFiles(nodeId, [...previewFiles(nodeId).filter((n) => n !== f.name), f.name]);
-        else {
+        if (mode === "preview") {
+          setPreviewFiles(nodeId, [...previewFiles(nodeId).filter((n) => n !== f.name), f.name]);
+          added++;
+        } else {
           // The server sanitises the file name; its pages are stored under the name it returns.
           const up = await uploadSource(course.title, f, course.id);
           const name = up.file_name || f.name;
-          await attachUpload(course.id, nodeId, name);
+          // The same file again keeps the pages of it that this stage has (#626).
+          if (up.unchanged && data?.some((x) => x.file_name === name && x.status === "attached")) same.push(name);
+          else {
+            await attachUpload(course.id, nodeId, name);
+            added++;
+          }
           const bad = unreadablePages(up);
           if (bad) unreadableNow[name] = bad;
+          else forgetUnreadable(name);
         }
-        done++;
       } catch (e) {
         toast(formatUploadError(e, f.name, L));
       }
     }
     setBusy(null);
     setUnreadable((prev) => ({ ...prev, ...unreadableNow }));
-    if (done) {
-      toast(unreadableNote(unreadableNow, L) || L.added(done));
+    if (added || same.length) {
+      toast(unreadableNote(unreadableNow, L) || (added ? L.added(added) : L.unchanged(same.join(", "))));
       reload();
       onChanged?.();
     }
@@ -76,13 +86,7 @@ export function MyFiles({ nodeId, version = 0, onChanged, onCount }: { nodeId: s
     try {
       if (mode === "preview" && previewFiles(nodeId).includes(file.file_name)) setPreviewFiles(nodeId, previewFiles(nodeId).filter((n) => n !== file.file_name));
       else await decideMaterial(nodeId, file, attached);
-      if (!attached) {
-        setUnreadable((prev) => {
-          const next = { ...prev };
-          delete next[file.file_name];
-          return next;
-        });
-      }
+      if (!attached) forgetUnreadable(file.file_name);
       reload();
       onChanged?.();
     } catch (e) {

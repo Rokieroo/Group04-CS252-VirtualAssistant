@@ -1,0 +1,14 @@
+Bài tập trắc nghiệm hai cột
+Câu 1. Thuật toán nào tìm đường đi ngắn nhất trên đồ thị không trọng số?
+A. DFS B. BFS
+C. Prim D. Kruskal
+Câu 2. Hàm nào trong Python chuyển chuỗi số thành số nguyên?
+A) str() B) float()
+C) int() D) bool()
+Câu 3. Phép toán nào trả về phần dư trong Python?
+A. / B. //
+C. % D. **
+Đáp án
+Câu 1: B
+Câu 2: C
+Câu 3: C

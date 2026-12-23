@@ -2,17 +2,20 @@
 
 import hashlib
 import json
+from collections import defaultdict
 from uuid import NAMESPACE_URL, uuid5
 
 from sqlalchemy import select
 
 from app.catalog.exercises import (
     classify,
+    collapse,
     exact,
     extract_numbered,
     file_documents,
     order_for,
     quote_hash,
+    quoted_in,
 )
 from app.catalog.grading import gradable, grade
 from app.catalog.sources import load_sources
@@ -233,6 +236,7 @@ def checkpoint_exercise_ids(db, node, *, user_id=None):
     if not candidates:
         return set()
     eligible: set[str] = set()
+    copies = defaultdict(list)
     for start in range(0, len(candidates), 500):
         chunk = candidates[start : start + 500]
         rows = db.execute(
@@ -250,6 +254,8 @@ def checkpoint_exercise_ids(db, node, *, user_id=None):
                 Exercise.source_hash,
                 Resource.content_hash,
                 Source.text,
+                Source.file_name,
+                Source.page,
             )
             .outerjoin(Resource, Resource.id == Exercise.resource_id)
             .outerjoin(Source, Source.id == Exercise.source_id)
@@ -273,6 +279,8 @@ def checkpoint_exercise_ids(db, node, *, user_id=None):
             source_hash,
             resource_hash,
             source_text,
+            file_name,
+            page,
         ) in rows:
             if origin == "user_material":
                 if user_id is not None and owner_id != user_id:
@@ -291,7 +299,36 @@ def checkpoint_exercise_ids(db, node, *, user_id=None):
             if quote_hash(prompt, json.loads(choices or "[]"), answer) != stored_quote_hash:
                 continue
             eligible.add(exercise_id)
-    return eligible
+            if origin == "user_material":
+                copies[stored_quote_hash].append((file_name, page, exercise_id))
+    return eligible - _extra_copies(db, user_id, copies)
+
+
+def _extra_copies(db, user_id, copies):
+    """IDs to leave out so that each question of the learner's material counts once.
+
+    The same exam uploaded under two names, or printed twice, is quoted twice (#626).
+    ``copies`` maps a quote hash to its (file name, page, exercise ID); the copy the
+    learner has answered stays, so their work shows, otherwise the first one.
+    """
+    repeated = [group for group in copies.values() if len(group) > 1]
+    if not repeated:
+        return set()
+    ids = [exercise_id for group in repeated for _, _, exercise_id in group]
+    answered = set()
+    for start in range(0, len(ids), 500):
+        answered.update(
+            db.scalars(
+                select(ExerciseAttempt.exercise_id).where(
+                    ExerciseAttempt.user_id == user_id,
+                    ExerciseAttempt.exercise_id.in_(ids[start : start + 500]),
+                )
+            )
+        )
+    extra = set(ids)
+    for group in repeated:
+        extra.discard(min(group, key=lambda copy: (copy[2] not in answered, copy))[2])
+    return extra
 
 
 def _material_exercise_ids(db, node_ids):
@@ -315,7 +352,7 @@ def _private_citation(exercise, item, roadmap, course, source, source_hash, docu
         or exercise.page != source.page
         or source_hash != exercise.source_hash
         or document is None
-        or not exact(item, document)
+        or not quoted_in(item, document)
     ):
         return None
     return {
@@ -425,7 +462,12 @@ def _visible(db, node, roadmap, course, now, roles, only=None, statuses=(VERIFIE
         else {}
     )
     source_hashes = {sid: _sha256(src.text) for sid, src in sources.items()}
-    documents = file_documents(db, course.id, {src.file_name for src in sources.values()})
+    documents = {
+        name: collapse(document)
+        for name, document in file_documents(
+            db, course.id, {src.file_name for src in sources.values()}
+        ).items()
+    }
 
     if any(e.origin != "user_material" for e in exercises):
         public = {r["id"]: r for r in verified_resources(db, now)}
@@ -447,11 +489,18 @@ def _visible(db, node, roadmap, course, now, roles, only=None, statuses=(VERIFIE
         public, licenses, originals = {}, {}, {}
 
     args = (roadmap, course, public, licenses, sources, source_hashes, documents, originals)
-    return [
+    shown = [
         (exercise, view)
         for exercise in exercises
         if (view := _shown(exercise, *args)) is not None
     ]
+    copies = defaultdict(list)
+    for exercise, view in shown:
+        if exercise.origin == "user_material":
+            citation = view["citation"]
+            copies[exercise.quote_hash].append((citation["title"], citation["page"], exercise.id))
+    extra = _extra_copies(db, roadmap.user_id, copies)
+    return [pair for pair in shown if pair[0].id not in extra]
 
 
 def visible_exercise(db, node, roadmap, course, now, exercise_id):
@@ -468,6 +517,7 @@ def exercises_for_node(db, node, roadmap, course, now, *, role="practice", limit
     """Quoted exercises for a node, chosen by subject, difficulty and Bloom level.
 
     Too few is reported as ``insufficient``; nothing is ever written to fill the gap.
+    ``total`` counts all of them, so every page of the list can be asked for (#634).
     """
     shown = [view for _, view in _visible(db, node, roadmap, course, now, (role,))]
     ordered = order_for(role, shown)
@@ -523,14 +573,25 @@ def material_exercises(db, node, roadmap, course, now):
 
 def review_exercise(db, node, roadmap, course, now, exercise_id, *, removed):
     """Remove a wrong quote from practice, or bring it back; LookupError when it is not
-    one of this node's quotes of the learner's own material."""
+    one of this node's quotes of the learner's own material. Copies of the quote in the
+    course's other files follow, or the next one would take its place (#626)."""
     found = next(
         (view for view in material_exercises(db, node, roadmap, course, now) if view["id"] == exercise_id),
         None,
     )
     if found is None:
         raise LookupError("Exercise not found")
-    db.get(Exercise, exercise_id).verification_status = REMOVED if removed else VERIFIED
+    quote = select(Exercise.quote_hash).where(Exercise.id == exercise_id).scalar_subquery()
+    for copy in db.scalars(
+        select(Exercise)
+        .join(Source, Source.id == Exercise.source_id)
+        .where(
+            Source.course_id == course.id,
+            Exercise.owner_id == roadmap.user_id,
+            Exercise.quote_hash == quote,
+        )
+    ):
+        copy.verification_status = REMOVED if removed else VERIFIED
     db.flush()
     return {**found, "removed": removed}
 

@@ -8,15 +8,26 @@ from io import BytesIO
 import docx
 from docx.oxml.ns import qn
 
-from app.ingest.base import DocumentFormat, InvalidDocument, check_package, split_text
+from app.ingest.base import (
+    DocumentFormat,
+    Extracted,
+    InvalidDocument,
+    check_package,
+    split_text,
+)
 from app.ingest.omml import MATH, MATH_PARA, math_text
+from app.ingest.pictures import PictureReader, decode, page_text
 
 _P, _TABLE, _ROW, _CELL = qn("w:p"), qn("w:tbl"), qn("w:tr"), qn("w:tc")
 _TEXT, _TAB, _BREAK, _RETURN = qn("w:t"), qn("w:tab"), qn("w:br"), qn("w:cr")
 _RENDERED_BREAK, _BREAK_BEFORE = qn("w:lastRenderedPageBreak"), qn("w:pageBreakBefore")
-_DRAWING, _PICT, _OBJECT = qn("w:drawing"), qn("w:pict"), qn("w:object")
-_MEDIA_TAGS = (_DRAWING, _PICT, _OBJECT)
 _TYPE = qn("w:type")
+_DRAWINGS = (qn("w:drawing"), qn("w:pict"), qn("w:object"))
+# Their picture is an a:blip or, in files from older versions, VML image data. A chart has none.
+_PICTURES = {
+    qn("a:blip"): qn("r:embed"),
+    "{urn:schemas-microsoft-com:vml}imagedata": qn("r:id"),
+}
 _MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
 _ALT_CONTENT, _MC_CHOICE = _MC + "AlternateContent", _MC + "Choice"
 
@@ -28,21 +39,30 @@ class DocxFormat(DocumentFormat):
     extensions = (".docx",)
     magic = b"PK\x03\x04"
 
-    def read(self, data: bytes) -> list[str]:
+    def extract(self, data: bytes) -> Extracted:
         check_package(data, "word/document.xml")
         try:
-            body = docx.Document(BytesIO(data)).element.body
+            document = docx.Document(BytesIO(data))
+            written = _PageWriter().write(document.element.body)
+            parts = document.part.related_parts
         except Exception as exc:  # python-docx raises many types for malformed parts
             raise InvalidDocument(type(exc).__name__) from exc
-        raw_pages = _PageWriter().write(body)
-        pages = [
-            piece
-            for page in raw_pages
-            for piece in (split_text(page) if page else [""])
-        ]
-        if not pages:
+        if not written:
             raise InvalidDocument("no text")
-        return pages
+        read, pages, unreadable = PictureReader(), [], []
+        for layer, links in written:
+            text, missed = page_text(
+                layer,
+                lambda links=links: [
+                    decode(parts[link].blob) if link in parts else None for link in links
+                ],
+                read,
+            )
+            if missed:
+                unreadable.append(len(pages) + 1)
+            # A page that is only a drawing stays, or every page after it gets a wrong number.
+            pages.extend(split_text(text) or [""])
+        return Extracted(pages, tuple(unreadable))
 
 
 class _PageWriter:
@@ -54,10 +74,12 @@ class _PageWriter:
 
     def __init__(self):
         self.pages: list[list[str]] = [[]]
-        self.page_has_media: list[bool] = [False]
+        # Page by page, the relationship IDs of pictures and "" for a drawing of any kind.
+        self.pictures: list[list[str]] = [[]]
         self.line: list[str] = []
 
-    def write(self, body) -> list[str]:
+    def write(self, body) -> list[tuple[str, list[str]]]:
+        """(text, pictures) of every page that has either."""
         for block in body.iterchildren():
             if block.tag == _P:
                 self._paragraph(block)
@@ -65,9 +87,9 @@ class _PageWriter:
                 self._table(block)
         self._end_line()
         return [
-            "\n".join(lines)
-            for lines, has_media in zip(self.pages, self.page_has_media, strict=True)
-            if lines or has_media
+            ("\n".join(lines), links)
+            for lines, links in zip(self.pages, self.pictures, strict=True)
+            if lines or links
         ]
 
     def _paragraph(self, paragraph) -> None:
@@ -78,10 +100,7 @@ class _PageWriter:
 
     def _walk(self, node) -> None:
         for child in _iter_children(node):
-            if child.tag in _MEDIA_TAGS:
-                self.page_has_media[-1] = True
-                self._walk(child)  # a text box is a drawing too
-            elif child.tag in (MATH, MATH_PARA):
+            if child.tag in (MATH, MATH_PARA):
                 # Equations keep their text in m:t, which the w:t branch below never sees.
                 if eq := math_text(child):
                     self.line.append(f" {eq} ")
@@ -96,19 +115,30 @@ class _PageWriter:
             elif child.tag in (_BREAK, _RETURN):
                 self._end_line()
             else:
+                self._picture(child)
                 self._walk(child)
+
+    def _picture(self, node) -> None:
+        if node.tag in _DRAWINGS:
+            link = ""
+        elif node.tag in _PICTURES:
+            link = node.get(_PICTURES[node.tag], "")
+        else:
+            return
+        if link not in self.pictures[-1]:
+            self.pictures[-1].append(link)
 
     def _table(self, table) -> None:
         # One line per row, "cell | cell", so the row/column structure survives (spec 9.2).
         for row in table.iterchildren(_ROW):
             if row.find(f".//{_RENDERED_BREAK}") is not None:
                 self._new_page()
-            if next(row.iter(*_MEDIA_TAGS), None) is not None:
-                self.page_has_media[-1] = True
             cells = [
                 " ".join(_inline_text(p) for p in cell.iter(_P))
                 for cell in row.iterchildren(_CELL)
             ]
+            for node in _descendants(row):
+                self._picture(node)
             self.line.append(" | ".join(cells))
             self._end_line()
 
@@ -120,11 +150,10 @@ class _PageWriter:
 
     def _new_page(self) -> None:
         self._end_line()
-        # Word often records a rendered break right after a hard one; skip empty pages
-        # unless the page holds an embedded image/object (#634).
-        if self.pages[-1] or self.page_has_media[-1]:
+        # Word often records a rendered break right after a hard one; skip empty pages.
+        if self.pages[-1] or self.pictures[-1]:
             self.pages.append([])
-            self.page_has_media.append(False)
+            self.pictures.append([])
 
 
 def _iter_children(node):
@@ -135,6 +164,12 @@ def _iter_children(node):
             yield choice if choice is not None else child
         else:
             yield child
+
+
+def _descendants(node):
+    for child in _iter_children(node):
+        yield child
+        yield from _descendants(child)
 
 
 def _collect_inline(node, parts: list[str]) -> None:

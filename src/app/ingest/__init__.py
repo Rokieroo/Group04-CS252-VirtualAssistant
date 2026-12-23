@@ -1,15 +1,17 @@
 """Ingest: reads uploaded PDF, DOCX, PPTX, photos or plain text into per-page text (spec 6.1, 9.2)."""
 
+import unicodedata
+
 from app.ingest.base import (
     MAX_FILE_NAME_CHARS,
     MAX_UPLOAD_BYTES,
     PAGE_CHARS,
     DocumentFormat,
+    Extracted,
     InvalidDocument,
     InvalidFileName,
     UnsupportedType,
     sanitize_file_name,
-    unreadable_page_numbers,
 )
 from app.ingest.image import JpegFormat, PngFormat
 from app.ingest.pdf import InvalidPdf, PdfFormat, looks_scanned
@@ -31,6 +33,7 @@ __all__ = [
     "PDF",
     "DocumentFormat",
     "DocxFormat",
+    "Extracted",
     "InvalidDocument",
     "InvalidFileName",
     "InvalidPdf",
@@ -42,8 +45,8 @@ __all__ = [
     "detect_media_type",
     "extract_pages",
     "looks_scanned",
+    "read_document",
     "sanitize_file_name",
-    "unreadable_page_numbers",
 ]
 
 
@@ -55,9 +58,20 @@ def detect_media_type(file_name: str, data: bytes) -> str:
     raise UnsupportedType(file_name)
 
 
+def read_document(data: bytes, media_type: str = PDF) -> Extracted:
+    """The file's pages and which of them could not be read.
+
+    Some files split accents off their letters; joined here, "Câu 1" is found as written.
+    """
+    document = _format(media_type).extract(data)
+    return Extracted(
+        [unicodedata.normalize("NFC", page) for page in document.pages], document.unreadable
+    )
+
+
 def extract_pages(data: bytes, media_type: str = PDF) -> list[str]:
     """One string per page. PDF is the default so Phase 1 callers keep working."""
-    return _format(media_type).read(data)
+    return read_document(data, media_type).pages
 
 
 def as_pdf(data: bytes, media_type: str) -> bytes | None:
