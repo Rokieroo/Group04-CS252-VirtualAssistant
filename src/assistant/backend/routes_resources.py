@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import json
 import urllib.parse
-from dataclasses import asdict
 
 from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy import func, select
 
-from app.curator import Curation, replace
+from app.curator import Curation
 
-from .cache import cached_search, store_search
+from .cache import cached_search
 from .dependencies import DB, CurrentUser
 from .jobs import enqueue
 from .models import (
@@ -27,6 +26,7 @@ from .resources import (
     SEARCHES_PER_HOUR,
     lock_search_quota,
     recent_searches,
+    reject_resource,
     search_signature,
 )
 from .schemas import (
@@ -255,71 +255,31 @@ def resource_feedback(
 
     replacement_out = None
     if not data.helpful:
-        link.status = "replaced"
         course = db.get(Course, roadmap.course_id)
-        signature = search_signature(db, node, course)
-        cached = cached_search(db, signature, now)
-        if cached is not None:
-            curation = Curation.from_dict(cached)
-            try:
-                new_curation = replace(curation, resource.url)
-                store_search(db, signature, asdict(new_curation), now)
-                old_urls = {r.url for r in curation.resources}
-                rep_scored = next(
-                    (r for r in new_curation.resources if r.url not in old_urls), None
-                )
-                if rep_scored:
-                    rep_row = db.scalars(
-                        select(Resource).where(Resource.url == rep_scored.url)
-                    ).first()
-                    from .catalog_repository import verified_resources
-
-                    verified_ids = {r["id"] for r in verified_resources(db, now)}
-                    if (
-                        rep_row is None
-                        or rep_row.id not in verified_ids
-                        or rep_scored.content_hash != rep_row.content_hash
-                    ):
-                        raise KeyError("no_verified_replacement")
-                    rep_link = db.get(NodeResource, (node.id, rep_row.id))
-                    if rep_link is None:
-                        rep_link = NodeResource(
-                            node_id=node.id,
-                            resource_id=rep_row.id,
-                            relevance_score=rep_scored.score,
-                            status="shown",
-                        )
-                        db.add(rep_link)
-                    else:
-                        rep_link.status = "shown"
-                        rep_link.relevance_score = rep_scored.score
-
-                    shown_count = db.scalar(
-                        select(func.count())
-                        .select_from(NodeResource)
-                        .where(
-                            NodeResource.node_id == node.id,
-                            NodeResource.status == "shown",
-                        )
-                    )
-                    replacement_out = ResourceItemOut(
-                        id=rep_row.id,
-                        rank=shown_count,
-                        title=rep_scored.title,
-                        url=rep_row.url,
-                        domain=rep_scored.domain,
-                        format=rep_scored.format,
-                        language=rep_scored.lang,
-                        duration_min=rep_scored.minutes,
-                        is_free=rep_scored.is_free,
-                        score=rep_scored.score,
-                        breakdown=rep_scored.breakdown,
-                        reason=rep_scored.reason,
-                        evidence_quote=rep_scored.evidence_quote,
-                        pinned=rep_scored.pinned,
-                    )
-            except KeyError:
-                replacement_out = None
+        chosen = reject_resource(db, node, course, user.id, link, now)
+        if chosen is not None:
+            row, scored = chosen
+            shown_count = db.scalar(
+                select(func.count())
+                .select_from(NodeResource)
+                .where(NodeResource.node_id == node.id, NodeResource.status == "shown")
+            )
+            replacement_out = ResourceItemOut(
+                id=row.id,
+                rank=shown_count,
+                title=scored.title,
+                url=row.url,
+                domain=scored.domain,
+                format=scored.format,
+                language=scored.lang,
+                duration_min=scored.minutes,
+                is_free=scored.is_free,
+                score=scored.score,
+                breakdown=scored.breakdown,
+                reason=scored.reason,
+                evidence_quote=scored.evidence_quote,
+                pinned=scored.pinned,
+            )
 
     db.commit()
     return ResourceFeedbackOut(status="ok", replacement=replacement_out)

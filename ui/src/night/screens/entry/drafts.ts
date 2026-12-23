@@ -2,13 +2,13 @@
  * Unconfirmed syllabus drafts waiting for review (#syllabus/<courseId>), shared by the uploader
  * (entry/pipeline.ts), the program page (program/programApi.ts) and the review page.
  *
- * Kept in session storage under the classic CoreJourney key. When storage is blocked or full,
+ * Kept in session storage. When storage is blocked or full,
  * the draft stays in memory for this page instead, so the review page still finds it. Type
  * imports only: the review page can use this without loading the PDF reader.
  */
 import type { SyllabusDraft } from "../../../api/core";
 
-/** Where the classic syllabus review keeps an unconfirmed draft (CoreJourney's draftKey). */
+/** Where an unconfirmed draft is kept. */
 export const draftKey = (courseId: string) => "pathly.syllabusDraft." + courseId;
 
 // Only drafts that storage refused; a later successful write removes the entry.

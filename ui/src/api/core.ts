@@ -1,5 +1,4 @@
-import { assessmentWeek, resolveRoadmapWeeks } from "./assessmentWeek";
-import { createsCycle } from "../concepts";
+import { resolveRoadmapWeeks } from "./assessmentWeek";
 import { uploadSyllabus, confirmSyllabus } from "./syllabus";
 import { courseId, currentCourse } from "./courses";
 import { call } from "./backend";
@@ -110,52 +109,6 @@ export type CoreService = {
     overloaded_weeks?: string[];
   }>;
 };
-export function createsRoadmapCycle(
-  edges: Edge[],
-  parent: string,
-  child: string,
-): boolean {
-  return createsCycle(edges, parent, child);
-}
-/** The live API persists on generate, so show a local proposal until the learner approves. */
-export function previewRoadmap(draft: SyllabusDraft): RoadmapDraft {
-  const topics = draft.weeks.length
-    ? draft.weeks.flatMap((w) =>
-        w.topics
-          .filter((title, i) => title && !w.topic_details?.[i]?.hidden)
-          .map((title) => ({ title, week: w.week, type: "topic" as const })),
-      )
-    : draft.outcomes.map((o, index) => ({
-        title: o.description,
-        week: index + 1,
-        type: "topic" as const,
-      }));
-  // Hidden topics get no node, so (as in mock generation) they do not push an undated assessment later.
-  const syllabusTopicWeeks = draft.weeks
-    .filter(w => w.topics.some((title, i) => title && !w.topic_details?.[i]?.hidden))
-    .map(w => w.week);
-  const milestones = draft.assessments.map((a) => ({
-    title: a.name,
-    week: assessmentWeek(a, syllabusTopicWeeks, String(draft.course?.term_start?.value ?? "")),
-    type: "milestone" as const,
-  }));
-  const nodes: RoadmapNode[] = [...topics, ...milestones].map(
-    (item, index) => ({
-      id: `preview-${index}`,
-      roadmap_id: "preview",
-      type: item.type,
-      kind: item.type,
-      title: item.title,
-      week: item.week,
-      ...(item.type === "milestone" ? { resolved_week: item.week } : {}),
-      duration_minutes: item.type === "topic" ? 90 : 30,
-      est_minutes: item.type === "topic" ? 90 : 30,
-      due_at: null,
-      covers: [],
-    }),
-  );
-  return { id: "preview", nodes, edges: [], overloaded_weeks: [] };
-}
 export const liveCoreService: CoreService = {
   upload: uploadSyllabus,
   confirm: confirmSyllabus,

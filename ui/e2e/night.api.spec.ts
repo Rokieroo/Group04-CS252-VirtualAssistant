@@ -1,31 +1,10 @@
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { trackPageErrors } from "./helpers";
-
-const syllabusPath = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  "../../eval/syllabus/01_csc10014_problem_framing.txt",
-);
-
-async function openMinaChat(page: Page) {
-  await expect(page.locator('button.mina-launcher[data-ready="true"]')).toBeVisible({ timeout: 15_000 });
-  // Walking over a control, Mina lets clicks through to it; she takes them again once past it.
-  const launcher = page.locator('.mina-path[data-avoiding="false"] button.mina-launcher');
-  const openChat = page.getByRole("button", { name: "Open chat", exact: true });
-  await expect(async () => {
-    await launcher.press("ArrowDown", { timeout: 1_000 });
-    await expect(openChat).toBeVisible({ timeout: 1_000 });
-  }).toPass({ timeout: 20_000 });
-  await openChat.click();
-  await expect(page.locator("#mina-panel")).toBeVisible();
-}
+import { FRAMING, openMinaChat, syllabusText, textFile } from "./night.api.helpers";
 
 test("Night UI (API mode): register, import syllabus, view roadmap, chat with Mina, and sign back in", async ({
   page,
 }) => {
-  test.setTimeout(60_000);
   const errors = trackPageErrors(page);
   const email = `night-api-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@example.com`;
   const password = "NightApiPass123";
@@ -45,11 +24,7 @@ test("Night UI (API mode): register, import syllabus, view roadmap, chat with Mi
 
   // 2. Import a real syllabus file via the upload pipeline (LLM_PROVIDER=fake).
   await page.getByRole("radio", { name: "One course" }).click();
-  await page.getByTestId("entry-file").setInputFiles({
-    name: "CSC10014_Problem_Framing.txt",
-    mimeType: "text/plain",
-    buffer: readFileSync(syllabusPath),
-  });
+  await page.getByTestId("entry-file").setInputFiles(textFile("CSC10014_Problem_Framing.txt", syllabusText(FRAMING)));
   await page.getByRole("button", { name: "Analyze & build" }).click();
 
   // If the parser flags any blocking warning it lands on #syllabus/<id> for confirmation;

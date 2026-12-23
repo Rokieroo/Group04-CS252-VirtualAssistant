@@ -1,8 +1,6 @@
 /**
  * Data for the Library, Schedule and Recap screens. Every call goes through `call()` from
- * api/backend (bearer and preview transport handled there). Endpoints and fallbacks are the
- * ones the classic screens use (ResourceLibrary, MyMaterials, WorkspaceBooks, Workspace,
- * DailyPlan, CourseProgress, WeeklySummary); only the UI around them is new.
+ * api/backend (bearer and preview transport handled there).
  */
 import type { BusyBlock, Entry, Goal, Notification, Plan, PlanRequest, Report, Task, Window as FreeWindow } from "../../../api";
 import { BackendError, call } from "../../../api/backend";

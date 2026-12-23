@@ -20,6 +20,7 @@ from app.companion.persona import (
 )
 
 from .catalog_models import ExerciseAttempt, Placement, PointerReview, RoadmapEdge
+from .companion_service import learner_today
 from .dependencies import DB, CurrentUser
 from .library_repository import library_items
 from .models import (
@@ -335,7 +336,7 @@ def logout(request: Request, db: DB, user: CurrentUser):
 @router.get("/me", response_model=CompanionProfile)
 def profile(request: Request, user: CurrentUser):
     enabled = request.app.state.settings.girlfriend_enabled
-    today = request.app.state.now().date()
+    today = learner_today(user, request.app.state.now())
     access = girlfriend_access_state(user, today, enabled)
     fields = UserOut.model_validate(user).model_dump()
     fields["companion_mode"] = companion_mode(user, today, enabled)
@@ -345,7 +346,7 @@ def profile(request: Request, user: CurrentUser):
 @router.post("/me/confirm-adult", status_code=204)
 def confirm_adult(request: Request, user: CurrentUser, db: DB):
     if not request.app.state.settings.girlfriend_enabled or not girlfriend_age_eligible(
-        user, request.app.state.now().date()
+        user, learner_today(user, request.app.state.now())
     ):
         raise HTTPException(403, "This account is ineligible for adult confirmation")
     user.adult_verified = 1
@@ -358,7 +359,7 @@ def update_profile(data: ProfilePatch, request: Request, user: CurrentUser, db: 
     changes = data.model_dump(exclude_unset=True)
     if changes.get("companion_mode") == "girlfriend" and not (
         request.app.state.settings.girlfriend_enabled
-        and girlfriend_mode_allowed(user, request.app.state.now().date())
+        and girlfriend_mode_allowed(user, learner_today(user, request.app.state.now()))
     ):
         raise HTTPException(403, "This companion mode needs a verified adult account")
     for key, value in changes.items():

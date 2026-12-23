@@ -28,6 +28,7 @@ import httpx
 import truststore
 
 from app.vetting.policy import DomainPolicy, DomainTier, default_policy
+from app.vetting.tags import tag_pattern
 
 __all__ = [
     "DomainThrottle",
@@ -54,7 +55,8 @@ ROBOTS_CACHE_SIZE = 4096
 _SCHEMES = ("http", "https")
 _REDIRECTS = {301, 302, 303, 307, 308}
 _AUTH_STATUSES = {401, 402, 403}
-_PASSWORD_INPUT = re.compile(r"<input\b[^>]*\btype\s*=\s*[\"']?password\b", re.IGNORECASE)
+_INPUT = tag_pattern("input")
+_PASSWORD_TYPE = re.compile(r"\btype\s*=\s*[\"']?password\b", re.IGNORECASE)
 _LOGIN_PATH = re.compile(
     r"/(?:log-?in|sign-?in|dang-?nhap|auth|sso)\b", re.IGNORECASE
 )
@@ -132,13 +134,14 @@ def send_pinned(
     The request is built by hand, so the client's cookie jar is never sent.
     """
     address = address or public_address(url)
+    clean_url = url.copy_with(userinfo=b"")
     request = httpx.Request(
         method,
-        url.copy_with(host=address, userinfo=b""),
-        headers={"Host": url.netloc.decode("ascii"), "User-Agent": user_agent},
+        clean_url.copy_with(host=address),
+        headers={"Host": clean_url.netloc.decode("ascii"), "User-Agent": user_agent},
         extensions={
             "timeout": httpx.Timeout(timeout).as_dict(),
-            "sni_hostname": url.raw_host.decode("ascii"),
+            "sni_hostname": clean_url.raw_host.decode("ascii"),
         },
     )
     return client.send(request, stream=True)
@@ -160,7 +163,8 @@ class DomainThrottle:
     ADR 004); hosts under no listed domain get ``default`` (1 req/s when a
     provider publishes no limit). Waits count toward a page's timeout. With
     ``per_hour``, a request that would make more than that many on one domain
-    within an hour raises :class:`RateBudgetExceeded` instead of waiting.
+    within an hour raises :class:`RateBudgetExceeded` instead of waiting. A wait
+    that would end after ``deadline`` (on ``clock``) raises ``timeout`` at once.
     """
 
     def __init__(
@@ -179,6 +183,7 @@ class DomainThrottle:
         self.sleep = sleep
         self._next: dict[str, float] = {}
         self._sent: dict[str, deque[float]] = {}  # domain -> request times, oldest first
+        self._next_prune: float = 0.0
         self._lock = threading.Lock()
 
     def _domain(self, host: str) -> str:
@@ -189,10 +194,18 @@ class DomainThrottle:
     def interval(self, host: str) -> float:
         return 1.0 / self.rates.get(self._domain(host), self.default)
 
-    def wait(self, host: str) -> None:
+    def wait(self, host: str, *, deadline: float | None = None) -> None:
         host_key = host.lower().rstrip(".")
         with self._lock:
             now = self.clock()
+            if now >= self._next_prune and (len(self._next) > 4096 or len(self._sent) > 4096):
+                self._next = {k: v for k, v in self._next.items() if v > now}
+                cutoff = now - 3600
+                self._sent = {
+                    k: dq for k, dq in self._sent.items() if dq and dq[-1] > cutoff
+                }
+                self._next_prune = now + 60.0
+            sent = None
             if self.per_hour is not None:
                 domain = self._domain(host_key)
                 sent = self._sent.setdefault(domain, deque())
@@ -200,8 +213,11 @@ class DomainThrottle:
                     sent.popleft()
                 if len(sent) >= self.per_hour:
                     raise RateBudgetExceeded(domain)
-                sent.append(now)
             start = max(now, self._next.get(host_key, now))
+            if deadline is not None and start > deadline:
+                raise FetchError("timeout")  # nothing is sent, so no slot is used
+            if sent is not None:
+                sent.append(now)
             self._next[host_key] = start + self.interval(host_key)
         if start > now:
             self.sleep(start - now)
@@ -328,7 +344,7 @@ class SafeFetcher:
 
     def _send(self, target: httpx.URL, address: str, deadline: float) -> httpx.Response:
         if self.throttle is not None:
-            self.throttle.wait(target.raw_host.decode("ascii"))
+            self.throttle.wait(target.raw_host.decode("ascii"), deadline=deadline)
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise FetchError("timeout")
@@ -362,7 +378,8 @@ class SafeFetcher:
         return b"".join(chunks)
 
     def _robots_allow(self, target: httpx.URL, deadline: float) -> bool:
-        origin = f"{target.scheme}://{target.netloc.decode('ascii')}"
+        clean = target.copy_with(userinfo=b"")
+        origin = f"{clean.scheme}://{clean.netloc.decode('ascii')}"
         now = time.monotonic()
         with self._robots_lock:
             cached = self._robots.get(origin)
@@ -392,7 +409,7 @@ class SafeFetcher:
         except FetchError:
             rules.disallow_all = True
             return rules, False
-        if response.status_code >= 500:
+        if response.status_code == 429 or response.status_code >= 500:
             rules.disallow_all = True
             return rules, False
         if response.status_code >= 400:
@@ -409,7 +426,9 @@ class SafeFetcher:
             return "known_domain"
         if final != requested and _LOGIN_PATH.search(final.path):
             return "login_redirect"
-        if "html" in result.content_type.casefold() and _PASSWORD_INPUT.search(result.text):
+        if "html" in result.content_type.casefold() and any(
+            _PASSWORD_TYPE.search(tag.group()) for tag in _INPUT.finditer(result.text)
+        ):
             return "login_form"
         return None
 

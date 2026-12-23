@@ -35,29 +35,6 @@ async function live(reply: (call: Call) => Response) {
   return { ...courses, authenticate: mock.authenticate, calls, store };
 }
 
-const concept = {
-  id: "c1",
-  slug: "solution-ladder",
-  title: "Solution ladder",
-  summary: "Chỉ leo tới bậc thấp nhất đủ dùng.",
-  bloom_level: "understand",
-  source_pages: [77],
-  confirmed: false,
-};
-
-const item = {
-  id: "i1",
-  type: "mcq",
-  prompt: "Bậc nào dùng BM25?",
-  choices: ["Rules", "Search (BM25)", "ML", "LLM"],
-  answer: "Search (BM25)",
-  rubric: [],
-  source_id: "s77",
-  page: 77,
-  file_name: "week01.pdf",
-  status: "draft",
-};
-
 function happyBackend({ method, path }: Call): Response {
   if (path === "/api/v1/auth/register")
     return Response.json({ access_token: "tok-1" }, { status: 201 });
@@ -68,15 +45,13 @@ function happyBackend({ method, path }: Call): Response {
       { file_name: "week01.pdf", pages: 3, status: "processed", warning: null },
       { status: 201 },
     );
-  if (path.includes("concepts:propose")) return Response.json({ concepts: [concept], prereqs: [] });
-  if (path.endsWith("items:find")) return Response.json([item], { status: 201 });
   return Response.json({ detail: "unexpected" }, { status: 500 });
 }
 
 beforeEach(() => vi.unstubAllEnvs());
 afterEach(() => vi.unstubAllGlobals());
 
-describe("concept extraction against the real backend", () => {
+describe("course uploads against the real backend", () => {
   it("sends a minor's consent in the registration request", async () => {
     const api = await live(happyBackend);
     const form = { email: "learner@example.test", password: "pass-1234",
@@ -88,7 +63,7 @@ describe("concept extraction against the real backend", () => {
       body: { birth_year: Number(form.birthYear), account_level: "k12", parental_consent: true } });
   });
 
-  it("registers, finds-or-creates the course once, uploads and proposes per file", async () => {
+  it("registers, finds-or-creates the course once and uploads", async () => {
     const api = await live(happyBackend);
     const form = { email: " ana@uni.test ", password: "pass-1234", birthYear: "2005", level: "university" as const };
     expect(await api.authenticate(form, "register")).toEqual({ token: "tok-1" });
@@ -109,39 +84,15 @@ describe("concept extraction against the real backend", () => {
       status: "processed",
       warning: undefined,
     });
-    const graph = await api.proposeConcepts("CSC10014", "week 01.pdf");
-    expect(graph.concepts).toEqual([{ ...concept, source_file: "" }]);
 
     expect(api.calls.slice(1).map((c) => `${c.method} ${c.path}`)).toEqual([
       "GET /api/v1/courses",
       "POST /api/v1/courses",
       "POST /api/v1/courses/course-1/sources",
-      "POST /api/v1/courses/course-1/concepts:propose?file_name=week%2001.pdf",
     ]);
     expect(api.calls[2].body).toEqual({ title: "CSC10014" });
     expect((api.calls[3].body as FormData).get("file")).toBeInstanceOf(File);
     expect(api.calls.slice(1).every((c) => c.auth === "Bearer tok-1")).toBe(true);
-  });
-
-  it("generates cited questions for a stored concept", async () => {
-    const api = await live(happyBackend);
-    expect(await api.generateItems("CSC10014", "c/1")).toEqual([item]);
-    expect(api.calls.map((c) => `${c.method} ${c.path}`)).toEqual([
-      "GET /api/v1/courses",
-      "POST /api/v1/courses",
-      "POST /api/v1/courses/course-1/concepts/c%2F1/items:find",
-    ]);
-  });
-
-  it("turns a refused generation into items_unavailable", async () => {
-    const api = await live((call) =>
-      call.path.endsWith("items:find")
-        ? Response.json({ detail: "items_unavailable" }, { status: 503 })
-        : happyBackend(call),
-    );
-    await expect(api.generateItems("CSC10014", "c1")).rejects.toEqual(
-      new api.ApiError("items_unavailable"),
-    );
   });
 
   it("reuses an existing course with the same title", async () => {
@@ -158,16 +109,12 @@ describe("concept extraction against the real backend", () => {
   });
 
   it("turns known backend codes into ApiError and keeps other messages", async () => {
+    let detail = "scanned_pdf";
     const api = await live((call) =>
-      call.path.includes("concepts:propose")
-        ? Response.json({ detail: "concepts_unavailable" }, { status: 503 })
-        : call.path.endsWith("/sources")
-          ? Response.json({ detail: "Something odd" }, { status: 500 })
-          : happyBackend(call),
+      call.path.endsWith("/sources") ? Response.json({ detail }, { status: 422 }) : happyBackend(call),
     );
-    await expect(api.proposeConcepts("CSC10014", "week01.pdf")).rejects.toEqual(
-      new api.ApiError("concepts_unavailable"),
-    );
+    await expect(api.uploadSource("CSC10014", pdf())).rejects.toEqual(new api.ApiError("scanned_pdf"));
+    detail = "Something odd";
     await expect(api.uploadSource("CSC10014", pdf())).rejects.toThrow("Something odd");
   });
 
@@ -194,6 +141,6 @@ describe("concept extraction against the real backend", () => {
 
 it("binds materials to the selected course ID even when titles are identical", async () => {
   const api = await live(happyBackend);
-  await api.courseServiceFor("owned-second-course").uploadSource("Same title", pdf());
+  await api.uploadSource("Same title", pdf(), "owned-second-course");
   expect(api.calls.map((c) => c.path)).toEqual(["/api/v1/courses/owned-second-course/sources"]);
 });

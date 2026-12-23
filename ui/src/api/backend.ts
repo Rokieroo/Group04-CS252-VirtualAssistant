@@ -6,7 +6,7 @@ export const API_ORIGIN = String(
   import.meta.env.VITE_API_URL || "http://127.0.0.1:8000",
 ).replace(/\/$/, "");
 const BASE = API_ORIGIN + "/api/v1";
-const SESSION = "pathly.session"; // shared with Workspace, so one sign-in serves both
+const SESSION = "pathly.session";
 
 type Transport = (url: string, init?: RequestInit) => Promise<Response>;
 let sampleTransport: Transport | undefined;

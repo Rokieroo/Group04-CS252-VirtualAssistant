@@ -106,7 +106,7 @@ export function NodePanel({
             {t.mastery}
           </div>
           <div className="mastery">
-            <Bar value={node.mastery} />
+            <Bar value={node.mastery} label={t.mastery} />
             <span className="mono" style={{ fontSize: 12 }}>
               {Math.round(node.mastery * 100)}%
             </span>
