@@ -278,6 +278,27 @@ def test_sample_snapshot_provenance_and_openstax_licenses():
             assert pointer.license != "CC-BY-4.0", pointer.url
 
 
+def test_no_it_subject_relies_on_wikipedia_alone():
+    """Every IT subject with verified sources also has one from outside Wikipedia."""
+    tables = read_snapshot(SAMPLE)["tables"]
+    domains = {
+        r["id"]: r["domain"] for r in tables["resources"] if r["verification_status"] == "verified"
+    }
+    by_subject: dict[str, set[str]] = defaultdict(set)
+    for row in tables["resource_subjects"]:
+        if row["resource_id"] in domains:
+            by_subject[row["subject_id"]].add(domains[row["resource_id"]])
+    it_subjects = [
+        s["id"] for s in subjects()
+        if s.get("depth") == 3 and not s["id"].startswith(("k12.", "physics."))
+    ]
+    wikipedia_only = [
+        s for s in it_subjects
+        if by_subject[s] and all(d.endswith("wikipedia.org") for d in by_subject[s])
+    ]
+    assert wikipedia_only == []
+
+
 def test_exercise_pointers_cover_at_least_80_percent_of_core_subjects_safely(app, client, headers):
     """Exercise pointers obey license/domain/no_ai_ingest checks and cover >= 80% of depth-3 subjects."""
     sources = load_sources()

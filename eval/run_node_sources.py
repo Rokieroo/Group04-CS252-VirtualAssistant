@@ -30,7 +30,8 @@ good; ``judged`` leaves it out (condensed lists). The two bracket the true value
 
 Syllabus benchmark (#228). Every ``eval/syllabus`` gold file becomes a roadmap the same
 way; its shown top 5 are scored against both label files, keyed by syllabus and week
-(``eval/node_sources_labels.jsonl`` holds the two raters' labels and the agreed one).
+(``eval/node_sources_labels.jsonl`` holds the two raters' labels and the agreed one;
+the 91 pairs of PR #662 have one rater and an empty ``rater_b``).
 A source nobody labelled counts as not good and is listed by ``--export-unlabelled``.
 
 What it cannot say: the licence check is assumed passed (the labelled set records no
