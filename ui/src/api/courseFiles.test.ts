@@ -23,15 +23,13 @@ describe("#231 My materials job tracking", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) =>
-        url.endsWith("/sources")
-          ? reply([{ id: "s1", page: 1, file_name: "Notes.pdf", kind: "material" }])
-          : url.endsWith("/roadmaps")
-            ? reply([])
-            : reply({ detail: "unavailable" }, status),
+        url.endsWith("/materials")
+          ? reply({ files: [{ file_name: "Notes.pdf" }], reserved_names: [] })
+          : reply({ detail: "unavailable" }, status),
       ),
     );
     const inventory = await fileInventory("/courses/c1");
-    expect(inventory.files.map((f) => f.name)).toEqual(["Notes.pdf"]);
+    expect(inventory.files.map((f) => f.file_name)).toEqual(["Notes.pdf"]);
     expect(inventory.files[0].status).toBe("uploaded");
     expect(saved()).toEqual(left);
   });
@@ -45,16 +43,4 @@ describe("#231 My materials job tracking", () => {
     expect(await jobStatuses("/courses/c1")).toEqual({ "Notes.pdf": null });
     expect(saved()).toEqual({ "Notes.pdf": "j1" });
   });
-});
-
-it("uses the newest roadmap even when the oldest arrives first (#640)", async () => {
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-    if (url.endsWith("/sources")) return reply([{ id: "s", page: 1, file_name: "A.pdf", kind: "material" }]);
-    if (url.endsWith("/roadmaps")) return reply([
-      { created_at: "2026-01-01", nodes: [{ id: "old", type: "topic" }] },
-      { created_at: "2026-02-01", nodes: [] },
-    ]);
-    return reply([]);
-  }));
-  expect((await fileInventory("/courses/c1")).nodes).toEqual([]);
 });

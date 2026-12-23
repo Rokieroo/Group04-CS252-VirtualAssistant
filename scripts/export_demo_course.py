@@ -179,6 +179,7 @@ def capture():
                 "/me",
                 "/courses",
                 base + "/sources",
+                base + "/materials",
                 base + "/syllabus",
                 base + "/roadmaps",
                 road,

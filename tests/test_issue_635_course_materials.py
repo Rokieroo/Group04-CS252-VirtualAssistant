@@ -1,11 +1,13 @@
 """#635: one request tells "My materials" everything about a course's files."""
 
+from datetime import timedelta
+
 from conftest import make_pdf, register
 from sqlalchemy import event, select
 from test_issue_626_reupload import API, EXAM, document, get, quotes, remove, upload
 from test_user_materials import run_jobs
 
-from assistant.backend.models import RoadmapNode, Source
+from assistant.backend.models import Roadmap, RoadmapNode, Source
 
 
 def link(client, headers, node, page_id):
@@ -101,6 +103,27 @@ def test_more_topics_do_not_mean_more_queries(app, client, headers, milestone_ro
 
     assert len(statements) == few
     assert sum(stage["title"].startswith("Topic") for stage in exam["stages"]) == 40
+
+
+def test_only_the_newest_roadmaps_stages_are_listed(app, client, headers, milestone_roadmap):
+    course = milestone_roadmap["course_id"]
+    upload(client, headers, course, document(*EXAM))
+    again = client.post(
+        f"{API}/courses/{course}/roadmap:generate",
+        headers=headers,
+        json={"nodes": [{"title": "Rebuilt", "week": 1}]},
+    )
+    assert again.status_code == 201, again.text
+    with app.state.database.sessions() as db:
+        page = db.scalar(select(Source.id).order_by(Source.page))
+        db.get(Roadmap, again.json()["id"]).created_at += timedelta(days=1)
+        db.commit()
+    for roadmap in (milestone_roadmap, again.json()):
+        link(client, headers, roadmap["nodes"][0]["id"], page)
+
+    [exam] = get(client, headers, f"/courses/{course}/materials")["files"]
+
+    assert [stage["title"] for stage in exam["stages"]] == ["Rebuilt"]
 
 
 def test_files_are_listed_before_the_course_has_a_roadmap(client, headers):

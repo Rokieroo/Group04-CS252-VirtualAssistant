@@ -80,6 +80,32 @@
         "created_at": "2026-11-23T09:00:00Z"
       }
     ],
+    "GET /courses/00000000-0000-0000-0000-000100000000/materials": {
+      "course_id": "00000000-0000-0000-0000-000100000000",
+      "files": [
+        {
+          "source_id": "00000000-0000-0000-0000-000100000018",
+          "file_name": "Practice.txt",
+          "material_kind": null,
+          "created_at": "2026-11-23T09:00:00Z",
+          "pages": 1,
+          "unreadable_pages": [],
+          "exercise_count": 1,
+          "stages": [
+            {
+              "node_id": "00000000-0000-0000-0000-00010000000a",
+              "title": "Orientation, Problem Framing, Solution Ladder, Functional vs Non-Functional Requirements.",
+              "week": 1,
+              "status": "attached",
+              "pages": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "reserved_names": []
+    },
     "GET /courses/00000000-0000-0000-0000-000100000000/syllabus": {
       "id": "00000000-0000-0000-0000-000100000001",
       "syllabus_id": "00000000-0000-0000-0000-000100000001",
