@@ -1,5 +1,6 @@
+import type { Dispatch, SetStateAction } from "react";
 import type { CompanionMode, CompanionStatus, Language, Personality, User } from "../../../api";
-import { call } from "../../../api/backend";
+import { call, session } from "../../../api/backend";
 import { minaAccess } from "../../../features/mina/access";
 
 /** Shared Mina rules for the panel and Settings (#341). */
@@ -91,15 +92,6 @@ export function saveMood(m: Mood) {
   window.dispatchEvent(new CustomEvent(MOOD_EVENT, { detail: m }));
 }
 
-/**
- * PATCH /me answers without `girlfriend_access`; storing that answer as the user would hide
- * girlfriend mode until the next reload, so read the full profile when the field is missing.
- */
-async function patchMe(body: object) {
-  const saved = await call<User>("/me", { method: "PATCH", body: JSON.stringify(body) });
-  return saved.girlfriend_access === undefined ? call<User>("/me") : saved;
-}
-
 /** Shared copy for the 18+ confirmation modal before enabling Girlfriend mode. */
 export function adultConfirmCopy(vi: boolean) {
   return vi
@@ -117,14 +109,103 @@ export function adultConfirmCopy(vi: boolean) {
       };
 }
 
-/** Switch Mina's mode (confirming age first only after explicit adult confirmation). */
-export async function saveCompanionMode(next: CompanionMode, access: GirlfriendAccess, adultConfirmed = false) {
-  if (next === "girlfriend" && access === "confirm") {
-    if (!adultConfirmed) throw new Error("Adult age confirmation required.");
-    await call("/me/confirm-adult", { method: "POST" });
+type Choices = Pick<User, "companion_mode" | "personality">;
+type Account = { user: User | null; setUser: Dispatch<SetStateAction<User | null>> };
+
+/** The newest choice of each setting still on its way, what the server has instead, and whose it is. */
+const unsaved = new Map<keyof Choices, { shown: Partial<User>; saved: Partial<User>; user?: string; token: string }>();
+let queue: Promise<unknown> = Promise.resolve();
+const CHOICES_KEY = "pathly.night.minaChoices";
+
+/** Kept in this tab until saved, so a reload that beats the save sends the choice again. */
+function keepUnsaved() {
+  try {
+    if (unsaved.size) sessionStorage.setItem(CHOICES_KEY, JSON.stringify(Object.fromEntries([...unsaved].map(([k, c]) => [k, { user: c.user, value: c.shown[k] }]))));
+    else sessionStorage.removeItem(CHOICES_KEY);
+  } catch {
+    /* storage blocked: the save itself still runs */
   }
-  return patchMe({ companion_mode: next });
 }
-export const savePersonality = (p: Personality) => patchMe({ personality: p });
+
+/**
+ * Save Mina's mode or personality, for Settings and the panel alike (#682). The choice shows at
+ * once; saves run one after another, and a choice replaced before its turn is not sent, so the
+ * last one wins. True once saved; false when a newer choice or another account took over; when
+ * saving fails the setting goes back and this rejects. `confirmAdult`: the learner just confirmed 18+.
+ */
+export function saveMinaChoice<K extends keyof Choices>(account: Account, key: K, value: Choices[K], confirmAdult = false): Promise<boolean> {
+  const { user, setUser } = account;
+  const token = session.get();
+  const before = unsaved.get(key);
+  const saved: Partial<User> =
+    before?.token === token
+      ? before.saved
+      : key === "companion_mode"
+        ? { companion_mode: user?.companion_mode, girlfriend_access: user?.girlfriend_access }
+        : { personality: user?.personality };
+  const shown: Partial<User> = { [key]: value, ...(value === "girlfriend" ? { girlfriend_access: "available" } : {}) };
+  const mine = { shown, saved, user: user?.id, token };
+  const newest = () => unsaved.get(key) === mine;
+  // The token is read again right before each request: a waiting choice must never reach the next account.
+  const sameAccount = () => session.get() === token;
+
+  unsaved.set(key, mine);
+  keepUnsaved();
+  setUser((u) => u && { ...u, ...shown });
+  const save = queue.then(async () => {
+    let failed = false;
+    try {
+      if (confirmAdult && sameAccount()) {
+        await call("/me/confirm-adult", { method: "POST", keepalive: true });
+        saved.girlfriend_access = "available";
+      }
+      if (!newest() || !sameAccount()) return false;
+      await call("/me", { method: "PATCH", keepalive: true, body: JSON.stringify({ [key]: value }) });
+      Object.assign(saved, shown);
+      return newest() && sameAccount();
+    } catch (e) {
+      failed = true;
+      if (newest() && sameAccount()) throw e;
+      return false;
+    } finally {
+      if (newest()) {
+        unsaved.delete(key);
+        // A reload fails the request too, just before the page goes: forget the choice only if the page stays.
+        if (failed) setTimeout(keepUnsaved, 1000);
+        else keepUnsaved();
+        if (sameAccount()) setUser((u) => u && { ...u, ...saved });
+      }
+    }
+  });
+  queue = save.catch(() => {});
+  return save;
+}
+
+/** Resolves when no choice is waiting any more: what the server says about Mina is then current. */
+export const minaChoicesSaved = () => queue;
+
+/** Put the choices still on their way over a profile the server sent before it knew them. */
+export const withUnsavedChoices = (user: User): User =>
+  Object.assign({}, user, ...[...unsaved.values()].filter((c) => c.user === user.id).map((c) => c.shown));
+
+/** After a reload: send the choices it cut off again. */
+export function resumeMinaChoices(account: Account, onError: (e: unknown) => void) {
+  const { user } = account;
+  let kept: Partial<Record<keyof Choices, { user?: string; value: never }>> = {};
+  try {
+    kept = JSON.parse(sessionStorage.getItem(CHOICES_KEY) ?? "{}");
+    sessionStorage.removeItem(CHOICES_KEY);
+  } catch {
+    /* storage blocked: nothing was kept */
+  }
+  for (const key of ["companion_mode", "personality"] as const) {
+    const choice = kept[key];
+    if (!user || !choice || choice.user !== user.id || choice.value === user[key]) continue;
+    // Girlfriend mode needs the server's own record of the 18+ confirmation.
+    if (choice.value === "girlfriend" && girlfriendAccess(user) !== "available") continue;
+    saveMinaChoice(account, key, choice.value).catch(onError);
+  }
+}
+
 /** One language for the whole app and for what Mina writes (her notes and chat replies). */
-export const saveLanguage = (language: Language) => patchMe({ language });
+export const saveLanguage = (language: Language) => call("/me", { method: "PATCH", body: JSON.stringify({ language }) });
