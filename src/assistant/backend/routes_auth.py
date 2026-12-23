@@ -706,8 +706,10 @@ def _cascade_delete_user(database, user_id: str) -> None:
 
         owned_team_ids = select(Team.id).where(Team.owner_id == user_id)
         tx.execute(delete(ScheduleEntry).where(ScheduleEntry.user_id == user_id))
+        tx.execute(delete(Task).where(Task.owner_id == user_id))
+        # A task someone else owns is their data: hand it back to them (#638).
         tx.execute(
-            delete(Task).where((Task.owner_id == user_id) | (Task.assignee_id == user_id))
+            update(Task).where(Task.assignee_id == user_id).values(assignee_id=Task.owner_id)
         )
         # Other members' tasks in a team this user owned are their data: keep them, drop the team.
         tx.execute(
