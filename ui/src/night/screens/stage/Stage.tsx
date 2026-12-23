@@ -305,6 +305,7 @@ function StageView({
                 }}
                 materialsVersion={materialsVersion}
                 sources={sources.items}
+                files={files.data ?? []}
               />
             )}
           </div>
