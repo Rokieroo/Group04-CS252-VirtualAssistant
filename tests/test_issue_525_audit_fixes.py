@@ -6,7 +6,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import sys
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -175,6 +175,32 @@ def test_alembic_psycopg_url_normalizes_postgres_schemes(monkeypatch, raw_url, e
     assert module._psycopg_url(raw_url) == expected
     assert module.DATABASE_URL == expected
     assert configured_urls == [expected]
+
+
+@pytest.mark.parametrize("dialect", ["postgresql", "sqlite"])
+def test_alembic_locks_inside_the_transaction_before_reading_revisions(monkeypatch, dialect):
+    """``_run_on`` serves the API's startup and ``alembic upgrade head`` alike (#637)."""
+    module, _ = _load_alembic_env(monkeypatch)
+    steps: list[str] = []
+
+    @contextmanager
+    def transaction():
+        steps.append("begin")
+        yield
+        steps.append("commit")
+
+    monkeypatch.setattr(module.context, "configure", lambda **_kwargs: None)
+    monkeypatch.setattr(module.context, "begin_transaction", transaction)
+    monkeypatch.setattr(module.context, "run_migrations", lambda: steps.append("migrate"))
+    module._run_on(
+        SimpleNamespace(
+            dialect=SimpleNamespace(name=dialect), execute=lambda sql: steps.append(str(sql))
+        )
+    )
+
+    locks = [step for step in steps if "pg_advisory_xact_lock" in step]
+    assert len(locks) == (dialect == "postgresql")
+    assert steps == ["begin", *locks, "migrate", "commit"]
 
 
 class _FakeDialectSession:

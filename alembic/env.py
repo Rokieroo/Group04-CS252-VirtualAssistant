@@ -13,7 +13,7 @@ import os
 from logging.config import fileConfig
 from pathlib import Path
 
-from sqlalchemy import create_engine, event, pool
+from sqlalchemy import create_engine, event, pool, text
 from sqlalchemy.engine import make_url
 
 from alembic import context
@@ -83,6 +83,14 @@ def _run_on(connection) -> None:
         render_as_batch=connection.dialect.name == "sqlite",
     )
     with context.begin_transaction():
+        if connection.dialect.name == "postgresql":
+            # Two instances starting after a deploy take turns (#637), on the CLI and in the
+            # API alike. Taken before Alembic reads the current revision, so the second one
+            # finds nothing to do. Transaction-scoped: ends on commit or rollback, and works
+            # behind a transaction pooler (Neon), where a session lock would not.
+            connection.execute(
+                text("SELECT pg_advisory_xact_lock(hashtextextended('pathly_alembic_upgrade', 0))")
+            )
         context.run_migrations()
 
 
