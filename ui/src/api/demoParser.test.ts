@@ -53,3 +53,24 @@ async function zip(name: string, content: string): Promise<Blob> {
   end.setUint32(16, centralAt, true);
   return new Blob([local.buffer, file, data, central.buffer, file, end.buffer]);
 }
+
+it("rejects incomplete document directories with a readable format error (#640)", async () => {
+  const file = await zip("word/document.xml", "Hello");
+  await expect(docxText(file.slice(0, -10))).rejects.toMatchObject({ status: 415 });
+});
+
+it("rejects a directory that points outside the file (#640)", async () => {
+  const bytes = await (await zip("word/document.xml", "Hello")).arrayBuffer();
+  new DataView(bytes).setUint32(bytes.byteLength - 6, 0xffffff, true);
+  await expect(docxText(new Blob([bytes]))).rejects.toMatchObject({ status: 415 });
+});
+
+it("limits decoded document size (#640)", async () => {
+  const file = await zip("word/document.xml", "a".repeat(5 * 1024 * 1024 + 1));
+  await expect(docxText(file)).rejects.toMatchObject({ status: 413, code: "document_too_large" });
+});
+
+it("reads a document with stray bytes after its directory, as the server does (#640)", async () => {
+  const file = await zip("word/document.xml", "<w:p>Hello</w:p>");
+  expect(await docxText(new Blob([file, "\n\n"]))).toContain("Hello");
+});

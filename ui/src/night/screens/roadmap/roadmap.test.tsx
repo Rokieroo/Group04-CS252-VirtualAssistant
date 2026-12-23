@@ -1860,3 +1860,26 @@ it("preserves genesis nodes in NightApp when post-build roadmap reload takes lon
   await waitFor(() => expect(graphLoaded).toBe(true));
   expect(document.getElementById("backdrop")?.textContent).toContain("Arrays");
 });
+
+it("offers retry then Build after switching away from a course with a roadmap (#640)", async () => {
+  let fail = true;
+  function SwitchCourse() {
+    const [id, setId] = useState("c1");
+    return <><button onClick={() => setId("c2")}>Switch course</button><Syllabus arg={id} /></>;
+  }
+  const api = base((_m, path) => {
+    if (path === "/courses") return [...courses, { id: "c2", title: "Networks", code: "CS200" }];
+    if (path === "/courses/c1/syllabus") return savedSyllabus;
+    if (path === "/courses/c1/roadmaps") return [roadmap];
+    if (path === "/courses/c2/syllabus") return { ...savedSyllabus, id: "s2", course_id: "c2" };
+    if (path === "/courses/c2/roadmaps") return fail ? Response.json({ detail: "offline" }, { status: 500 }) : [];
+    return undefined;
+  });
+  renderNight(<SwitchCourse />, { route: "syllabus", api });
+  await screen.findByLabelText(/Hide Heaps/);
+  fireEvent.click(screen.getByText("Switch course"));
+  const error = await screen.findByText(/Could not check whether this course/);
+  fail = false;
+  fireEvent.click(error.closest('[role="alert"]')!.querySelector("button")!);
+  expect(await screen.findByRole("button", { name: "Build roadmap" })).toBeTruthy();
+});

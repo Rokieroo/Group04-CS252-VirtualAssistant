@@ -104,7 +104,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
   const tabsCardRef = useRef<HTMLDivElement>(null);
   // Does this course have a roadmap yet? A confirmed syllabus without one offers "Build roadmap".
   const roadmapsPath = `/courses/${encodeURIComponent(courseId)}/roadmaps`;
-  const roadmaps = useAsync(courseId && !isUnsavedAiDraft ? () => call<Roadmap[]>(roadmapsPath) : null, [courseId, isUnsavedAiDraft, roadmap?.id]);
+  const roadmaps = useAsync(courseId && !isUnsavedAiDraft ? async () => ({ courseId, list: await call<Roadmap[]>(roadmapsPath) }) : null, [courseId, isUnsavedAiDraft, roadmap?.id]);
   // A build outlives the screen: once the learner left it (or this course), it must not navigate.
   const mounted = useRef(false);
   const cancelGenesisRef = useRef<(() => void) | null>(null);
@@ -313,7 +313,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
         if (!owns()) return;
         setError(`${S.buildFailed} ${syllabusError(result.error)}`);
         // Build comes back only after a successful empty list; a failed check offers its retry.
-        if (result.roadmaps) roadmaps.setData(result.roadmaps);
+        if (result.roadmaps) roadmaps.setData({ courseId, list: result.roadmaps });
         else roadmaps.reload();
         return;
       }
@@ -387,9 +387,10 @@ export default function Syllabus({ arg }: { arg?: string }) {
       notifyBuilds();
     }
   }
-  const hasRoadmap = (roadmap != null && roadmap.course_id === courseId) || Boolean(roadmaps.data?.length);
+  const currentList = roadmaps.data && roadmaps.data.courseId === courseId ? roadmaps.data.list : undefined;
+  const hasRoadmap = (roadmap != null && roadmap.course_id === courseId) || Boolean(currentList?.length);
   const confirmedSyllabus = draft.status === "confirmed" && Boolean(draft.id);
-  const canBuild = confirmedSyllabus && !hasRoadmap && (building || (roadmaps.data !== undefined && !roadmaps.loading && !roadmaps.error));
+  const canBuild = confirmedSyllabus && !hasRoadmap && (building || (currentList !== undefined && !roadmaps.loading && !roadmaps.error));
   // Without the roadmap list there is no telling whether Build is safe: say so and offer a retry.
   const roadmapsFailed = confirmedSyllabus && !hasRoadmap && Boolean(roadmaps.error) && !roadmaps.loading;
 
