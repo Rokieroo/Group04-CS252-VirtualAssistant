@@ -9987,6 +9987,15 @@
           "quote": {
             "type": "string",
             "title": "Quote"
+          },
+          "quote_kind": {
+            "type": "string",
+            "enum": [
+              "verbatim",
+              "summary"
+            ],
+            "title": "Quote Kind",
+            "default": "verbatim"
           }
         },
         "type": "object",

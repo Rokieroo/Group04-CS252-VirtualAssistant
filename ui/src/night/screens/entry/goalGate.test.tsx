@@ -279,4 +279,28 @@ describe("Self-study gate", () => {
     expect(await screen.findByText(/Laying out 1 course by tier/)).toBeTruthy();
     act(() => fireEvent.click(skip));
   });
+
+  it("renders summary entries with a topic summary label instead of a blockquote (#631)", async () => {
+    const startWithSummary = {
+      ...QUESTIONS,
+      questions: [
+        { ...QUESTIONS.questions[0], quote_kind: "summary" },
+        { ...QUESTIONS.questions[1], quote_kind: "verbatim" },
+      ],
+    };
+    renderNight(<Start />, { route: "start", api: api([], ME, startWithSummary) });
+    fireEvent.click(screen.getByRole("button", { name: "No syllabus? Start from a goal →" }));
+    fireEvent.change(screen.getByLabelText("Your goal"), { target: { value: "Algorithms" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start the test" }));
+    expect(await screen.findByRole("heading", { name: "Worst-case time of binary search?" })).toBeTruthy();
+    expect(screen.getByText(/Topic summary \(not a verbatim quote\):/)).toBeTruthy();
+    expect(document.querySelector("blockquote.excerpt")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: /O\(log n\)/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByRole("heading", { name: /Which strategy stores every element/ })).toBeTruthy();
+    const bq = document.querySelector("blockquote.excerpt");
+    expect(bq).toBeTruthy();
+    expect(bq?.textContent).toContain("In open addressing");
+  });
 });

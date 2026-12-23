@@ -27,7 +27,11 @@ def provider_licenses(provider: dict) -> list[str]:
 @pytest.mark.parametrize("license_id", sorted(LICENSES))
 def test_only_reusable_licenses_allow_verbatim_items(license_id):
     # spec 12.2: exercises are stored word for word only under CC0 / BY / BY-SA terms.
-    restricted = "-NC" in license_id or "-ND" in license_id or license_id == "ALL-RIGHTS-RESERVED"
+    restricted = (
+        "-NC" in license_id
+        or "-ND" in license_id
+        or license_id in {"ALL-RIGHTS-RESERVED", "IETF-TLP", "W3C-DOCUMENT-LICENSE"}
+    )
     assert LICENSES[license_id]["verbatim"] is not restricted
 
 

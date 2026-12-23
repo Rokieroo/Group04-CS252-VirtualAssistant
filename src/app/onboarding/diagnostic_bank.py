@@ -9,6 +9,26 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import Any, Literal
 
+from app.catalog.sources import load_sources
+
+# Allowed source_ref prefixes per registered catalog provider (data/policy/catalog_sources.yaml).
+SOURCE_REF_PREFIXES: dict[str, tuple[str, ...]] = {
+    "mit_ocw": (
+        "MIT ",
+        "Lehman, Leighton & Meyer, Mathematics for Computer Science (MIT 6.042J, 2015)",
+    ),
+    "green_tea_press": ("Allen B. Downey, Think Python 2e",),
+    "dr_chuck": ("Charles R. Severance, Python for Everybody",),
+    "rfc_editor": ("RFC ",),
+    "nist": ("NIST ",),
+    "doe_handbooks": ("DOE Fundamentals Handbook:",),
+    "scrum_guide": ("Schwaber & Sutherland, The Scrum Guide",),
+    "w3c": ("W3C, ",),
+    "project_gutenberg": ("Kittredge & Farley, An Advanced English Grammar",),
+    "wikipedia": ("Wikipedia, ",),
+    "nxbgd_sgk": ("SGK Toán 11 Kết nối tri thức", "SGK Toán 12 Kết nối tri thức"),
+}
+
 
 @dataclass(frozen=True)
 class DiagnosticQuestion:
@@ -26,6 +46,8 @@ class DiagnosticQuestion:
     quote: str
     explanation: str
     public_quote: str | None = None
+    source_provider: str = ""
+    quote_kind: Literal["verbatim", "summary"] = "verbatim"
 
     def _safe_public_quote(self) -> str:
         """Return a verified non-spoiling citation excerpt for learner-facing payloads."""
@@ -67,7 +89,30 @@ class DiagnosticQuestion:
             "source_ref": self.source_ref,
             "source_page": self.source_page,
             "quote": self._safe_public_quote(),
+            "quote_kind": self.quote_kind,
         }
+
+
+def validate_diagnostic_question_source(q: DiagnosticQuestion) -> None:
+    """Raise ValueError when a bank entry cites an unregistered or disallowed source."""
+    if q.origin == "catalog":
+        raise ValueError(
+            f"{q.id}: origin='catalog' is disallowed in the static diagnostic bank; "
+            "use 'ai_formative' backed by a registered source"
+        )
+    sources = load_sources()
+    provider = sources.providers.get(q.source_provider)
+    if provider is None or provider.use != "source":
+        raise ValueError(
+            f"{q.id}: source_provider {q.source_provider!r} is not registered "
+            "with use='source' in data/policy/catalog_sources.yaml"
+        )
+    prefixes = SOURCE_REF_PREFIXES.get(q.source_provider)
+    if not prefixes or not q.source_ref.startswith(prefixes):
+        raise ValueError(
+            f"{q.id}: source_ref {q.source_ref!r} does not match allowed prefixes "
+            f"for provider {q.source_provider!r}"
+        )
 
 
 
@@ -85,6 +130,14 @@ class DiagnosticQuestion:
 #   Python for Everybody (CC BY-NC-SA 3.0): https://do1.dr-chuck.com/pythonlearn/EN_us/pythonlearn.pdf
 #   CSS 2.1 Specification (W3C Document License): https://www.w3.org/TR/CSS21/css2.pdf
 #   Kittredge & Farley (public domain): https://www.gutenberg.org/ebooks/45814
+#   Additional registered open sources added in #631 (replacing 14 commercial-book entries):
+#     MIT OCW 6.006 (F11 lec03/lec13), 6.034 (S05 §2.5), 6.087 (IAP10 lec11), 6.096 (IAP11 lec07),
+#       6.830 (F10 lec03), 6.867 (F06 lec06), 18.06SC (F11 Ses2.8sum) — CC BY-NC-SA 4.0/3.0
+#     Wikipedia (CC BY-SA 4.0): "Array (data structure)", "Gradient", "Bayes' theorem",
+#       "Thread (computing)" — source_page is 1 because Wikipedia articles have no PDF pages.
+#   The 9 K-12 VN SGK Math entries cite `nxbgd_sgk` as `quote_kind="summary"` until checked
+#   against physical SGK Toán 11/12 Kết nối tri thức books (not shown as verbatim blockquotes).
+#   All 8 source families registered in data/policy/catalog_sources.yaml & ADR 004 §3 (#631).
 
 # Curated, verifiable catalog-cited diagnostic bank covering both IT/CS & THPT Math frameworks.
 _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
@@ -98,11 +151,13 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             prompt="Trong một vòng lặp for lồng nhau với i chạy 0..n-1 và j chạy 0..n-1, số lần thực thi thân vòng lặp là bao nhiêu?",
             choices=("n", "2n", "n^2", "log n"),
             correct_index=2,
-            origin="catalog",
-            source_ref="Allen B. Downey, Think Python §7.3",
-            source_page=65,
-            quote="A loop inside another loop multiplies the inner iteration count by the outer iteration count.",
-            public_quote="A loop inside another loop repeats an inner iteration block for each outer iteration.",
+            origin="ai_formative",
+            source_ref="Allen B. Downey, Think Python 2e §18.4",
+            source_page=196,
+            quote="The easiest way to populate the deck is with a nested loop. The outer loop enumerates the suits from 0 to 3. The inner loop enumerates the ranks from 1 to 13.",
+            public_quote="The easiest way to populate the deck is with a nested loop.",
+            source_provider="green_tea_press",
+            quote_kind="verbatim",
             explanation="Vòng lặp ngoài chạy n lần và mỗi lần chạy vòng lặp trong n lần nên tổng cộng n*n = n^2 lần.",
         ),
         DiagnosticQuestion(
@@ -114,11 +169,13 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             prompt="Truy cập một phần tử theo chỉ số i trong mảng một chiều liên tiếp có độ phức tạp thời gian là gì?",
             choices=("O(1)", "O(log n)", "O(n)", "O(n log n)"),
             correct_index=0,
-            origin="catalog",
-            source_ref="Brian Kernighan & Dennis Ritchie, The C Programming Language §5.3",
-            source_page=98,
-            quote="Array indexing computes base address plus offset in constant time independent of array length.",
-            public_quote="Array indexing locates an element in contiguous storage by its index.",
+            origin="ai_formative",
+            source_ref="Wikipedia, \"Array (data structure)\"",
+            source_page=1,
+            quote="An array is stored such that the position (memory address) of each element can be computed from its index tuple by a mathematical formula.",
+            public_quote="In computer science, an array is a data structure consisting of a collection of elements (values or variables), of the same memory size, each identified by at least one array index or key",
+            source_provider="wikipedia",
+            quote_kind="verbatim",
             explanation="Địa chỉ phần tử thứ i được tính trực tiếp bằng phép cộng địa chỉ cơ sở nên mất O(1).",
         ),
         DiagnosticQuestion(
@@ -130,11 +187,13 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             prompt="Điều gì xảy ra nếu bộ nhớ được cấp phát động bằng malloc/new không được giải phóng khi không còn tham chiếu?",
             choices=("Stack overflow ngay lập tức", "Rò rỉ bộ nhớ (memory leak)", "Tự động nén heap", "Tăng tốc độ CPU"),
             correct_index=1,
-            origin="catalog",
-            source_ref="Kernighan & Ritchie, The C Programming Language §8.7",
-            source_page=185,
-            quote="Dynamically allocated blocks remain reserved until explicitly returned via free, otherwise leaking memory.",
-            public_quote="Dynamically allocated blocks are managed on the heap until explicitly freed.",
+            origin="ai_formative",
+            source_ref="MIT 6.087 Practical Programming in C (IAP 2010), Lecture 11",
+            source_page=28,
+            quote="C implements no garbage collector [...] Memory not freed remains in virtual memory until program terminates",
+            public_quote="C implements no garbage collector",
+            source_provider="mit_ocw",
+            quote_kind="verbatim",
             explanation="Bộ nhớ heap không tự thu hồi trong C/C++ nếu không gọi free/delete, dẫn đến rò rỉ bộ nhớ.",
         ),
         DiagnosticQuestion(
@@ -146,11 +205,13 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             prompt="Thành phần bắt buộc để một hàm đệ quy dừng lại và không gây tràn ngăn xếp (stack overflow) là gì?",
             choices=("Biến toàn cục", "Trường hợp cơ sở (base case)", "Vòng lặp while", "Ép kiểu con trỏ"),
             correct_index=1,
-            origin="catalog",
-            source_ref="Eric S. Roberts, Thinking Recursively §2.1",
-            source_page=24,
-            quote="Every valid recursive function must contain at least one simple base case that returns without recursing.",
-            public_quote="Every valid recursive function requires a non-recursive terminating branch.",
+            origin="ai_formative",
+            source_ref="Allen B. Downey, Think Python 2e §5.10",
+            source_page=67,
+            quote="review your function to confirm that there is a base case that does not make a recursive call.",
+            public_quote="In most programming environments, a program with infinite recursion does not really run forever. Python reports an error message when the maximum recursion depth is reached",
+            source_provider="green_tea_press",
+            quote_kind="verbatim",
             explanation="Trường hợp cơ sở giúp chuỗi gọi đệ quy dừng lại khi bài toán đủ nhỏ.",
         ),
         DiagnosticQuestion(
@@ -162,11 +223,13 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             prompt="Độ phức tạp thời gian xấu nhất của tìm kiếm nhị phân (binary search) trên mảng đã sắp xếp kích thước n là bao nhiêu?",
             choices=("O(1)", "O(log n)", "O(n)", "O(n log n)"),
             correct_index=1,
-            origin="catalog",
-            source_ref="Cormen et al., Introduction to Algorithms (CLRS) §2.3",
-            source_page=27,
-            quote="Binary search halves the remaining subarray on each comparison, taking Theta(lg n) worst-case time.",
-            public_quote="Binary search operates on a sorted subarray by comparing against a middle element.",
+            origin="ai_formative",
+            source_ref="MIT 6.006 Introduction to Algorithms (Fall 2011), Lecture 3",
+            source_page=17,
+            quote="Use binary search to find the right position Binary search with take Θ(log n) time.",
+            public_quote="insert key A[j] into the (already sorted) sub-array A[1 .. j-1].",
+            source_provider="mit_ocw",
+            quote_kind="verbatim",
             explanation="Mỗi bước so sánh loại bỏ một nửa số phần tử còn lại nên tối đa khoảng log2(n) bước.",
         ),
         DiagnosticQuestion(
@@ -178,11 +241,13 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             prompt="Thuật toán nào dùng hàng đợi (FIFO) để duyệt đồ thị theo từng mức từ đỉnh nguồn và tìm đường đi ngắn nhất trên đồ thị không trọng số?",
             choices=("DFS", "BFS", "Kruskal", "Topological Sort"),
             correct_index=1,
-            origin="catalog",
-            source_ref="Cormen et al., Introduction to Algorithms (CLRS) §22.2",
-            source_page=594,
-            quote="Breadth-first search uses a FIFO queue to discover vertices layer by layer and yields shortest paths in unweighted graphs.",
-            public_quote="Graph traversal from a source vertex using a queue in unweighted graphs.",
+            origin="ai_formative",
+            source_ref="MIT 6.006 Introduction to Algorithms (Fall 2011), Lecture 13",
+            source_page=4,
+            quote="Breadth-First Search Explore graph level by level from s",
+            public_quote="level i = vertices reachable by path of i edges but not fewer",
+            source_provider="mit_ocw",
+            quote_kind="verbatim",
             explanation="BFS mở rộng các đỉnh theo khoảng cách cạnh tăng dần nhờ hàng đợi FIFO.",
         ),
         DiagnosticQuestion(
@@ -194,11 +259,13 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             prompt="Cơ chế nào cho phép lời gọi cùng một phương thức trên tham chiếu lớp cơ sở thực thi hành vi riêng của từng lớp dẫn xuất tại runtime?",
             choices=("Overloading tĩnh", "Đa hình động (dynamic polymorphism)", "Friend function", "Macro tiền xử lý"),
             correct_index=1,
-            origin="catalog",
-            source_ref="Grady Booch, Object-Oriented Analysis and Design §3.2",
-            source_page=108,
-            quote="Dynamic polymorphism dispatches a virtual operation to the concrete subclass implementation at run time.",
-            public_quote="Virtual operations dispatch to the concrete subclass implementation at run time.",
+            origin="ai_formative",
+            source_ref="MIT 6.096 Introduction to C++ (IAP 2011), Lecture 7",
+            source_page=6,
+            quote="Usually we'd want the program to select the correct function at runtime based on which kind of object is pointed to. [...] Selecting the correct function at runtime is called dynamic dispatch.",
+            public_quote="Once a method is declared virtual in some class C, it is virtual in every derived class of C, even if not explicitly declared as such.",
+            source_provider="mit_ocw",
+            quote_kind="verbatim",
             explanation="Đa hình động thông qua ghi đè phương thức ảo quyết định hàm được gọi theo đối tượng thực tế.",
         ),
         DiagnosticQuestion(
@@ -215,11 +282,13 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
                 "Thay thế hoàn toàn B+ tree",
             ),
             correct_index=1,
-            origin="catalog",
-            source_ref="Silberschatz, Korth & Sudarshan, Database System Concepts §8.3",
-            source_page=334,
-            quote="Normalization decomposes relation schemas using functional dependencies to eliminate redundancy and update anomalies.",
-            public_quote="Normalization decomposes relation schemas using functional dependencies...",
+            origin="ai_formative",
+            source_ref="MIT 6.830 Database Systems (Fall 2010), Lecture 3",
+            source_page=6,
+            quote="Functional dependency: for any two collections of columns, second set is determined by the first set; i.e. it is a function. [...] Problems: 1) redundancy: cage_size repeated for each animal in the case 2) cannot have an empty cage",
+            public_quote="Functional dependency: for any two collections of columns, second set is determined by the first set; i.e. it is a function.",
+            source_provider="mit_ocw",
+            quote_kind="verbatim",
             explanation="Chuẩn hoá loại bỏ phụ thuộc bắc cầu và dư thừa để tránh lỗi khi chèn, sửa, xoá.",
         ),
         DiagnosticQuestion(
@@ -236,11 +305,13 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
                 "Hướng giảm tuyến tính cố định",
             ),
             correct_index=0,
-            origin="catalog",
-            source_ref="James Stewart, Calculus §14.6",
-            source_page=943,
-            quote="The gradient vector points in the direction of maximum rate of increase of the function.",
-            public_quote="The gradient vector characterizes the directional rate of change of a multivariable function.",
+            origin="ai_formative",
+            source_ref="Wikipedia, \"Gradient\"",
+            source_page=1,
+            quote="In vector calculus, the gradient ∇f of a scalar-valued differentiable function f of several variables is the vector field (or vector-valued function) whose value at a point p gives the direction and the rate of fastest increase.",
+            public_quote="In vector calculus, the gradient ∇f of a scalar-valued differentiable function f of several variables is the vector field (or vector-valued function)",
+            source_provider="wikipedia",
+            quote_kind="verbatim",
             explanation="Gradient tại một điểm chỉ theo hướng có tốc độ tăng lớn nhất của hàm số.",
         ),
         DiagnosticQuestion(
@@ -257,11 +328,13 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
                 "Vectơ trực chuẩn",
             ),
             correct_index=1,
-            origin="catalog",
-            source_ref="Gilbert Strang, Introduction to Linear Algebra §6.1",
-            source_page=288,
-            quote="An eigenvector of A is a nonzero vector v such that Av = lambda v for a scalar eigenvalue lambda.",
-            public_quote="A nonzero vector whose direction is preserved under a linear transformation up to scaling.",
+            origin="ai_formative",
+            source_ref="MIT 18.06SC Linear Algebra (Fall 2011), Session 2.8 Summary",
+            source_page=1,
+            quote="Eigenvectors are vectors for which Ax is parallel to x. In other words: Ax = λx. In this equation, x is an eigenvector of A and λ is an eigenvalue of A.",
+            public_quote="A matrix A acts on vectors x like a function does, with input x and output Ax.",
+            source_provider="mit_ocw",
+            quote_kind="verbatim",
             explanation="Biến đổi tuyến tính A chỉ co giãn vectơ riêng v theo hệ số vô hướng λ (trị riêng).",
         ),
         DiagnosticQuestion(
@@ -278,11 +351,13 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
                 "1 - P(A ∩ B)",
             ),
             correct_index=0,
-            origin="catalog",
-            source_ref="DeGroot & Schervish, Probability and Statistics §2.3",
-            source_page=73,
-            quote="Bayes' theorem expresses posterior probability P(A|B) as P(B|A)P(A) divided by P(B).",
-            public_quote="Bayes' theorem relates posterior probability to likelihood and prior probability.",
+            origin="ai_formative",
+            source_ref="Wikipedia, \"Bayes' theorem\"",
+            source_page=1,
+            quote="Independently of Bayes, Pierre-Simon Laplace used conditional probability to formulate the relation of an updated posterior probability from a prior probability, given evidence.",
+            public_quote="In probability theory, Bayes' theorem (alternatively Bayes' law or Bayes' rule), named after Thomas Bayes",
+            source_provider="wikipedia",
+            quote_kind="verbatim",
             explanation="P(A | B) = P(B | A)P(A) / P(B), nên tử số là tích của likelihood và prior.",
         ),
         DiagnosticQuestion(
@@ -299,11 +374,13 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
                 "Thay thế hàm kích hoạt phi tuyến",
             ),
             correct_index=1,
-            origin="catalog",
-            source_ref="Hastie, Tibshirani & Friedman, Elements of Statistical Learning §3.4",
-            source_page=61,
-            quote="Shrinkage methods penalize large coefficients to control variance and reduce overfitting.",
-            public_quote="Shrinkage penalties constrain model parameters during training to improve generalization.",
+            origin="ai_formative",
+            source_ref="MIT 6.867 Machine Learning (Fall 2006), Lecture 6",
+            source_page=5,
+            quote="Regularization of the parameters is almost always used in conjunction with higher dimensional feature vectors. This is necessary since otherwise the higher order models could seriously overfit to the data.",
+            public_quote="Note that all these models are linear in the parameters but non-linear in x, save the standard linear regression model in Figure 2a.",
+            source_provider="mit_ocw",
+            quote_kind="verbatim",
             explanation="Phạt độ lớn trọng số giúp mô hình bớt nhạy cảm với nhiễu và khái quát hóa tốt hơn.",
         ),
         DiagnosticQuestion(
@@ -320,11 +397,13 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
                 "h(n) tăng theo số đỉnh đã mở rộng",
             ),
             correct_index=1,
-            origin="catalog",
-            source_ref="Russell & Norvig, Artificial Intelligence: A Modern Approach §3.5",
-            source_page=94,
-            quote="A* search is optimal on trees whenever the heuristic function h(n) is admissible and never overestimates cost.",
-            public_quote="Optimality of A* search depends on a lower-bound property of the heuristic estimate.",
+            origin="ai_formative",
+            source_ref="MIT 6.034 Artificial Intelligence (Spring 2005), Section 2.5",
+            source_page=11,
+            quote="We call an estimate that always underestimates the remaining distance from any node an admissible (heuristic) estimate. [...] UC using an admissible heuristic is known as A* (A star).",
+            public_quote="What we can do is to enumerate the paths by order of the SUM of the actual path length and the estimate of the remaining distance.",
+            source_provider="mit_ocw",
+            quote_kind="verbatim",
             explanation="Heuristic không đánh giá quá cao chi phí còn lại giúp A* không bỏ sót lời giải tối ưu.",
         ),
         DiagnosticQuestion(
@@ -341,6 +420,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=22,
             quote="An implication (“P IMPLIES Q”) is logically equivalent to its contrapositive",
             public_quote="Proving one is as good as proving the other",
+            source_provider="mit_ocw",
             explanation="Mệnh đề phản đảo ¬Q → ¬P luôn cùng giá trị chân lý với P → Q; mệnh đề đảo Q → P thì không.",
         ),
         DiagnosticQuestion(
@@ -362,6 +442,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=350,
             quote="A relation is an equivalence relation if it is reflexive, symmetric, and transitive.",
             public_quote="Congruence modulo n is an important example of an equivalence relation",
+            source_provider="mit_ocw",
             explanation="Quan hệ tương đương cần cả ba: phản xạ, đối xứng và bắc cầu. Thay đối xứng bằng phản đối xứng thì được thứ tự bộ phận.",
         ),
         DiagnosticQuestion(
@@ -378,6 +459,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=434,
             quote="There is a unique path between every pair of vertices.",
             public_quote="Every tree has the following properties",
+            source_provider="mit_ocw",
             explanation="Cây liên thông nên có ít nhất một đường đi, và không có chu trình nên không thể có đường thứ hai.",
         ),
         DiagnosticQuestion(
@@ -394,6 +476,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=25,
             quote="2. SYN-SENT --> <SEQ=100><CTL=SYN> --> SYN-RECEIVED 3. ESTABLISHED <-- <SEQ=300><ACK=101><CTL=SYN,ACK> <-- SYN-RECEIVED 4. ESTABLISHED --> <SEQ=101><ACK=301><CTL=ACK> --> ESTABLISHED",
             public_quote="Basic Three-Way Handshake for Connection Synchronization",
+            source_provider="rfc_editor",
             explanation="Bên mở kết nối gửi SYN, bên nhận trả SYN kèm ACK, rồi bên mở xác nhận bằng ACK.",
         ),
         DiagnosticQuestion(
@@ -415,6 +498,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=1,
             quote="The protocol is transaction oriented, and delivery and duplicate protection are not guaranteed.",
             public_quote="This protocol provides a procedure for application programs to send messages to other programs with a minimum of protocol mechanism.",
+            source_provider="rfc_editor",
             explanation="UDP không bảo đảm gói đến nơi hay không bị trùng; ứng dụng cần độ tin cậy thì dùng TCP hoặc tự xử lý.",
         ),
         DiagnosticQuestion(
@@ -431,6 +515,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=6,
             quote="The slow start algorithm is used when cwnd < ssthresh, while the congestion avoidance algorithm is used when cwnd > ssthresh.",
             public_quote="The [...] algorithm is used when cwnd < ssthresh",
+            source_provider="rfc_editor",
             explanation="Dưới ngưỡng ssthresh, TCP dùng slow start để tăng nhanh cwnd; vượt ngưỡng thì chuyển sang congestion avoidance.",
         ),
         DiagnosticQuestion(
@@ -447,6 +532,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=4,
             quote="Since we have x + ~x = -1, it follows that -x = ~x + 1.",
             public_quote="Complementary Relationship Important identity",
+            source_provider="mit_ocw",
             explanation="Đảo mọi bit của x cho -x - 1, nên cộng thêm 1 được -x.",
         ),
         DiagnosticQuestion(
@@ -463,6 +549,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=52,
             quote="The %rsp register points to the bottom of the current stack frame.",
             public_quote="The Linux x86-64 calling convention organizes the stack into frames, where each function instantiation gets a single frame of its own.",
+            source_provider="mit_ocw",
             explanation="%rsp là con trỏ ngăn xếp; %rbp trỏ tới đầu kia của khung, %rip là con trỏ lệnh, %rax chứa giá trị trả về.",
         ),
         DiagnosticQuestion(
@@ -479,6 +566,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=7,
             quote="Too many blocks from the same set in the cache. The block would not have been evicted with a fully associative cache.",
             public_quote="Taxonomy of Cache Misses",
+            source_provider="mit_ocw",
             explanation="Conflict miss xảy ra do giới hạn độ kết hợp; cache kết hợp toàn phần cùng dung lượng sẽ không đẩy khối này ra.",
         ),
         DiagnosticQuestion(
@@ -495,6 +583,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=6,
             quote="The Product Owner is accountable for maximizing the value of the product resulting from the work of the Scrum Team.",
             public_quote="Developers are the people in the Scrum Team that are committed to creating any aspect of a usable Increment each Sprint.",
+            source_provider="scrum_guide",
             explanation="Product Owner chịu trách nhiệm về giá trị sản phẩm; Scrum Master lo hiệu quả của Scrum, Developers tạo ra Increment.",
         ),
         DiagnosticQuestion(
@@ -516,6 +605,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=23,
             quote="Continuous integration involves developers frequently merging code changes into a central repository where automated builds and tests run.",
             public_quote="Build is the process of converting the source code to executable code for the platform on which it is intended to run.",
+            source_provider="nist",
             explanation="CI gộp thay đổi thường xuyên vào kho chung và để build cùng test tự động phát hiện lỗi sớm.",
         ),
         DiagnosticQuestion(
@@ -532,6 +622,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=15,
             quote="The number of tests required for a software module is equal to the cyclomatic complexity of that module.",
             public_quote="all decision outcomes must be exercised independently during testing",
+            source_provider="nist",
             explanation="Số ca kiểm thử cần thiết bằng đúng độ phức tạp cyclomatic của module, tức là 6.",
         ),
         DiagnosticQuestion(
@@ -548,6 +639,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=73,
             quote="Of the request methods defined by this specification, PUT, DELETE, and safe request methods are idempotent.",
             public_quote="A request method is considered \"idempotent\" if the intended effect on the server of multiple identical requests with that method is the same as the effect for a single such request.",
+            source_provider="rfc_editor",
             explanation="GET là phương thức an toàn nên idempotent; PUT và DELETE cũng idempotent. Gửi lại POST có thể tạo thêm một tài nguyên nữa.",
         ),
         DiagnosticQuestion(
@@ -569,6 +661,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=13,
             quote="the attribute instructs the user agent to omit the cookie when providing access to cookies via \"non-HTTP\" APIs (such as a web browser API that exposes cookies to scripts).",
             public_quote="a cookie can have both the HttpOnly and the Secure attribute",
+            source_provider="rfc_editor",
             explanation="HttpOnly ẩn cookie khỏi script nên giảm thiệt hại khi bị XSS. Chỉ gửi qua HTTPS là việc của Secure.",
         ),
         DiagnosticQuestion(
@@ -585,6 +678,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=23,
             quote="The no-store response directive indicates that a cache MUST NOT store any part of either the immediate request or the response and MUST NOT use the response to satisfy any other request.",
             public_quote="The [...] response directive indicates that a cache MUST NOT store any part of either the immediate request or the response",
+            source_provider="rfc_editor",
             explanation="no-store cấm lưu hoàn toàn; no-cache vẫn cho lưu nhưng phải xác thực lại trước khi dùng.",
         ),
         DiagnosticQuestion(
@@ -601,6 +695,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=9,
             quote="The block size (i.e., the length of the data inputs and outputs) is 128 bits in each case.",
             public_quote="This Standard specifies three instantiations of Rijndael",
+            source_provider="nist",
             explanation="Con số 256 là độ dài khóa; kích thước khối của AES luôn là 128 bit.",
         ),
         DiagnosticQuestion(
@@ -622,6 +717,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=4,
             quote="it is computationally infeasible 1) to find a message that corresponds to a given message digest, or 2) to find two different messages that produce the same message digest.",
             public_quote="The message digests range in length from 160 to 512 bits, depending on the algorithm.",
+            source_provider="nist",
             explanation="Hàm băm an toàn phải kháng đảo ngược và kháng va chạm; nó không có khóa và không giải mã được.",
         ),
         DiagnosticQuestion(
@@ -643,6 +739,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=62,
             quote="When public key cryptography is used for encryption, any party may use any other party's public key to encrypt [...]",
             public_quote="Both secret and public key cryptography can be used for data encryption although not all public key algorithms provide for data encryption.",
+            source_provider="nist",
             explanation="Mã hóa bằng khóa công khai của người nhận; chỉ người giữ khóa bí mật tương ứng (Bình) giải mã được.",
         ),
         DiagnosticQuestion(
@@ -659,6 +756,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=7,
             quote="The consumer does not manage or control the underlying cloud infrastructure but has control over operating systems, storage, and deployed applications",
             public_quote="The capability provided to the consumer is to provision processing, storage, networks, and other fundamental computing resources",
+            source_provider="nist",
             explanation="Ở IaaS, nhà cung cấp quản lý hạ tầng bên dưới, còn bạn kiểm soát hệ điều hành, lưu trữ và ứng dụng.",
         ),
         DiagnosticQuestion(
@@ -680,6 +778,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=17,
             quote="With containers, multiple apps share the same OS kernel instance but are segregated from each other.",
             public_quote="Both VMs and containers allow multiple apps to share the same physical infrastructure, but they use different methods of separation.",
+            source_provider="nist",
             explanation="Mỗi máy ảo có nhân hệ điều hành riêng, còn container dùng chung nhân máy chủ và được cô lập bằng namespace.",
         ),
         DiagnosticQuestion(
@@ -696,6 +795,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=16,
             quote="in Kubernetes, containers run inside the smallest unit of deployment called a pod.",
             public_quote="are defined inside what is known as a node, where a node can be either a physical or virtual machine",
+            source_provider="nist",
             explanation="Container chạy bên trong pod; các pod được xếp lên node, và nhiều node tạo thành cluster.",
         ),
         DiagnosticQuestion(
@@ -712,11 +812,13 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
                 "Trạng thái lỗi cục bộ trên stack",
             ),
             correct_index=1,
-            origin="catalog",
-            source_ref="Silberschatz, Galvin & Gagne, Operating System Concepts §4.1",
-            source_page=161,
-            quote="Threads belonging to the same process share code, data, heap memory, and open files while keeping separate registers and stacks.",
-            public_quote="Threads belonging to the same process manage both shared and per-thread resources.",
+            origin="ai_formative",
+            source_ref="Wikipedia, \"Thread (computing)\"",
+            source_page=1,
+            quote="In particular, the threads of a process share its executable code and the values of its dynamically allocated variables and non-thread-local global variables at any given time.",
+            public_quote="The multiple threads of a given process may be executed concurrently (via multithreading capabilities), sharing resources such as memory, while different processes do not share these resources.",
+            source_provider="wikipedia",
+            quote_kind="verbatim",
             explanation="Các thread cùng process chia sẻ code, heap, biến toàn cục và file đang mở nhưng có stack/register riêng.",
         ),
     ),
@@ -730,11 +832,13 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             prompt="Tập giá trị của hàm số y = sin(x) trên tập số thực R là gì?",
             choices=("(-1; 1)", "[-1; 1]", "[0; 1]", "R"),
             correct_index=1,
-            origin="catalog",
+            origin="ai_formative",
             source_ref="SGK Toán 11 Kết nối tri thức (Tập 1) · Bài 3",
             source_page=24,
             quote="Hàm số y = sin x có tập xác định là R và tập giá trị là đoạn [-1; 1].",
             public_quote="Hàm số y = sin x có tập xác định là R...",
+            source_provider="nxbgd_sgk",
+            quote_kind="summary",
             explanation="Giá trị sin x luôn nằm trong đoạn đóng [-1; 1] với mọi x thực.",
         ),
         DiagnosticQuestion(
@@ -746,11 +850,13 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             prompt="Cho cấp số cộng (u_n) với u_1 = 3 và công sai d = 4. Số hạng u_5 bằng bao nhiêu?",
             choices=("15", "19", "23", "12"),
             correct_index=1,
-            origin="catalog",
+            origin="ai_formative",
             source_ref="SGK Toán 11 Kết nối tri thức (Tập 1) · Bài 6",
             source_page=49,
             quote="Số hạng tổng quát của cấp số cộng là u_n = u_1 + (n - 1)d.",
             public_quote="Số hạng tổng quát của cấp số cộng được xác định từ u_1 và công sai d.",
+            source_provider="nxbgd_sgk",
+            quote_kind="summary",
             explanation="u_5 = 3 + (5 - 1) * 4 = 19.",
         ),
         DiagnosticQuestion(
@@ -762,11 +868,13 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             prompt="Giới hạn lim(x -> 0) (sin x)/x bằng giá trị nào?",
             choices=("0", "1", "Không tồn tại", "+∞"),
             correct_index=1,
-            origin="catalog",
+            origin="ai_formative",
             source_ref="SGK Toán 11 Kết nối tri thức (Tập 1) · Bài 16",
             source_page=114,
             quote="Giới hạn cơ bản lim_{x->0} (sin x)/x = 1.",
             public_quote="Giới hạn cơ bản của biểu thức (sin x)/x khi x tiến tới 0.",
+            source_provider="nxbgd_sgk",
+            quote_kind="summary",
             explanation="Đây là giới hạn cơ bản quan trọng dùng để chứng minh đạo hàm hàm sin.",
         ),
         DiagnosticQuestion(
@@ -778,11 +886,13 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             prompt="Đạo hàm của hàm số f(x) = x^3 - 2x + 5 tại điểm x bất kỳ là gì?",
             choices=("3x^2 - 2", "3x^2 + 2", "x^2 - 2", "3x - 2"),
             correct_index=0,
-            origin="catalog",
+            origin="ai_formative",
             source_ref="SGK Toán 11 Kết nối tri thức (Tập 2) · Bài 32",
             source_page=88,
             quote="Đạo hàm của hàm luỹ thừa (x^n)' = n x^{n-1} và đạo hàm của hằng số bằng 0.",
             public_quote="Quy tắc tính đạo hàm của hàm luỹ thừa và đạo hàm của hằng số.",
+            source_provider="nxbgd_sgk",
+            quote_kind="summary",
             explanation="(x^3)' = 3x^2, (-2x)' = -2, (5)' = 0.",
         ),
         DiagnosticQuestion(
@@ -799,11 +909,13 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
                 "d cắt (P) tại 2 điểm",
             ),
             correct_index=1,
-            origin="catalog",
+            origin="ai_formative",
             source_ref="SGK Toán 11 Kết nối tri thức (Tập 2) · Bài 23",
             source_page=31,
             quote="Nếu đường thẳng d vuông góc với hai đường thẳng cắt nhau cùng thuộc mặt phẳng (P) thì d vuông góc với (P).",
             public_quote="Điều kiện để đường thẳng d vuông góc với mặt phẳng (P)...",
+            source_provider="nxbgd_sgk",
+            quote_kind="summary",
             explanation="Điều kiện đủ là vuông góc với hai đường thẳng cắt nhau thuộc mặt phẳng (P).",
         ),
         DiagnosticQuestion(
@@ -815,11 +927,13 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             prompt="Với hai biến cố độc lập A và B, công thức nhân xác suất P(A ∩ B) bằng gì?",
             choices=("P(A) + P(B)", "P(A) · P(B)", "P(A) - P(B)", "P(A) / P(B)"),
             correct_index=1,
-            origin="catalog",
+            origin="ai_formative",
             source_ref="SGK Toán 11 Kết nối tri thức (Tập 2) · Bài 29",
             source_page=69,
             quote="Hai biến cố A và B độc lập khi và chỉ khi P(AB) = P(A) · P(B).",
             public_quote="Hai biến cố A và B độc lập và công thức nhân xác suất.",
+            source_provider="nxbgd_sgk",
+            quote_kind="summary",
             explanation="Tính độc lập cho phép nhân trực tiếp xác suất hai biến cố.",
         ),
         DiagnosticQuestion(
@@ -831,11 +945,13 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             prompt="Nếu hàm số y = f(x) có đạo hàm f'(x) > 0 với mọi x thuộc khoảng (a; b) thì hàm số đó như thế nào trên (a; b)?",
             choices=("Nghịch biến", "Đồng biến", "Không đổi", "Đạt cực đại tại mọi điểm"),
             correct_index=1,
-            origin="catalog",
+            origin="ai_formative",
             source_ref="SGK Toán 12 Kết nối tri thức (Tập 1) · Bài 1",
             source_page=8,
             quote="Nếu f'(x) > 0 với mọi x thuộc khoảng K thì hàm số đồng biến trên khoảng K.",
             public_quote="Nếu f'(x) > 0 với mọi x thuộc khoảng K...",
+            source_provider="nxbgd_sgk",
+            quote_kind="summary",
             explanation="Đạo hàm dương trên khoảng mở K suy ra hàm số đồng biến trên K.",
         ),
         DiagnosticQuestion(
@@ -847,11 +963,13 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             prompt="Một nguyên hàm của hàm số f(x) = e^x + 2x là hàm nào sau đây?",
             choices=("e^x + x^2", "e^x + 2", "x·e^x + x^2", "e^x + 2x^2"),
             correct_index=0,
-            origin="catalog",
+            origin="ai_formative",
             source_ref="SGK Toán 12 Kết nối tri thức (Tập 2) · Bài 11",
             source_page=7,
             quote="Nguyên hàm của e^x là e^x + C và nguyên hàm của 2x là x^2 + C.",
             public_quote="Nguyên hàm của các hàm số cơ bản e^x và hàm luỹ thừa.",
+            source_provider="nxbgd_sgk",
+            quote_kind="summary",
             explanation="Đạo hàm của e^x + x^2 bằng e^x + 2x.",
         ),
         DiagnosticQuestion(
@@ -863,11 +981,13 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             prompt="Trong không gian Oxyz, vectơ pháp tuyến của mặt phẳng 2x - 3y + z - 5 = 0 là gì?",
             choices=("(2; -3; 1)", "(2; 3; -5)", "(-3; 1; -5)", "(2; -3; -5)"),
             correct_index=0,
-            origin="catalog",
+            origin="ai_formative",
             source_ref="SGK Toán 12 Kết nối tri thức (Tập 2) · Bài 14",
             source_page=34,
             quote="Mặt phẳng Ax + By + Cz + D = 0 có một vectơ pháp tuyến là n = (A; B; C).",
             public_quote="Mặt phẳng Ax + By + Cz + D = 0 và vectơ pháp tuyến của mặt phẳng.",
+            source_provider="nxbgd_sgk",
+            quote_kind="summary",
             explanation="Các hệ số của x, y, z lần lượt là 2, -3, 1.",
         ),
         DiagnosticQuestion(
@@ -884,6 +1004,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=83,
             quote="an object remains at rest (if originally at rest) or moves in a straight line with constant velocity if the net force on it is zero.",
             public_quote="The study of Newton's laws of motion allows us to understand and accurately describe the motion of objects and the forces that act on those objects.",
+            source_provider="doe_handbooks",
             explanation="Theo định luật I Newton, khi hợp lực bằng 0, vật đang chuyển động tiếp tục chuyển động thẳng đều.",
         ),
         DiagnosticQuestion(
@@ -900,6 +1021,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=89,
             quote="if no net external force acts upon an object, the momentum of the object remains constant.",
             public_quote="One of the most useful properties of momentum is that it is conserved.",
+            source_provider="doe_handbooks",
             explanation="Động lượng bảo toàn: 2·3 + 1·0 = (2 + 1)·v, suy ra v = 2 m/s.",
         ),
         DiagnosticQuestion(
@@ -916,6 +1038,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=139,
             quote="Mechanical power is the rate at which work is done.",
             public_quote="Mechanical power is expressed in units of joules/sec (joules/s) or a watt (W) in the mks system",
+            source_provider="doe_handbooks",
             explanation="Công suất là công thực hiện trong một đơn vị thời gian: P = A/t = 600/30 = 20 W.",
         ),
         DiagnosticQuestion(
@@ -932,6 +1055,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=29,
             quote="the force of electrostatic attraction, or repulsion, is directly proportional to the product of the two charges and inversely proportional to the square of the distance between them",
             public_quote="This leads us to the law of electrostatic attraction, commonly referred to as Coulomb’s Law of electrostatic charges",
+            source_provider="doe_handbooks",
             explanation="Lực Coulomb tỉ lệ nghịch với bình phương khoảng cách, nên khoảng cách gấp 2 thì lực giảm 4 lần.",
         ),
         DiagnosticQuestion(
@@ -948,6 +1072,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=38,
             quote="Current is equal to the applied voltage divided by the circuit resistance.",
             public_quote="Ohm’s Law defines this relationship and can be stated in three ways.",
+            source_provider="doe_handbooks",
             explanation="Theo định luật Ohm, I = U/R = 12/4 = 3 A.",
         ),
         DiagnosticQuestion(
@@ -964,6 +1089,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=2,
             quote="is the amplitude and cos (ωt) accounts for the Harmonic Oscillation",
             public_quote="The solution actually matches what the nature does to the mass",
+            source_provider="mit_ocw",
             explanation="Trong x = A·cos(ωt), hệ số A đứng trước cos là biên độ, nên A = 5 cm; 4π rad/s là tần số góc.",
         ),
         DiagnosticQuestion(
@@ -980,6 +1106,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=56,
             quote="The radioactive half-life is defined as the amount of time required for the activity to decrease to one-half of its original value.",
             public_quote="One of the most useful terms for estimating how quickly a nuclide will decay is the radioactive half-life.",
+            source_provider="doe_handbooks",
             explanation="15 ngày là 3 chu kì bán rã nên độ phóng xạ còn 800/2³ = 100 Bq.",
         ),
         DiagnosticQuestion(
@@ -996,6 +1123,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=123,
             quote="the pressure of a gas expanding at constant temperature varies inversely to the volume",
             public_quote="The results of certain experiments with gases at relatively low pressure led Robert Boyle to formulate a well-known law.",
+            source_provider="doe_handbooks",
             explanation="Nhiệt độ không đổi nên p·V không đổi: p₂ = 1·2/0,5 = 4 atm.",
         ),
         DiagnosticQuestion(
@@ -1017,6 +1145,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=67,
             quote="Induced voltage has a polarity that will oppose the change causing the induction.",
             public_quote="Lenz’s Law determines the polarity of the induced voltage.",
+            source_provider="doe_handbooks",
             explanation="Dòng cảm ứng sinh ra từ trường chống lại nguyên nhân gây ra nó, tức là sự biến thiên từ thông.",
         ),
         DiagnosticQuestion(
@@ -1033,6 +1162,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=26,
             quote="Atoms of the same element with different atomic mass numbers are called isotopes.",
             public_quote="Not all atoms of the same element have the same atomic mass number",
+            source_provider="doe_handbooks",
             explanation="Đồng vị là các nguyên tử của cùng một nguyên tố (cùng số proton) nhưng khác số neutron nên khác số khối.",
         ),
         DiagnosticQuestion(
@@ -1054,6 +1184,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=47,
             quote="A covalent bond is formed when one or more electrons from an atom pair off with one or more electrons from another atom and form overlapping electron shells in which both atoms share the paired electrons.",
             public_quote="Covalent bonding can be single covalent, double covalent, or triple covalent",
+            source_provider="doe_handbooks",
             explanation="Liên kết cộng hóa trị là dùng chung cặp electron; chuyển hẳn electron tạo ra liên kết ion.",
         ),
         DiagnosticQuestion(
@@ -1075,6 +1206,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=107,
             quote="Oxidation is the process of losing electrons; reduction is the process of gaining electrons.",
             public_quote="the oxidation step of the overall oxidation-reduction process",
+            source_provider="doe_handbooks",
             explanation="Zn nhường 2 electron nên bị oxi hóa (là chất khử); Cu²⁺ nhận 2 electron nên bị khử.",
         ),
         DiagnosticQuestion(
@@ -1096,6 +1228,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=6,
             quote="A system in equilibrium that is subjected to stress will react in a way that tends to minimize the effect of the stress.",
             public_quote="provides a way to predict qualitatively the direction of change of a system under an external perturbation",
+            source_provider="mit_ocw",
             explanation="Theo nguyên lí Le Chatelier, hệ chuyển dịch theo chiều làm giảm bớt lượng N₂ vừa thêm, tức là chiều thuận.",
         ),
         DiagnosticQuestion(
@@ -1112,6 +1245,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=70,
             quote="defined as the negative logarithm of the hydrogen concentration",
             public_quote="This system is based on a quantity called pH.",
+            source_provider="doe_handbooks",
             explanation="pH = −log[H⁺] = −log(10⁻³) = 3; 11 là giá trị pOH.",
         ),
         DiagnosticQuestion(
@@ -1128,6 +1262,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=51,
             quote="Because there are fewer hydrogen atoms than the maximum possible, alkenes are unsaturated hydrocarbons.",
             public_quote="The chief source for alkenes is the cracking of alkanes.",
+            source_provider="doe_handbooks",
             explanation="C₂H₄ (ethylene) là alkene, có liên kết đôi C=C nên không no; ba chất còn lại là alkane.",
         ),
         DiagnosticQuestion(
@@ -1144,6 +1279,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=8,
             quote="∆E°(cell) = E°(cathode) - E° (anode)",
             public_quote="Look up Standard REDUCTION Potentials (E°) in back of book",
+            source_provider="mit_ocw",
             explanation="E°pin = E°cathode − E°anode = 0,34 − (−0,76) = 1,10 V.",
         ),
         DiagnosticQuestion(
@@ -1165,6 +1301,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=126,
             quote="The metal that corrodes to protect another metal is called a sacrificial anode.",
             public_quote="This method is applied in the original design of structural materials.",
+            source_provider="doe_handbooks",
             explanation="Kẽm hoạt động hơn sắt nên đóng vai trò anode hi sinh: kẽm bị oxi hóa trước, thép được bảo vệ.",
         ),
         DiagnosticQuestion(
@@ -1181,6 +1318,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=4,
             quote="there's the amino group, there's the hydrogen, and here's the carboxylic acid.",
             public_quote="Now another of the structural features of amino acids that's important is chirality.",
+            source_provider="mit_ocw",
             explanation="Amino acid có nhóm amino (−NH₂) và nhóm carboxyl (−COOH) trong cùng một phân tử.",
         ),
         DiagnosticQuestion(
@@ -1202,6 +1340,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=96,
             quote="strings are immutable, which means you can’t change an existing string.",
             public_quote="It is tempting to use the [] operator on the left side of an assignment, with the intention of changing a character in a string.",
+            source_provider="green_tea_press",
             explanation="Xâu kí tự trong Python không thể thay đổi từng phần tử; muốn sửa phải tạo xâu mới, ví dụ \"J\" + s[1:].",
         ),
         DiagnosticQuestion(
@@ -1218,6 +1357,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=35,
             quote="If there is a semantic error in your program, it will run without generating error messages, but it will not do the right thing.",
             public_quote="It is useful to distinguish between them in order to track them down more quickly.",
+            source_provider="green_tea_press",
             explanation="Lỗi logic không sinh thông báo; phải kiểm thử với dữ liệu đã biết kết quả mới phát hiện được.",
         ),
         DiagnosticQuestion(
@@ -1234,6 +1374,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=44,
             quote="When you create a variable inside a function, it is local, which means that it only exists inside the function.",
             public_quote="When you create a variable inside a function, it is [...]",
+            source_provider="green_tea_press",
             explanation="x là biến cục bộ, chỉ tồn tại trong f(); ngoài hàm Python báo NameError.",
         ),
         DiagnosticQuestion(
@@ -1250,6 +1391,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=203,
             quote="We call it a foreign key because it is pointing to a row in a different table.",
             public_quote="Now we are following the rules of database normalization",
+            source_provider="dr_chuck",
             explanation="Khóa ngoài là cột tham chiếu tới khóa chính của một bảng khác, nhờ đó liên kết được hai bảng.",
         ),
         DiagnosticQuestion(
@@ -1271,6 +1413,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=123,
             quote="Because the words are in alphabetical order, we can speed things up with a bisection search (also known as binary search)",
             public_quote="You start in the middle and check to see whether the word you are looking for comes before the word in the middle of the list.",
+            source_provider="green_tea_press",
             explanation="Nhờ dãy đã sắp xếp, so sánh với phần tử giữa cho biết phải tìm tiếp ở nửa nào.",
         ),
         DiagnosticQuestion(
@@ -1292,6 +1435,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=66,
             quote="If a recursion never reaches a base case, it goes on making recursive calls forever, and the program never terminates.",
             public_quote="The bottom of the stack, where n=0, is called the base case.",
+            source_provider="green_tea_press",
             explanation="Không có trường hợp cơ sở, lời gọi đệ quy không bao giờ dừng; Python báo lỗi khi vượt độ sâu đệ quy tối đa.",
         ),
         DiagnosticQuestion(
@@ -1308,6 +1452,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=4,
             quote="192.168.0.0 - 192.168.255.255 (192.168/16 prefix)",
             public_quote="The Internet Assigned Numbers Authority (IANA) has reserved the following three blocks of the IP address space for private internets",
+            source_provider="rfc_editor",
             explanation="Dải 192.168.0.0 – 192.168.255.255 dành cho mạng nội bộ; ba địa chỉ còn lại nằm ngoài các dải riêng.",
         ),
         DiagnosticQuestion(
@@ -1329,6 +1474,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=98,
             quote="Each box has a content area (e.g., text, an image, etc.) and optional surrounding padding, border, and margin areas",
             public_quote="the size of each area is specified by properties defined below",
+            source_provider="w3c",
             explanation="Phần đệm (padding) sát nội dung, rồi tới viền (border), ngoài cùng là lề (margin).",
         ),
         DiagnosticQuestion(
@@ -1350,6 +1496,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=23,
             quote="Computational and statistical biases can be present in AI datasets and algorithmic processes, and often stem from systematic errors due to non-representative samples.",
             public_quote="Bias is broader than demographic balance",
+            source_provider="nist",
             explanation="Mẫu dữ liệu không đại diện gây sai lệch có hệ thống, nên AI kém chính xác với nhóm bị thiếu dữ liệu.",
         ),
         DiagnosticQuestion(
@@ -1366,6 +1513,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=108,
             quote="The passive voice of a verb is expressed by a verb-phrase made by prefixing some form of the copula (is, was, etc.) to the past participle.",
             public_quote="In the passive voice of the complete tenses, the past participle been follows the proper form of the auxiliary have",
+            source_provider="project_gutenberg",
             explanation="Cây là đối tượng chịu tác động nên dùng bị động hiện tại đơn: are + quá khứ phân từ (planted).",
         ),
         DiagnosticQuestion(
@@ -1387,6 +1535,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=70,
             quote="the relative clause serves not merely to describe the Italian, but also to distinguish him from all others",
             public_quote="The clause introduced by a relative pronoun is an adjective clause",
+            source_provider="project_gutenberg",
             explanation="Không có dấu phẩy nên đây là mệnh đề quan hệ xác định: nó cho biết đang nói tới học sinh nào.",
         ),
         DiagnosticQuestion(
@@ -1403,6 +1552,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=170,
             quote="A condition is contrary to fact when it implies that the supposed case is not or was not true. If James were angry, I should be sorry. [James is not angry.]",
             public_quote="Present and past conditions may be either (1) non-committal or (2) contrary to fact.",
+            source_provider="project_gutenberg",
             explanation="Điều kiện trái với thực tế ở hiện tại (câu điều kiện loại 2) dùng were trong mệnh đề if.",
         ),
         DiagnosticQuestion(
@@ -1419,6 +1569,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=126,
             quote="Must expresses necessity or obligation.",
             public_quote="[...] expresses necessity or obligation.",
+            source_provider="project_gutenberg",
             explanation="Luật bắt buộc nên dùng must để diễn tả nghĩa vụ; might và could chỉ khả năng.",
         ),
         DiagnosticQuestion(
@@ -1435,6 +1586,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=145,
             quote="English has a large and important class of verbal nouns that end in -ing, and that serve as the names of actions.",
             public_quote="English has a large and important class of verbal nouns [...] that serve as the names of actions.",
+            source_provider="project_gutenberg",
             explanation="Chủ ngữ là tên một hành động nên dùng danh động từ (gerund) Living.",
         ),
         DiagnosticQuestion(
@@ -1451,6 +1603,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=141,
             quote="The perfect participle is made by prefixing having to the past participle.",
             public_quote="The forms show great variety and must be learned by practice.",
+            source_provider="project_gutenberg",
             explanation="Việc học xong xảy ra trước nên dùng phân từ hoàn thành: having + quá khứ phân từ.",
         ),
         DiagnosticQuestion(
@@ -1467,6 +1620,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=77,
             quote="The definite article the points out one or more particular objects as distinct from others of the same kind.",
             public_quote="The adjectives a (or an) and the are called articles.",
+            source_provider="project_gutenberg",
             explanation="Con chó đã được nhắc tới ở câu trước nên là đối tượng xác định, dùng mạo từ the.",
         ),
         DiagnosticQuestion(
@@ -1483,6 +1637,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=166,
             quote="Clauses of result may be introduced by the phrase so that, consisting of the adverb so and the subordinate conjunction that; or by that alone, especially when so, such, or some similar word stands in the main clause.",
             public_quote="A clause of purpose or of result may be either an adverbial clause",
+            source_provider="project_gutenberg",
             explanation="Mệnh đề chỉ kết quả dùng so + trạng từ + that; such đi với cụm danh từ, too không đi với that.",
         ),
         DiagnosticQuestion(
@@ -1499,6 +1654,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_page=17,
             quote="it is called a dependent (or subordinate) clause, because it depends (that is, “hangs”) upon the main clause, and so occupies a lower or “subordinate” rank in the sentence. When thus constructed, a sentence is said to be complex.",
             public_quote="Its function is the same as that of an adverb",
+            source_provider="project_gutenberg",
             explanation="Câu có một mệnh đề phụ thuộc (although...) và một mệnh đề chính nên là câu phức.",
         ),
     ),
@@ -1515,76 +1671,57 @@ def _in_english(question_id: str, **text: Any) -> DiagnosticQuestion:
 
 _DIAGNOSTIC_BANK_EN: dict[str, tuple[DiagnosticQuestion, ...]] = {
     "it_cs": (
-        DiagnosticQuestion(
-            id="dq_en_nmlt_1",
-            course_id="nmlt",
-            course_code="CS101",
+        _in_english(
+            "dq_nmlt_1",
             topic="Conditionals and loops",
-            tier=1,
             prompt="In a nested for-loop where i runs 0..n-1 and j runs 0..n-1, how many times does the inner body execute?",
-            choices=("n", "2n", "n^2", "log n"),
-            correct_index=2,
-            origin="catalog",
-            source_ref="Allen B. Downey, Think Python §7.3",
-            source_page=65,
-            quote="A loop inside another loop multiplies the inner iteration count by the outer iteration count.",
-            public_quote="A loop inside another loop repeats an inner iteration block for each outer iteration.",
+            choices=(
+                "n",
+                "2n",
+                "n^2",
+                "log n",
+            ),
             explanation="The outer loop runs n times and each iteration executes the inner loop n times, giving n * n = n^2.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_nmlt_2",
-            course_id="nmlt",
-            course_code="CS101",
+        _in_english(
+            "dq_nmlt_2",
             topic="One-dimensional arrays",
-            tier=1,
             prompt="What is the time complexity of accessing element i in a contiguous one-dimensional array by index?",
-            choices=("O(1)", "O(log n)", "O(n)", "O(n log n)"),
-            correct_index=0,
-            origin="catalog",
-            source_ref="Brian Kernighan & Dennis Ritchie, The C Programming Language §5.3",
-            source_page=98,
-            quote="Array indexing computes base address plus offset in constant time independent of array length.",
-            public_quote="Array indexing locates an element in contiguous storage by its index.",
+            choices=(
+                "O(1)",
+                "O(log n)",
+                "O(n)",
+                "O(n log n)",
+            ),
             explanation="The address of element i is computed directly from base + i * element_size in O(1) time.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_ktlt_1",
-            course_id="ktlt",
-            course_code="CS102",
+        _in_english(
+            "dq_ktlt_1",
             topic="Pointers and dynamic allocation",
-            tier=1,
             prompt="What happens when heap memory allocated with malloc/new is never freed after its last reference is lost?",
-            choices=("Immediate stack overflow", "Memory leak", "Automatic heap compaction", "Higher CPU clock speed"),
-            correct_index=1,
-            origin="catalog",
-            source_ref="Kernighan & Ritchie, The C Programming Language §8.7",
-            source_page=185,
-            quote="Dynamically allocated blocks remain reserved until explicitly returned via free, otherwise leaking memory.",
-            public_quote="Dynamically allocated blocks are managed on the heap until explicitly freed.",
+            choices=(
+                "Immediate stack overflow",
+                "Memory leak",
+                "Automatic heap compaction",
+                "Higher CPU clock speed",
+            ),
             explanation="Without calling free/delete, allocated heap blocks remain unreachable yet reserved, causing a memory leak.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_ktlt_2",
-            course_id="ktlt",
-            course_code="CS102",
+        _in_english(
+            "dq_ktlt_2",
             topic="Recursion",
-            tier=1,
             prompt="Which component is required for a recursive function to terminate without causing a stack overflow?",
-            choices=("A global variable", "A base case", "A while loop", "Pointer casting"),
-            correct_index=1,
-            origin="catalog",
-            source_ref="Eric S. Roberts, Thinking Recursively §2.1",
-            source_page=24,
-            quote="Every valid recursive function must contain at least one simple base case that returns without recursing.",
-            public_quote="Every valid recursive function requires a non-recursive terminating branch.",
+            choices=(
+                "A global variable",
+                "A base case",
+                "A while loop",
+                "Pointer casting",
+            ),
             explanation="A base case stops recursive calls once the problem reaches its simplest subproblem.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_calc_1",
-            course_id="calculus",
-            course_code="MTH251",
+        _in_english(
+            "dq_calc_1",
             topic="Partial derivatives and gradients",
-            tier=1,
             prompt="In which direction does the gradient vector of a differentiable multivariable function f(x) point?",
             choices=(
                 "Direction of steepest increase",
@@ -1592,20 +1729,11 @@ _DIAGNOSTIC_BANK_EN: dict[str, tuple[DiagnosticQuestion, ...]] = {
                 "Orthogonal to every coordinate axis",
                 "Constant negative unit direction",
             ),
-            correct_index=0,
-            origin="catalog",
-            source_ref="James Stewart, Calculus §14.6",
-            source_page=943,
-            quote="The gradient vector points in the direction of maximum rate of increase of the function.",
-            public_quote="The gradient vector characterizes the directional rate of change of a multivariable function.",
             explanation="The gradient points toward the steepest ascent; gradient descent steps in the opposite direction.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_la_1",
-            course_id="linear_algebra",
-            course_code="MTH261",
+        _in_english(
+            "dq_la_1",
             topic="Eigenvalues and eigenvectors",
-            tier=1,
             prompt="When A*v = lambda*v for a nonzero vector v, what are lambda and v called for matrix A?",
             choices=(
                 "Determinant and inverse matrix",
@@ -1613,68 +1741,47 @@ _DIAGNOSTIC_BANK_EN: dict[str, tuple[DiagnosticQuestion, ...]] = {
                 "Matrix rank and nullspace",
                 "Orthonormal basis",
             ),
-            correct_index=1,
-            origin="catalog",
-            source_ref="Gilbert Strang, Introduction to Linear Algebra §6.1",
-            source_page=288,
-            quote="An eigenvector of A is a nonzero vector v such that Av = lambda v for a scalar eigenvalue lambda.",
-            public_quote="A nonzero vector whose direction is preserved under a linear transformation up to scaling.",
             explanation="Linear transformation A scales an eigenvector v by the scalar eigenvalue lambda.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_dsa_1",
-            course_id="dsa",
-            course_code="CS163",
+        _in_english(
+            "dq_dsa_1",
             topic="Complexity analysis",
-            tier=2,
             prompt="What is the worst-case time complexity of binary search on a sorted array of size n?",
-            choices=("O(1)", "O(log n)", "O(n)", "O(n log n)"),
-            correct_index=1,
-            origin="catalog",
-            source_ref="Cormen et al., Introduction to Algorithms (CLRS) §2.3",
-            source_page=27,
-            quote="Binary search halves the remaining subarray on each comparison, taking Theta(lg n) worst-case time.",
-            public_quote="Binary search operates on a sorted subarray by comparing against a middle element.",
+            choices=(
+                "O(1)",
+                "O(log n)",
+                "O(n)",
+                "O(n log n)",
+            ),
             explanation="Each comparison halves the search interval, yielding O(log n) steps in the worst case.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_dsa_2",
-            course_id="dsa",
-            course_code="CS163",
+        _in_english(
+            "dq_dsa_2",
             topic="Graphs: BFS, DFS, and shortest paths",
-            tier=2,
             prompt="Which algorithm uses a FIFO queue to explore a graph level by level and find shortest paths in unweighted graphs?",
-            choices=("DFS", "BFS", "Kruskal", "Topological Sort"),
-            correct_index=1,
-            origin="catalog",
-            source_ref="Cormen et al., Introduction to Algorithms (CLRS) §22.2",
-            source_page=594,
-            quote="Breadth-first search uses a FIFO queue to discover vertices layer by layer and yields shortest paths in unweighted graphs.",
-            public_quote="Graph traversal from a source vertex using a queue in unweighted graphs.",
+            choices=(
+                "DFS",
+                "BFS",
+                "Kruskal",
+                "Topological Sort",
+            ),
             explanation="BFS expands vertices in increasing edge-distance order using a FIFO queue.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_oop_1",
-            course_id="oop",
-            course_code="CS162",
+        _in_english(
+            "dq_oop_1",
             topic="Polymorphism and abstract classes",
-            tier=2,
             prompt="Which mechanism lets a method call on a base-class reference dispatch to the derived class implementation at runtime?",
-            choices=("Static overloading", "Dynamic polymorphism", "Friend function", "Preprocessor macro"),
-            correct_index=1,
-            origin="catalog",
-            source_ref="Grady Booch, Object-Oriented Analysis and Design §3.2",
-            source_page=108,
-            quote="Dynamic polymorphism dispatches a virtual operation to the concrete subclass implementation at run time.",
-            public_quote="Virtual operations dispatch to the concrete subclass implementation at run time.",
+            choices=(
+                "Static overloading",
+                "Dynamic polymorphism",
+                "Friend function",
+                "Preprocessor macro",
+            ),
             explanation="Dynamic polymorphism resolves overridden virtual methods based on the runtime object type.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_ps_1",
-            course_id="prob_stats",
-            course_code="STAT451",
+        _in_english(
+            "dq_ps_1",
             topic="Conditional probability and Bayes' theorem",
-            tier=2,
             prompt="According to Bayes' theorem, the posterior probability P(A | B) is proportional to which product?",
             choices=(
                 "P(B | A) * P(A)",
@@ -1682,20 +1789,11 @@ _DIAGNOSTIC_BANK_EN: dict[str, tuple[DiagnosticQuestion, ...]] = {
                 "P(A | B) / P(B)",
                 "1 - P(A and B)",
             ),
-            correct_index=0,
-            origin="catalog",
-            source_ref="DeGroot & Schervish, Probability and Statistics §2.3",
-            source_page=73,
-            quote="Bayes' theorem expresses posterior probability P(A|B) as P(B|A)P(A) divided by P(B).",
-            public_quote="Bayes' theorem relates posterior probability to likelihood and prior probability.",
             explanation="P(A | B) = P(B | A) * P(A) / P(B), so the numerator is likelihood times prior.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_db_1",
-            course_id="db",
-            course_code="CS201",
+        _in_english(
+            "dq_db_1",
             topic="Functional dependencies and normalization",
-            tier=3,
             prompt="What is the primary goal of normalizing a relational schema to 3NF or BCNF?",
             choices=(
                 "Duplicate data everywhere to speed up reads",
@@ -1703,12 +1801,6 @@ _DIAGNOSTIC_BANK_EN: dict[str, tuple[DiagnosticQuestion, ...]] = {
                 "Remove all foreign key constraints",
                 "Replace B+ tree indexes completely",
             ),
-            correct_index=1,
-            origin="catalog",
-            source_ref="Silberschatz, Korth & Sudarshan, Database System Concepts §8.3",
-            source_page=334,
-            quote="Normalization decomposes relation schemas using functional dependencies to eliminate redundancy and update anomalies.",
-            public_quote="Normalization decomposes relation schemas using functional dependencies...",
             explanation="Normalization removes transitive and partial dependencies to prevent insert/update/delete anomalies.",
         ),
         _in_english(
@@ -1877,12 +1969,9 @@ _DIAGNOSTIC_BANK_EN: dict[str, tuple[DiagnosticQuestion, ...]] = {
             prompt="In Kubernetes, what is the smallest unit of deployment that holds containers?",
             explanation="Containers run inside a pod; pods are placed on nodes, and nodes make up a cluster.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_os_1",
-            course_id="os",
-            course_code="CS202",
+        _in_english(
+            "dq_os_1",
             topic="Processes and threads",
-            tier=3,
             prompt="Which resources do two threads in the same process share?",
             choices=(
                 "Private CPU registers",
@@ -1890,20 +1979,11 @@ _DIAGNOSTIC_BANK_EN: dict[str, tuple[DiagnosticQuestion, ...]] = {
                 "An identical call stack pointer",
                 "Thread-local stack frames",
             ),
-            correct_index=1,
-            origin="catalog",
-            source_ref="Silberschatz, Galvin & Gagne, Operating System Concepts §4.1",
-            source_page=161,
-            quote="Threads belonging to the same process share code, data, heap memory, and open files while keeping separate registers and stacks.",
-            public_quote="Threads belonging to the same process manage both shared and per-thread resources.",
             explanation="Threads in one process share code, data, heap, and open files while keeping separate stacks and registers.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_ml_1",
-            course_id="ml",
-            course_code="CS414",
+        _in_english(
+            "dq_ml_1",
             topic="Bias-variance tradeoff and regularization",
-            tier=3,
             prompt="What is the primary purpose of L2 (Ridge) regularization when training a machine learning model?",
             choices=(
                 "Increase model variance to memorize training noise",
@@ -1911,20 +1991,11 @@ _DIAGNOSTIC_BANK_EN: dict[str, tuple[DiagnosticQuestion, ...]] = {
                 "Eliminate the validation split",
                 "Replace gradient-based optimization",
             ),
-            correct_index=1,
-            origin="catalog",
-            source_ref="Hastie, Tibshirani & Friedman, Elements of Statistical Learning §3.4",
-            source_page=61,
-            quote="Shrinkage methods penalize large coefficients to control variance and reduce overfitting.",
-            public_quote="Shrinkage penalties constrain model parameters during training to improve generalization.",
             explanation="Penalizing large weights controls model variance and prevents overfitting to training noise.",
         ),
-        DiagnosticQuestion(
-            id="dq_en_ai_1",
-            course_id="ai",
-            course_code="CS420",
+        _in_english(
+            "dq_ai_1",
             topic="Uninformed and heuristic search (A*)",
-            tier=3,
             prompt="Which property of heuristic h(n) guarantees that A* tree search finds an optimal shortest-cost path?",
             choices=(
                 "h(n) always overestimates the true remaining cost",
@@ -1932,12 +2003,6 @@ _DIAGNOSTIC_BANK_EN: dict[str, tuple[DiagnosticQuestion, ...]] = {
                 "h(n) is always negative",
                 "h(n) grows with the number of expanded nodes",
             ),
-            correct_index=1,
-            origin="catalog",
-            source_ref="Russell & Norvig, Artificial Intelligence: A Modern Approach §3.5",
-            source_page=94,
-            quote="A* search is optimal on trees whenever the heuristic function h(n) is admissible and never overestimates cost.",
-            public_quote="Optimality of A* search depends on a lower-bound property of the heuristic estimate.",
             explanation="An admissible heuristic never overestimates remaining cost, so A* cannot miss an optimal goal path.",
         ),
     ),

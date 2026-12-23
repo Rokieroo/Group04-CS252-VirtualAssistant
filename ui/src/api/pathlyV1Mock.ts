@@ -62,6 +62,7 @@ export interface CitedQuestion {
 export interface DiagnosticQuestion extends CitedQuestion {
   course_code: string;
   topic: string;
+  quote_kind?: "verbatim" | "summary";
 }
 
 export interface DiagnosticStartOut {
