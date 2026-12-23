@@ -26,6 +26,7 @@ from .resources import (
     SEARCHES_PER_HOUR,
     lock_search_quota,
     recent_searches,
+    reject_resource,
     search_signature,
 )
 from .schemas import (
@@ -254,81 +255,31 @@ def resource_feedback(
 
     replacement_out = None
     if not data.helpful:
-        link.status = "replaced"
-        db.flush()
         course = db.get(Course, roadmap.course_id)
-        from .library_repository import edit_library
-
-        edit_library(db, node, roadmap, course, resource.id, "hidden", None, now)
-        signature = search_signature(db, node, course)
-        cached = cached_search(db, signature, now)
-        if cached is not None:
-            curation = Curation.from_dict(cached)
-            linked_urls = set(
-                db.scalars(
-                    select(Resource.url)
-                    .join(NodeResource, NodeResource.resource_id == Resource.id)
-                    .where(NodeResource.node_id == node.id)
-                )
+        chosen = reject_resource(db, node, course, user.id, link, now)
+        if chosen is not None:
+            row, scored = chosen
+            shown_count = db.scalar(
+                select(func.count())
+                .select_from(NodeResource)
+                .where(NodeResource.node_id == node.id, NodeResource.status == "shown")
             )
-            linked_urls.add(resource.url)
-            candidates = [
-                r
-                for r in (*curation.resources, *curation.reserve)
-                if r.url not in linked_urls
-            ]
-            if candidates:
-                from .catalog_repository import verified_resources
-
-                verified_ids = {r["id"] for r in verified_resources(db, now)}
-                candidate_urls = [c.url for c in candidates]
-                rows_by_url = {
-                    row.url: row
-                    for row in db.scalars(
-                        select(Resource).where(Resource.url.in_(candidate_urls))
-                    )
-                }
-                for rep_scored in candidates:
-                    rep_row = rows_by_url.get(rep_scored.url)
-                    if (
-                        rep_row is None
-                        or rep_row.id not in verified_ids
-                        or rep_scored.content_hash != rep_row.content_hash
-                    ):
-                        continue
-                    rep_link = NodeResource(
-                        node_id=node.id,
-                        resource_id=rep_row.id,
-                        relevance_score=rep_scored.score,
-                        status="shown",
-                    )
-                    db.add(rep_link)
-                    db.flush()
-                    shown_count = db.scalar(
-                        select(func.count())
-                        .select_from(NodeResource)
-                        .where(
-                            NodeResource.node_id == node.id,
-                            NodeResource.status == "shown",
-                        )
-                    )
-                    replacement_out = ResourceItemOut(
-                        id=rep_row.id,
-                        rank=shown_count,
-                        title=rep_scored.title,
-                        url=rep_row.url,
-                        domain=rep_scored.domain,
-                        format=rep_scored.format,
-                        language=rep_scored.lang,
-                        duration_min=rep_scored.minutes,
-                        is_free=rep_scored.is_free,
-                        score=rep_scored.score,
-                        breakdown=rep_scored.breakdown,
-                        reason=rep_scored.reason,
-                        evidence_quote=rep_scored.evidence_quote,
-                        pinned=rep_scored.pinned,
-                    )
-                    break
+            replacement_out = ResourceItemOut(
+                id=row.id,
+                rank=shown_count,
+                title=scored.title,
+                url=row.url,
+                domain=scored.domain,
+                format=scored.format,
+                language=scored.lang,
+                duration_min=scored.minutes,
+                is_free=scored.is_free,
+                score=scored.score,
+                breakdown=scored.breakdown,
+                reason=scored.reason,
+                evidence_quote=scored.evidence_quote,
+                pinned=scored.pinned,
+            )
 
     db.commit()
     return ResourceFeedbackOut(status="ok", replacement=replacement_out)
