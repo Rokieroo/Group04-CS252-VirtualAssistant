@@ -317,7 +317,7 @@ export const isEmptyWeek = (r: Report) => !r.total_tasks && !r.planned_minutes &
 
 // ------------------------------------------------------------------ Uploads and prepared courses
 
-export type UploadResult = { file_name?: string; mapping_job_id?: string; warning?: string | null };
+export type UploadResult = { file_name?: string; mapping_job_id?: string; warning?: string | null; pages?: number; unreadable_pages?: number[] };
 /** POST /courses/{id}/sources as the classic My materials upload (kind=material). */
 export async function uploadMaterial(
   courseId: string,
