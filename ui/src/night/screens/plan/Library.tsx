@@ -536,7 +536,7 @@ function MyMaterials({
         setLoaded({ path, data });
         onCourseCount(id, data.files.length);
         // While a file is processing, poll only its job; re-read the whole list once it ends.
-        const busy = data.files.filter((f) => pending(f.status)).map((f) => f.name);
+        const busy = data.files.filter((f) => pending(f.status)).map((f) => f.file_name);
         const poll = () => {
           if (polls.current >= MAX_POLLS) return setStalled(true);
           timer = setTimeout(async () => {
@@ -614,7 +614,6 @@ function MyMaterials({
       </Empty>
     );
   if (all) return <MaterialsOverview courses={courses} overview={overview} onReload={onReloadOverview} onPick={setPicked} />;
-  const title = (nodeId: string) => inv?.nodes.find((n) => n.id === nodeId)?.title;
   return (
     <>
       <div className="row between pl-bar">
@@ -680,13 +679,13 @@ function MyMaterials({
         <div className="lib-grid" aria-label={L("My materials", "Tài liệu của tôi")}>
           {inv.files.map((f) => {
             const [en, vi, tone] = STATUS[f.status] ?? [f.status, f.status, undefined];
-            const stages = [...new Set(f.pages.flatMap((p) => p.links.filter((l) => !l.needs_review).map((l) => l.node_id)))].map(title).filter(Boolean);
+            const stages = f.stages.filter((s) => s.status === "attached").map((s) => s.title);
             return (
-              <div className="lib-row" key={f.name}>
+              <div className="lib-row" key={f.file_name}>
                 <div style={{ minWidth: 0 }}>
-                  <b>{f.name}</b>
+                  <b>{f.file_name}</b>
                   <div className="faint pl-meta">
-                    {f.pages.length} {L(f.pages.length === 1 ? "page" : "pages", "trang")}
+                    {f.pages} {L(f.pages === 1 ? "page" : "pages", "trang")}
                     {f.exercise_count > 0 && ` · ${f.exercise_count} ${L("exercises", "bài tập")}`}
                     {stages.length > 0 && (
                       <>
@@ -699,10 +698,10 @@ function MyMaterials({
                 </div>
                 <div className="row" style={{ gap: 6, flexWrap: "nowrap", alignSelf: "start" }}>
                   <Chip tone={tone}>{L(en, vi)}</Chip>
-                  <Button sm variant="ghost" onClick={() => setReading(f.pages[0]?.id)} disabled={!f.pages.length}>
+                  <Button sm variant="ghost" onClick={() => setReading(f.source_id)}>
                     {L("Read", "Đọc")}
                   </Button>
-                  <Button sm variant="ghost" disabled={busy} onClick={() => { setReplace(f.name); input.current?.click(); }} aria-label={L(`Replace ${f.name}`, `Thay ${f.name}`)}>
+                  <Button sm variant="ghost" disabled={busy} onClick={() => { setReplace(f.file_name); input.current?.click(); }} aria-label={L(`Replace ${f.file_name}`, `Thay ${f.file_name}`)}>
                     {L("Replace", "Thay")}
                   </Button>
                 </div>

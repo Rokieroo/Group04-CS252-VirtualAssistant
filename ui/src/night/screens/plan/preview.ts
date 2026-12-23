@@ -4,6 +4,7 @@
  * The recording has GET /tasks, /schedule … but no writes; these keep writes in sessionStorage.
  */
 import type { Entry, Plan, Task, Window as FreeWindow } from "../../../api";
+import { call } from "../../../api/backend";
 import type { Roadmap } from "../../../api/types";
 import { previewRoute, previewState, recordedRequest } from "../../data/preview";
 import { BUILTIN_PREPARED_ID, readEnrollment, writeEnrollment } from "./api";
@@ -169,6 +170,19 @@ previewRoute("POST", SAMPLE, ({ match, body }) => {
   all[match[1]] = [...(all[match[1]] ?? []).filter((n) => n !== name), name];
   previewState.write(UPLOADS, all);
   return Response.json({ file_name: name, pages: 1, kind: "material", status: "processed", warning: null }, { status: 201 });
+});
+
+/** The recorded files with their stages, then those added in preview, which have none yet. */
+previewRoute("GET", /^\/courses\/([^/]+)\/materials$/, async ({ match, path, url }) => {
+  const known = await recorded<{ files: { file_name: string }[] }>(url, path);
+  const pages = await call<{ id: string; file_name: string; kind: string }[]>(`/courses/${match[1]}/sources`);
+  const files = known?.files ?? [];
+  const added = pages.filter((p) => p.kind === "material" && !files.some((f) => f.file_name === p.file_name));
+  return Response.json({
+    course_id: match[1],
+    files: [...files, ...added.map((p) => ({ source_id: p.id, file_name: p.file_name, pages: 1, exercise_count: 0, stages: [] }))],
+    reserved_names: pages.filter((p) => p.kind !== "material").map((p) => p.file_name),
+  });
 });
 
 /** The recording has no unified Library: answer 404 so the screens use course files and syllabi, as on older servers. */

@@ -67,6 +67,12 @@ const SAVED = [{ node_id: "n1", node_title: "Hashing", course_id: "c1", course_t
 const REPORT = { start_date: "2026-12-07", end_date: "2026-12-13", total_tasks: 0, completed_tasks: 0, planned_minutes: 0, completed_minutes: 0, missed_sessions: 0, completion_percent: 0, review_count: 0, completed_nodes: 0, reminder_enabled: true };
 
 type Call = { method: string; path: string; body: unknown };
+/** GET /courses/{id}/materials with these files, each one page long and on no stage yet. */
+const materials = (names: string[], reserved: string[] = []) => ({
+  course_id: "c1",
+  files: names.map((file_name, i) => ({ source_id: `p${i + 1}`, file_name, pages: 1, exercise_count: 0, stages: [] })),
+  reserved_names: reserved,
+});
 function api(calls: Call[], extra: (m: string, p: string, b: unknown) => unknown = () => undefined) {
   return (method: string, path: string, body: unknown) => {
     calls.push({ method, path, body });
@@ -125,7 +131,7 @@ it("uploads a material from My materials", async () => {
         uploaded = true;
         return { file_name: "notes.pdf", pages: 5, warning: "unreadable_pages", unreadable_pages: [2, 3] };
       }
-      if (p === "/courses/c1/sources") return uploaded ? [{ id: "p1", file_name: "notes.pdf", page: 1, kind: "material" }] : [];
+      if (p === "/courses/c1/materials") return materials(uploaded ? ["notes.pdf"] : []);
       return undefined;
     }),
   });
@@ -139,6 +145,30 @@ it("uploads a material from My materials", async () => {
   expect(await screen.findByText(/no readable text.*notes\.pdf \(p\.2–3\)/)).toBeTruthy(); // #634
 });
 
+it("asks once for a course's files, whatever the number of stages, and once more after an upload (#635)", async () => {
+  const calls: Call[] = [];
+  const stages = Array.from({ length: 40 }, (_, i) => ({ node_id: `n${i}`, title: `Topic ${i}`, week: i, status: i === 1 ? "suggested" : "attached", pages: [1] }));
+  renderNight(<Library arg="mine" />, {
+    route: "library",
+    api: api(calls, (m, p) => {
+      if (p === "/courses/c1/sources" && m === "POST") return { file_name: "notes.pdf", mapping_job_id: "j1" };
+      if (p === "/courses/c1/materials")
+        return { ...materials([]), files: [{ source_id: "p1", file_name: "notes.pdf", pages: 3, exercise_count: 2, stages }] };
+      if (p === "/jobs/j1") return { status: "done" };
+      return undefined;
+    }),
+  });
+  const row = (await screen.findByText("notes.pdf")).closest(".lib-row") as HTMLElement;
+  // A suggested stage is not a link until the learner confirms it.
+  expect(row.textContent).toContain("3 pages · 2 exercises · linked to Topic 0, Topic 2, Topic 3 +36");
+  const gets = () => calls.filter((c) => c.method === "GET").map((c) => c.path);
+  expect(gets().filter((p) => /\/(materials|sources|exercises:review)$/.test(p))).toEqual(["/courses/c1/materials"]);
+  const before = gets().length;
+  await userEvent.upload(screen.getByLabelText("Upload materials", { selector: "input" }), new File(["x"], "notes.pdf", { type: "application/pdf" }));
+  expect(await screen.findByText("Indexed")).toBeTruthy();
+  expect(gets().slice(before)).toEqual(["/courses/c1/materials", "/jobs/j1"]);
+});
+
 it("opens My materials as an all-courses overview and shows a course's files only once it is opened", async () => {
   const two = [...COURSES, { id: "c2", title: "Operating Systems", code: "CS333" }];
   renderNight(<Library arg="mine" />, {
@@ -147,6 +177,7 @@ it("opens My materials as an all-courses overview and shows a course's files onl
       if (p === "/courses") return two;
       if (p === "/courses/c1/sources") return [{ id: "p1", file_name: "notes.pdf", page: 1, kind: "material" }];
       if (p === "/courses/c2/sources") return [];
+      if (p === "/courses/c1/materials") return materials(["notes.pdf"]);
       return undefined;
     }),
   });
@@ -164,7 +195,7 @@ it("keeps material uploads off until the file inventory has loaded", async () =>
   const calls: Call[] = [];
   renderNight(<Library arg="mine" />, {
     route: "library",
-    api: api(calls, (m, p) => (p === "/courses/c1/sources" && m === "GET" ? new Response("{}", { status: 500 }) : undefined)),
+    api: api(calls, (m, p) => (p === "/courses/c1/materials" ? new Response("{}", { status: 500 }) : undefined)),
   });
   expect(await screen.findByText(/Could not load|500|error/i)).toBeTruthy();
   expect((screen.getByRole("button", { name: "Upload materials" }) as HTMLButtonElement).disabled).toBe(true);
@@ -299,11 +330,8 @@ it("compares upload names as the backend stores them before reserving or replaci
     renderNight(<Library arg="mine" />, {
       route: "library",
       api: api(calls, (m, p) =>
-        p === "/courses/c1/sources" && m === "GET"
-          ? [
-              { id: "s1", file_name: "syllabus.pdf", page: 1, kind: "syllabus" },
-              { id: "p1", file_name: "notes.pdf", page: 1, kind: "material" },
-            ]
+        p === "/courses/c1/materials"
+          ? materials(["notes.pdf"], ["syllabus.pdf"])
           : p === "/courses/c1/sources" && m === "POST"
             ? { file_name: "notes.pdf" }
             : undefined,
@@ -330,11 +358,11 @@ it("says when an upload changed nothing (#626)", async () => {
     renderNight(<Library arg="mine" />, {
       route: "library",
       api: api([], (m, p) =>
-        p !== "/courses/c1/sources"
-          ? undefined
-          : m === "POST"
+        p === "/courses/c1/materials"
+          ? materials(["deck.pptx"])
+          : p === "/courses/c1/sources" && m === "POST"
             ? Response.json({ file_name: "deck.pptx", pages: 1, status: "processed", unchanged: true }, { status: 201 })
-            : [{ id: "p1", file_name: "deck.pptx", page: 1, kind: "material" }],
+            : undefined,
       ),
     });
     await screen.findByText("deck.pptx");
@@ -353,10 +381,10 @@ it("asks once before a re-upload that would lose work (#626)", async () => {
     renderNight(<Library arg="mine" />, {
       route: "library",
       api: api(calls, (m, p, b) =>
-        p !== "/courses/c1/sources"
-          ? undefined
-          : m === "GET"
-            ? [{ id: "p1", file_name: "exam.pdf", page: 1, kind: "material" }]
+        p === "/courses/c1/materials"
+          ? materials(["exam.pdf"])
+          : p !== "/courses/c1/sources" || m !== "POST"
+            ? undefined
             : (b as FormData).has("confirm_loss")
               ? { file_name: "exam.pdf" }
               : Response.json({ detail: { code: "upload_loses_work", answers: 1 } }, { status: 409 }),
@@ -569,7 +597,7 @@ it("sends auto-detected or explicit material_kind when uploading in My materials
     route: "library",
     api: api(calls, (m, p) => {
       if (p === "/courses/c1/sources" && m === "POST") return { file_name: "uploaded.pdf" };
-      if (p === "/courses/c1/sources") return [];
+      if (p === "/courses/c1/materials") return materials([]);
       return undefined;
     }),
   });
@@ -597,19 +625,19 @@ it("polls only a processing file's job, then stops at its limit and offers a ref
     renderNight(<Library arg="mine" />, {
       route: "library",
       api: api(calls, (_m, p) =>
-        p === "/courses/c1/sources" ? [{ id: "p1", file_name: "notes.pdf", page: 1, kind: "material" }] : p === "/jobs/j1" ? { status: "running" } : undefined,
+        p === "/courses/c1/materials" ? materials(["notes.pdf"]) : p === "/jobs/j1" ? { status: "running" } : undefined,
       ),
     });
     expect(await screen.findByText("Processing")).toBeTruthy();
     const gets = (p: string) => calls.filter((c) => c.method === "GET" && c.path === p).length;
-    const lists = gets("/courses/c1/sources");
+    const lists = gets("/courses/c1/materials");
     for (let i = 0; i < 45; i++) await act(() => vi.advanceTimersByTimeAsync(3000));
     // After the first read, 40 cheap job polls; never the whole list again while it runs.
-    expect(gets("/courses/c1/sources")).toBe(lists);
+    expect(gets("/courses/c1/materials")).toBe(lists);
     expect(gets("/jobs/j1")).toBe(41);
     expect(screen.getByText(/Some files are still processing/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Refresh files" }));
-    await waitFor(() => expect(gets("/courses/c1/sources")).toBe(lists + 1));
+    await waitFor(() => expect(gets("/courses/c1/materials")).toBe(lists + 1));
   } finally {
     vi.useRealTimers();
   }
@@ -624,7 +652,7 @@ it("keeps polling instead of reloading the full file list when one job poll fail
     renderNight(<Library arg="mine" />, {
       route: "library",
       api: api(calls, (_m, p) => {
-        if (p === "/courses/c1/sources") return [{ id: "p1", file_name: "notes.pdf", page: 1, kind: "material" }];
+        if (p === "/courses/c1/materials") return materials(["notes.pdf"]);
         if (p === "/jobs/j1") {
           jobCalls++;
           // First poll fails with 502; next poll reports still running.
@@ -635,11 +663,11 @@ it("keeps polling instead of reloading the full file list when one job poll fail
     });
     expect(await screen.findByText("Processing")).toBeTruthy();
     const gets = (p: string) => calls.filter((c) => c.method === "GET" && c.path === p).length;
-    const lists = gets("/courses/c1/sources");
+    const lists = gets("/courses/c1/materials");
     await act(() => vi.advanceTimersByTimeAsync(3000));
     await act(() => vi.advanceTimersByTimeAsync(3000));
     expect(gets("/jobs/j1")).toBeGreaterThanOrEqual(3);
-    expect(gets("/courses/c1/sources")).toBe(lists);
+    expect(gets("/courses/c1/materials")).toBe(lists);
     expect(screen.getByText("Processing")).toBeTruthy();
   } finally {
     vi.useRealTimers();
@@ -813,7 +841,7 @@ it("uses /prepared-courses API for Leave/Enrol, handles errors, shows true toast
         enrolled = m === "PUT";
         return { id: "builtin:getting-started:v1", title: "Getting Started", lessons: [], enrolled };
       }
-      if (p === "/courses/c1/sources") return [];
+      if (p === "/courses/c1/materials") return materials([]);
       return undefined;
     }),
   });
@@ -874,13 +902,7 @@ it("keeps multi-course tab badges at the all-courses total across opening a cour
         uploaded = true;
         return { file_name: "new.pdf" };
       }
-      if (p === "/courses/c1/sources")
-        return uploaded
-          ? [
-              { id: "p1", file_name: "a.pdf", page: 1, kind: "material" },
-              { id: "p2", file_name: "new.pdf", page: 1, kind: "material" },
-            ]
-          : [{ id: "p1", file_name: "a.pdf", page: 1, kind: "material" }];
+      if (p === "/courses/c1/materials") return materials(uploaded ? ["a.pdf", "new.pdf"] : ["a.pdf"]);
       return undefined;
     }),
   });
@@ -926,7 +948,7 @@ it("lets learners return to All courses via CoursePicker in both My materials an
         };
       if (p === "/library?course_id=c1&kind=textbook")
         return { items: [{ id: "tb1", course_id: "c1", kind: "textbook", title: "CLRS", required: true }] };
-      if (p === "/courses/c1/sources") return [{ id: "p1", file_name: "a.pdf", page: 1, kind: "material" }];
+      if (p === "/courses/c1/materials") return materials(["a.pdf"]);
       return undefined;
     }),
   });
@@ -945,7 +967,7 @@ it("lets learners return to All courses via CoursePicker in both My materials an
   expect(screen.getByText("OSTEP")).toBeTruthy();
 });
 
-it("batches Library overview fetches into single /library calls without hitting /courses/.../sources", async () => {
+it("batches Library overview fetches into single /library calls without hitting any course's own files", async () => {
   const calls: Call[] = [];
   const two = [...COURSES, { id: "c2", title: "Operating Systems", code: "CS333" }];
   renderWithUrl(<Library arg="mine" />, {
@@ -966,7 +988,7 @@ it("batches Library overview fetches into single /library calls without hitting 
 
   expect(calls.filter((c) => c.path === "/library?kind=user_material")).toHaveLength(1);
   expect(calls.filter((c) => c.path === "/library?kind=textbook")).toHaveLength(1);
-  expect(calls.some((c) => /\/courses\/.+\/sources/.test(c.path))).toBe(false);
+  expect(calls.some((c) => /\/courses\/.+\/(sources|materials)/.test(c.path))).toBe(false);
   expect(calls.some((c) => c.path.includes("course_id="))).toBe(false);
 });
 
@@ -1141,8 +1163,8 @@ it("keeps the material picker locked until the last file settles (#640)", async 
   renderNight(<Library arg="mine" />, {
     route: "library",
     api: api([], (m, p) => {
-      if (p !== "/courses/c1/sources") return undefined;
-      if (m !== "POST") return [];
+      if (p === "/courses/c1/materials") return materials([]);
+      if (p !== "/courses/c1/sources" || m !== "POST") return undefined;
       if (++posts === 2) return last.then(() => ({ file_name: "b.pdf" }));
       return { file_name: "a.pdf" };
     }),
