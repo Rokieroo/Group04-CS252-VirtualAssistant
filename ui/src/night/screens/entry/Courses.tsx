@@ -16,6 +16,7 @@ import "./entry.css";
 type Activity = { title: string; minutes: number; reason: string; kind: "review" | "study"; node_id?: string | null };
 type Day = { day: string; total_minutes: number; free_minutes: number; items: Activity[]; deferred: Activity[] };
 
+/** Off: the bar repeated links that are already on the page (#674). */
 const SHOW_GETTING_STARTED_GUIDE = false;
 const GUIDE_KEY = "pathly.night.guide.hidden";
 // Hidden courses stay in this browser until the API can hide or delete a course (backend gap #427).
@@ -330,7 +331,8 @@ export default function Courses() {
     setHidden(readJSON(HIDDEN_KEY, []));
     setShowHidden(false);
   }, [app.session]);
-  const avail = useAsync(() => call<unknown[]>("/availability").catch(() => [] as unknown[]), []);
+  // Only the guide needs the free time.
+  const avail = useAsync(SHOW_GETTING_STARTED_GUIDE ? () => call<unknown[]>("/availability").catch(() => [] as unknown[]) : null, []);
   // Canonical course progress (#323): completed canonical stages over all of them, counted
   // before the gate overlay. Reloaded with the course list.
   const progress = useAsync(
