@@ -25,5 +25,3 @@ export function resolveRoadmapWeeks<T extends {
       : n.week ?? null,
   }));
 }
-
-export const weekLabel = (week: number | null) => week === null ? "Unscheduled" : `Week ${week}`;

@@ -4,8 +4,8 @@ import type { RoadmapNode, Syllabus } from "../../../api/types";
 
 /**
  * Stage endpoints of docs/contracts/pathly-v1.md §5.1–5.2 that src/api has no wrapper for yet
- * (manual progress, open tracking, stage check, Ask, hints). Kept here so the Night stage owns
- * them; move to src/api when the classic panels adopt them.
+ * (manual progress, open tracking, stage check, Ask, hints). Kept here because only
+ * the stage uses them.
  */
 const node = (id: string) => `/roadmap-nodes/${encodeURIComponent(id)}`;
 
