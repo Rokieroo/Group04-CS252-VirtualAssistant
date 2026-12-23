@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import asdict, dataclass
 from dataclasses import field as dataclass_field
 from datetime import date, datetime
@@ -145,5 +146,6 @@ def find_anchors(pages: list[str]) -> list[Anchor]:
 def _check_pages(pages: list[str]) -> None:
     if not isinstance(pages, list) or not pages or not all(isinstance(page, str) for page in pages):
         raise ValueError("Provide a nonempty list of page strings")
-    if sum(len(page) for page in pages) > _MAX_CHARS:
+    # Some PDFs split accents off: count the joined text, which is what gets parsed.
+    if sum(len(unicodedata.normalize("NFC", page)) for page in pages) > _MAX_CHARS:
         raise SyllabusTooLong("Syllabus exceeds the 120000-character parsing limit")

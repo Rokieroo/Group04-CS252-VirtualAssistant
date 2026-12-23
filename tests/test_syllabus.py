@@ -2,6 +2,7 @@
 
 import copy
 import json
+import unicodedata
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,7 @@ from app.llm import FakeLLM
 from app.syllabus import (
     InvalidSyllabusResponse,
     NotASyllabus,
+    SyllabusTooLong,
     validate_syllabus,
 )
 from app.syllabus import preview_syllabus as extract_syllabus
@@ -794,3 +796,13 @@ def test_a_schedule_week_after_the_term_end_is_flagged_without_blocking():
     del data["course"]["term_end"]  # no term end: nothing to compare with
     draft = validate_syllabus(data, [PAGES[0], PAGES[1] + "\nWeek 25: Search"])
     assert not [w for w in draft.warnings if w.code == "week_outside_term"]
+
+
+def test_length_limit_counts_joined_accents():
+    """A PDF that splits accents off is not longer than the same text joined (#638)."""
+    text = "Tuần 1: Giới thiệu\nCLO1. Hiểu thuật toán\n" + "Đề cương môn học ở trường đại học\n" * 3000
+    split = unicodedata.normalize("NFD", text)
+    assert len(text) < 120_000 < len(split)
+    assert extract_syllabus([split]).parsed["weeks"]
+    with pytest.raises(SyllabusTooLong):
+        extract_syllabus(["a" * 120_001])
