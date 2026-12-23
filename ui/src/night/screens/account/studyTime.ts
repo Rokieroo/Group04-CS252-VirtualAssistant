@@ -35,6 +35,11 @@ export function readStudyTime(prefs?: LearningPreferences | null): StudyTime {
   return { weeklyHours: Math.round(clamp(Number(weekly) || 6, 2, 30)), dailyHours: clamp(Number(daily) || 2, 0.5, 8) };
 }
 
+/** Whether a week of days at the daily limit can hold the weekly hours; the server refuses the rest (#678). */
+export const fitsDailyLimit = (t: StudyTime) => t.weeklyHours <= 7 * t.dailyHours;
+/** Hours to show, with at most one decimal. */
+export const roundHours = (h: number) => Math.round(h * 10) / 10;
+
 export const loadPreferences = () => call<LearningPreferences>("/me/learning-preferences");
 
 export function savePreferences(patch: Partial<LearningPreferences>) {

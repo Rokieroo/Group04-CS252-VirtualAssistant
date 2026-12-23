@@ -23,7 +23,7 @@ import {
   type Mood,
 } from "./companion";
 import "./preview";
-import { loadPreferences, readStudyTime, savePreferences, saveStudyTime, StudyTimeStorageError, type StudyTime } from "./studyTime";
+import { fitsDailyLimit, loadPreferences, readStudyTime, roundHours, savePreferences, saveStudyTime, StudyTimeStorageError, type StudyTime } from "./studyTime";
 
 /** #settings: study time, Mina, appearance and account (#419, #341). */
 export default function Settings() {
@@ -38,6 +38,7 @@ export default function Settings() {
   const [timeDirty, setTimeDirty] = useState(false);
   const [timeBusy, setTimeBusy] = useState(false);
   const [timeError, setTimeError] = useState("");
+  const timeFits = fitsDailyLimit(time);
   const [reminderBusy, setReminderBusy] = useState(false);
   const [reminderError, setReminderError] = useState("");
 
@@ -208,6 +209,7 @@ export default function Settings() {
                   step={1}
                   value={time.weeklyHours}
                   aria-label={t("Free hours per week", "Số giờ rảnh mỗi tuần")}
+                  aria-describedby={timeFits ? undefined : "acc-time-conflict"}
                   onChange={(e) => {
                     setTime({ ...time, weeklyHours: Number(e.target.value) });
                     markDirty(true);
@@ -231,6 +233,7 @@ export default function Settings() {
                   step={0.5}
                   value={time.dailyHours}
                   aria-label={t("Most hours in one day", "Tối đa số giờ trong một ngày")}
+                  aria-describedby={timeFits ? undefined : "acc-time-conflict"}
                   onChange={(e) => {
                     setTime({ ...time, dailyHours: Number(e.target.value) });
                     markDirty(true);
@@ -238,6 +241,14 @@ export default function Settings() {
                 />
               </label>
             </div>
+            {!timeFits && (
+              <p id="acc-time-conflict" className="acc-hint" style={{ color: "var(--red)", margin: "0 0 18px" }} role="alert">
+                {t(
+                  `At most ${roundHours(time.dailyHours)} h a day adds up to ${roundHours(7 * time.dailyHours)} h a week, less than the ${time.weeklyHours} h you chose. Lower the weekly hours or raise the daily limit.`,
+                  `Tối đa ${roundHours(time.dailyHours)} giờ mỗi ngày thì một tuần chỉ được ${roundHours(7 * time.dailyHours)} giờ, ít hơn ${time.weeklyHours} giờ bạn chọn. Hãy giảm số giờ mỗi tuần hoặc tăng giới hạn mỗi ngày.`,
+                )}
+              </p>
+            )}
             <div className="set-row">
               <div>
                 <b>{t("Pick free slots on a calendar", "Chọn giờ rảnh trên lịch")}</b>
@@ -268,7 +279,7 @@ export default function Settings() {
             </div>
             {timeError && <Alert tone="red">{timeError}</Alert>}
             <div className="row" style={{ justifyContent: "flex-end", marginTop: 8 }}>
-              <Button variant="primary" sm disabled={!timeDirty || timeBusy} onClick={() => void saveTime()}>
+              <Button variant="primary" sm disabled={!timeDirty || timeBusy || !timeFits} onClick={() => void saveTime()}>
                 {timeBusy ? t("Saving…", "Đang lưu…") : t("Save study time", "Lưu thời gian học")}
               </Button>
             </div>
