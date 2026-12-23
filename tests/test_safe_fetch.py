@@ -454,7 +454,7 @@ def test_fetcher_throttles_robots_and_pages_alike():
     waited = []
 
     class Recorder(DomainThrottle):
-        def wait(self, host):
+        def wait(self, host, *, deadline=None):
             waited.append(host)
 
     with fetcher({"example.org/notes": page()}, throttle=Recorder()) as client:

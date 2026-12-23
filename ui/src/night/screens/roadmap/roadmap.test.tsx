@@ -95,6 +95,12 @@ it("places the Final last, renders both panes and switches views with tab semant
   expect(within(peek).getByRole("link", { name: /Open stage/ }).getAttribute("href")).toBe("#stage/n2");
 });
 
+it("says on the roadmap that an AI-drafted course is unverified (#588)", async () => {
+  const drafted = [{ ...courses[0], origin: "ai_draft" }];
+  renderNight(<Roadmap />, { route: "roadmap", api: base((_m, p) => (p === "/courses" ? drafted : undefined)) });
+  expect(await screen.findByText(/1 of 3 concepts lit · AI draft, unverified/)).toBeTruthy();
+});
+
 it("accepts a proposal and retries a lost Apply with the same idempotency key", async () => {
   const accepts: { proposal_id: string; accepted_change_indices: number[]; idempotency_key: string }[] = [];
   const api = base((m, p, b) => {

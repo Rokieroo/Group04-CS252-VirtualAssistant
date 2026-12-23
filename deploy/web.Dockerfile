@@ -7,9 +7,7 @@ RUN pnpm install --frozen-lockfile
 COPY ui/ ./
 ARG PUBLIC_URL
 ENV VITE_BACKEND_MODE=api \
-    VITE_API_URL=${PUBLIC_URL} \
-    VITE_CHECK_MODE=api \
-    VITE_API_BASE_URL=${PUBLIC_URL}
+    VITE_API_URL=${PUBLIC_URL}
 RUN test -n "$PUBLIC_URL" && pnpm exec vite build
 
 FROM caddy:2-alpine

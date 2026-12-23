@@ -6,7 +6,7 @@ export const API_ORIGIN = String(
   import.meta.env.VITE_API_URL || "http://127.0.0.1:8000",
 ).replace(/\/$/, "");
 const BASE = API_ORIGIN + "/api/v1";
-const SESSION = "pathly.session"; // shared with Workspace, so one sign-in serves both
+const SESSION = "pathly.session";
 
 type Transport = (url: string, init?: RequestInit) => Promise<Response>;
 let sampleTransport: Transport | undefined;
@@ -14,8 +14,24 @@ let sampleAuthenticated = false;
 // Overrides storage until a storage write or removal succeeds (storage may be blocked or full).
 let memoryToken: string | undefined;
 // True once this tab has seen the token in localStorage, so a missing key there means another
-// tab signed out rather than localStorage being unavailable (#529).
+// tab signed out rather than localStorage being unavailable (#529). Kept beside this tab's copy of
+// the token, so a tab the browser discards and reloads still knows (#638).
+const SHARED = SESSION + ".shared";
 let shared = false;
+try {
+  shared = sessionStorage.getItem(SHARED) !== null;
+} catch {
+  /* sessionStorage unavailable or blocked */
+}
+function setShared(value: boolean) {
+  shared = value;
+  try {
+    if (value) sessionStorage.setItem(SHARED, "1");
+    else sessionStorage.removeItem(SHARED);
+  } catch {
+    /* sessionStorage unavailable or blocked */
+  }
+}
 /** Fired when a 401 ends the current session, so the app shell can sign out. */
 export const SESSION_ENDED = "pathly:session-ended";
 
@@ -32,6 +48,18 @@ export function apiFetch(url: string, init?: RequestInit) {
 }
 
 export const session = {
+  /** Reconcile on wake or storage events without signing out a tab-only session (#638). */
+  readShared(fallback: () => string | null): string | null {
+    try {
+      if (typeof localStorage !== "undefined") {
+        const token = localStorage.getItem(SESSION);
+        return token || shared ? token : session.get();
+      }
+    } catch {
+      /* localStorage unavailable or blocked */
+    }
+    return fallback();
+  },
   get(): string {
     if (sampleAuthenticated) return "sample-session";
     if (sampleTransport) return "";
@@ -43,7 +71,7 @@ export const session = {
       if (typeof localStorage !== "undefined") {
         const l = localStorage.getItem(SESSION);
         if (l) {
-          shared = true;
+          if (!shared) setShared(true);
           try {
             if (typeof sessionStorage !== "undefined") sessionStorage.setItem(SESSION, l);
           } catch {
@@ -91,16 +119,21 @@ export const session = {
         if (typeof sessionStorage === "undefined") sessionStored = true;
       }
     } catch {
-      /* ignore */
+      // Storage is full: an older sign-in left there would win over this one.
+      try {
+        localStorage.removeItem(SESSION);
+      } catch {
+        /* localStorage blocked */
+      }
     }
-    shared = localStored;
+    setShared(localStored);
     if (sessionStored) memoryToken = undefined;
   },
   /** Update only this tab's copy when mirroring a change made in another tab (#529). */
   setLocal(token: string | null) {
     if (sampleTransport) return;
     memoryToken = token ?? "";
-    shared = true;
+    setShared(true);
     try {
       if (typeof sessionStorage !== "undefined") {
         if (token) sessionStorage.setItem(SESSION, token);
@@ -133,7 +166,7 @@ export const session = {
     }
     if (sessionCleared) {
       memoryToken = undefined;
-      shared = false;
+      setShared(false);
     }
   },
 };

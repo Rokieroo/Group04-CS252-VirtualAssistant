@@ -14,6 +14,8 @@ from app.ingest.omml import MATH, MATH_PARA, math_text
 _P, _TABLE, _ROW, _CELL = qn("w:p"), qn("w:tbl"), qn("w:tr"), qn("w:tc")
 _TEXT, _TAB, _BREAK, _RETURN = qn("w:t"), qn("w:tab"), qn("w:br"), qn("w:cr")
 _RENDERED_BREAK, _BREAK_BEFORE = qn("w:lastRenderedPageBreak"), qn("w:pageBreakBefore")
+_DRAWING, _PICT, _OBJECT = qn("w:drawing"), qn("w:pict"), qn("w:object")
+_MEDIA_TAGS = (_DRAWING, _PICT, _OBJECT)
 _TYPE = qn("w:type")
 _MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
 _ALT_CONTENT, _MC_CHOICE = _MC + "AlternateContent", _MC + "Choice"
@@ -32,7 +34,12 @@ class DocxFormat(DocumentFormat):
             body = docx.Document(BytesIO(data)).element.body
         except Exception as exc:  # python-docx raises many types for malformed parts
             raise InvalidDocument(type(exc).__name__) from exc
-        pages = [piece for page in _PageWriter().write(body) for piece in split_text(page)]
+        raw_pages = _PageWriter().write(body)
+        pages = [
+            piece
+            for page in raw_pages
+            for piece in (split_text(page) if page else [""])
+        ]
         if not pages:
             raise InvalidDocument("no text")
         return pages
@@ -47,6 +54,7 @@ class _PageWriter:
 
     def __init__(self):
         self.pages: list[list[str]] = [[]]
+        self.page_has_media: list[bool] = [False]
         self.line: list[str] = []
 
     def write(self, body) -> list[str]:
@@ -56,7 +64,11 @@ class _PageWriter:
             elif block.tag == _TABLE:
                 self._table(block)
         self._end_line()
-        return ["\n".join(lines) for lines in self.pages if lines]
+        return [
+            "\n".join(lines)
+            for lines, has_media in zip(self.pages, self.page_has_media, strict=True)
+            if lines or has_media
+        ]
 
     def _paragraph(self, paragraph) -> None:
         if paragraph.find(f"./{qn('w:pPr')}/{_BREAK_BEFORE}") is not None:
@@ -66,7 +78,10 @@ class _PageWriter:
 
     def _walk(self, node) -> None:
         for child in _iter_children(node):
-            if child.tag in (MATH, MATH_PARA):
+            if child.tag in _MEDIA_TAGS:
+                self.page_has_media[-1] = True
+                self._walk(child)  # a text box is a drawing too
+            elif child.tag in (MATH, MATH_PARA):
                 # Equations keep their text in m:t, which the w:t branch below never sees.
                 if eq := math_text(child):
                     self.line.append(f" {eq} ")
@@ -88,6 +103,8 @@ class _PageWriter:
         for row in table.iterchildren(_ROW):
             if row.find(f".//{_RENDERED_BREAK}") is not None:
                 self._new_page()
+            if next(row.iter(*_MEDIA_TAGS), None) is not None:
+                self.page_has_media[-1] = True
             cells = [
                 " ".join(_inline_text(p) for p in cell.iter(_P))
                 for cell in row.iterchildren(_CELL)
@@ -103,9 +120,11 @@ class _PageWriter:
 
     def _new_page(self) -> None:
         self._end_line()
-        # Word often records a rendered break right after a hard one; skip empty pages.
-        if self.pages[-1]:
+        # Word often records a rendered break right after a hard one; skip empty pages
+        # unless the page holds an embedded image/object (#634).
+        if self.pages[-1] or self.page_has_media[-1]:
             self.pages.append([])
+            self.page_has_media.append(False)
 
 
 def _iter_children(node):

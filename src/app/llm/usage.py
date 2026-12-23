@@ -8,14 +8,14 @@ cost on the search log). Pure domain code (ADR 003): the backend stores the mete
 from __future__ import annotations
 
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from contextvars import ContextVar
+from contextvars import ContextVar, copy_context
 from dataclasses import dataclass, field
 
 from app.llm.base import LLMResult
 
-__all__ = ["UsageMeter", "metered_feature", "record_usage", "untracked"]
+__all__ = ["UsageMeter", "metered_feature", "metered_worker", "record_usage", "untracked"]
 
 
 @dataclass
@@ -57,8 +57,14 @@ def untracked() -> Iterator[None]:
         _ACTIVE.reset(token)
 
 
+def metered_worker(work: Callable) -> Callable:
+    """``work`` for a thread pool: pool threads do not inherit the open meter (#625)."""
+    context = copy_context()
+    return lambda *args: context.copy().run(work, *args)
+
+
 def record_usage(result: LLMResult) -> LLMResult:
-    """Called by provider adapters after a successful call; failed calls are not billed."""
+    """Called by provider adapters once the provider answered, even with an unusable answer."""
     meter = _ACTIVE.get()
     if meter is not None:
         meter.add(result)

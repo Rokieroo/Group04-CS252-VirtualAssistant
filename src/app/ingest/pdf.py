@@ -100,8 +100,40 @@ def _layers(pages) -> list[str]:
     return [_COLUMN_GAP.sub(" | ", lay) if lay.strip() else p for p, lay in zip(plain, layout)]
 
 
+# Page-number furniture ignored when checking whether a page holds real text (#634).
+_PAGE_NUMBER_LINE = re.compile(
+    r"(?i)^\s*(?:(?:trang|page)\s+\d+(?:\s*(?:/|of|trên)\s*\d+)?|-\s*\d+\s*-|\d+(?:\s*/\s*\d+)?)\s*$"
+)
+_SPARSE_TEXT_CHARS = 40
+_LARGE_IMAGE_MIN_SIDE = 200
+_LARGE_IMAGE_MIN_AREA = 80_000
+
+
+def _meaningful_text(layer: str) -> str:
+    return "\n".join(
+        line for line in layer.splitlines() if line.strip() and not _PAGE_NUMBER_LINE.match(line)
+    ).strip()
+
+
+def _largest_picture(page):
+    try:
+        pictures = [picture.image for picture in page.images if picture.image is not None]
+    except Exception:  # noqa: BLE001 - pypdf raises many types for odd image streams
+        return None
+    return max(pictures, key=lambda p: p.width * p.height) if pictures else None
+
+
+def _has_large_picture(image) -> bool:
+    return (
+        image is not None
+        and image.width >= _LARGE_IMAGE_MIN_SIDE
+        and image.height >= _LARGE_IMAGE_MIN_SIDE
+        and (image.width * image.height) >= _LARGE_IMAGE_MIN_AREA
+    )
+
+
 def _page_text(page, layer: str) -> str:
-    """The page's text layer, or OCR of its biggest picture when it has none (a scan).
+    """The page's text layer, or OCR of its biggest picture when blank, garbled, or scan-like.
 
     Many fonts map the hyphen they draw to U+00AD (soft hyphen); in a text layer it is a
     visible "-", so it is read as one and a quote matches what the page shows.
@@ -117,16 +149,19 @@ def _page_text(page, layer: str) -> str:
         ocr_text = _picture_text(page)
         if len(ocr_text) >= len(layer) // 2:
             return ocr_text
+        return layer
+    meaningful = _meaningful_text(layer)
+    if len(meaningful) < _SPARSE_TEXT_CHARS:
+        picture = _largest_picture(page)
+        if _has_large_picture(picture):
+            # The text layer may hold the slide's title, which the picture does not repeat.
+            return "\n".join(part for part in (meaningful, ocr(picture)) if part)
     return layer
 
 
 def _picture_text(page) -> str:
-    try:
-        pictures = [picture.image for picture in page.images if picture.image is not None]
-    except Exception:  # noqa: BLE001 - pypdf raises many types for odd image streams
-        # A picture it cannot decode leaves the page without text, as before OCR.
-        return ""
-    return ocr(max(pictures, key=lambda p: p.width * p.height)) if pictures else ""
+    picture = _largest_picture(page)
+    return ocr(picture) if picture is not None else ""
 
 
 def looks_scanned(pages: list[str]) -> bool:

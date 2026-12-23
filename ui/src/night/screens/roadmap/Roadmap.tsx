@@ -3,6 +3,7 @@
  * assessments, textbooks) from GET /courses/{id}/workspace, with a Weeks ↔ Graph morph,
  * placement test, syllabus update and AI proposals.
  */
+import { courseTitle } from "../../data/courseTitle";
 import "./preview";
 import "./roadmap.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -11,6 +12,7 @@ import { fetchCourseWorkspace } from "../../../api/courseWorkspace";
 import type { RoadmapGraphResponse } from "../../../api/graph";
 import type { Roadmap as RoadmapT, Syllabus } from "../../../api/types";
 import { useApp } from "../../data/AppData";
+import { aiDraftLabel } from "../../data/courseOrigin";
 import { useAsync } from "../../data/useAsync";
 import { href, navigate } from "../../router";
 import { useCrumb } from "../../shell/Shell";
@@ -70,7 +72,7 @@ function CourseSwitch({ label }: { label: string }) {
     >
       {courses.map((c) => (
         <option key={c.id} value={c.id}>
-          {c.code ? `${c.code} · ${c.title.replace(/^.*?·\s*/, "")}` : c.title}
+          {c.code ? `${c.code} · ${courseTitle(c)}` : c.title}
         </option>
       ))}
     </select>
@@ -233,7 +235,11 @@ export default function Roadmap({ arg }: { arg?: string }) {
     <div className="rm-screen">
       <Head
         title={title}
-        sub={<span className="serif">{L.sub(model.current, model.weekCount, model.lit, model.stages.length)}</span>}
+        sub={
+          <span className="serif">
+            {[L.sub(model.current, model.weekCount, model.lit, model.stages.length), aiDraftLabel(course.origin, vi)].filter(Boolean).join(" · ")}
+          </span>
+        }
         actions={
           <>
             <CourseSwitch label={L.course} />

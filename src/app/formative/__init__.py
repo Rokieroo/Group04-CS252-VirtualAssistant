@@ -34,6 +34,15 @@ from app.formative.generator import (
     normalize_for_match,
     verify_grounded_question,
 )
+from app.formative.verifier import (
+    QUESTION_LEVELS,
+    LevelMix,
+    normalize_question_level,
+    select_balanced_questions,
+    select_difficulty_profile,
+    target_level_mix,
+    verify_questions_with_llm,
+)
 
 __all__ = [
     "CHOICE_KINDS",
@@ -44,9 +53,11 @@ __all__ = [
     "MAX_QUESTION_COUNT",
     "MIN_QUESTION_COUNT",
     "QUESTION_KINDS",
+    "QUESTION_LEVELS",
     "TEXT_KINDS",
     "FormativeGenerationResult",
     "FormativeQuestion",
+    "LevelMix",
     "SourcePassage",
     "are_near_duplicate_choices",
     "content_first",
@@ -64,6 +75,11 @@ __all__ = [
     "is_weak_prompt",
     "mcq_quality_issue",
     "normalize_for_match",
+    "normalize_question_level",
     "passes_mcq_quality_gate",
+    "select_balanced_questions",
+    "select_difficulty_profile",
+    "target_level_mix",
     "verify_grounded_question",
+    "verify_questions_with_llm",
 ]

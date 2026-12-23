@@ -17,6 +17,7 @@ from pypdf import PdfReader, PdfWriter
 
 from app.llm import LLMClient, classify_llm_error, is_live_client, warn_live_fallback
 from app.llm.blocks import BLOCKS
+from app.llm.usage import metered_worker
 
 log = logging.getLogger("app.concepts")
 
@@ -97,7 +98,8 @@ def read_visuals_with_status(
             return earlier, reason
 
     with ThreadPoolExecutor(max_workers=PARALLEL) as pool:
-        chunk_results = list(pool.map(chunk_notes, range(0, page_count, PAGES_PER_CALL)))
+        chunk_results = list(pool.map(
+            metered_worker(chunk_notes), range(0, page_count, PAGES_PER_CALL)))
     all_notes = [note for notes, _ in chunk_results for note in notes]
     failures = [reason for _, reason in chunk_results if reason is not None]
     succeeded = len(chunk_results) - len(failures)

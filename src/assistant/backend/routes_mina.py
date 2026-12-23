@@ -10,6 +10,7 @@ from fastapi import APIRouter, HTTPException, Request
 from app.companion.persona import companion_mode
 from app.companion.story import Language, Route, StoryError, resolve_story_route
 
+from .companion_service import learner_today
 from .dependencies import DB, CurrentUser
 from .mina_repository import (
     evaluate_and_store_achievements,
@@ -43,7 +44,7 @@ def _resolve_context(
 ) -> tuple[datetime, ZoneInfo | type[UTC], str, Route, Language, bool]:
     now = request.app.state.now()
     zone = resolve_user_zone(user.timezone)
-    local_date = now.astimezone(zone).date()
+    local_date = learner_today(user, now)
     gf_enabled = bool(request.app.state.settings.girlfriend_enabled)
     mode = companion_mode(user, local_date, gf_enabled)
     route = resolve_story_route(user, local_date, gf_enabled)

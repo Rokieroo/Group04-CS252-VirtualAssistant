@@ -153,6 +153,15 @@ describe("Program screen", () => {
     expect(screen.getByLabelText("A101: Queries need loops and functions.")).toBeTruthy();
   });
 
+  it("marks an AI-drafted course as an unverified draft (#588)", async () => {
+    const plain = api([]);
+    const map = { ...MAP, courses: MAP.courses.map((c) => (c.id === "crs_c" ? { ...c, origin: "ai_draft" } : c)) };
+    renderNight(<Program />, { route: "program", api: (m, p) => (p === "/program-map" ? map : plain(m, p)) });
+    await screen.findByRole("heading", { name: /Tier 2 · Core/ });
+    expect(within(card("C202")).getByText(/AI draft, unverified/)).toBeTruthy();
+    expect(within(card("B201")).queryByText(/AI draft/)).toBeNull();
+  });
+
   it("opens a mapped course on its roadmap", async () => {
     renderNight(<Program />, { route: "program", api: api([]) });
     await screen.findByRole("heading", { name: /Tier 1/ });
@@ -334,7 +343,7 @@ describe("Program screen", () => {
         }
         if (m === "POST" && p === "/courses/crs_a/sources" && b instanceof FormData) {
           uploads.push({ kind: b.get("kind"), material_kind: b.get("material_kind") });
-          return Response.json({ file_name: "Chapter 1.pdf", pages: 2, status: "processed", material_kind: "slides" }, { status: 201 });
+          return Response.json({ file_name: "Chapter 1.pdf", pages: 2, status: "processed", material_kind: "slides", warning: "unreadable_pages", unreadable_pages: [2] }, { status: 201 });
         }
         return base(m, p);
       },
@@ -347,6 +356,7 @@ describe("Program screen", () => {
     await waitFor(() => expect(uploads).toHaveLength(1));
     expect(uploads[0]).toEqual({ kind: null, material_kind: "slides" });
     await waitFor(() => expect(within(card("A101")).getByText("Chapter 1.pdf")).toBeTruthy());
+    expect((await within(card("A101")).findByRole("alert")).textContent).toContain("Chapter 1.pdf (p.2)"); // #634
   });
 
   it("accepts .txt in the bulk dropzone and maps unsupported .md uploads to a readable error (Bug 6)", async () => {

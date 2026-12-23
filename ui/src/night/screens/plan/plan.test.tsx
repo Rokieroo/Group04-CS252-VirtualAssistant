@@ -123,7 +123,7 @@ it("uploads a material from My materials", async () => {
     api: api(calls, (m, p) => {
       if (p === "/courses/c1/sources" && m === "POST") {
         uploaded = true;
-        return { file_name: "notes.pdf" };
+        return { file_name: "notes.pdf", pages: 5, warning: "unreadable_pages", unreadable_pages: [2, 3] };
       }
       if (p === "/courses/c1/sources") return uploaded ? [{ id: "p1", file_name: "notes.pdf", page: 1, kind: "material" }] : [];
       return undefined;
@@ -136,6 +136,7 @@ it("uploads a material from My materials", async () => {
   const post = calls.find((c) => c.method === "POST");
   expect(post?.body).toBeInstanceOf(FormData);
   expect((post?.body as FormData).get("kind")).toBe("material");
+  expect(await screen.findByText(/no readable text.*notes\.pdf \(p\.2–3\)/)).toBeTruthy(); // #634
 });
 
 it("opens My materials as an all-courses overview and shows a course's files only once it is opened", async () => {

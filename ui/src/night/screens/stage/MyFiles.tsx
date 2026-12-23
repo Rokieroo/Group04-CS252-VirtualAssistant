@@ -7,7 +7,7 @@ import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { Alert, Button, Card, Skeleton, useToast } from "../../ui/kit";
 import { attachUpload } from "./api";
-import { formatUploadError, useLabels } from "./labels";
+import { formatUploadError, unreadableNote, unreadablePages, useLabels } from "./labels";
 import { previewFiles, setPreviewFiles } from "./preview";
 
 /**
@@ -23,7 +23,8 @@ export function countStageFiles(files: readonly MaterialFile[]): number {
   ).size;
 }
 
-export function MyFiles({ nodeId, onChanged, onCount }: { nodeId: string; onChanged?: () => void; onCount?: (n: number) => void }) {
+/** `version` changes when the stage's files changed elsewhere (attached from Practice): the list is read again. */
+export function MyFiles({ nodeId, version = 0, onChanged, onCount }: { nodeId: string; version?: number; onChanged?: () => void; onCount?: (n: number) => void }) {
   const L = useLabels();
   const toast = useToast();
   const { course, mode } = useApp();
@@ -33,18 +34,18 @@ export function MyFiles({ nodeId, onChanged, onCount }: { nodeId: string; onChan
         onCount?.(countStageFiles(f));
         return f;
       }),
-    [nodeId],
+    [nodeId, version],
   );
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   // Per stage: StageView is keyed by the node, so another stage starts with an empty list.
-  const [unreadable, setUnreadable] = useState<string[]>([]);
+  const [unreadable, setUnreadable] = useState<Record<string, number[]>>({});
 
   const add = async (files: File[]) => {
     if (!files.length || !course) return;
     let done = 0;
-    const unreadableNow: string[] = [];
+    const unreadableNow: Record<string, number[]> = {};
     for (const f of files) {
       setBusy(f.name);
       try {
@@ -54,7 +55,8 @@ export function MyFiles({ nodeId, onChanged, onCount }: { nodeId: string; onChan
           const up = await uploadSource(course.title, f, course.id);
           const name = up.file_name || f.name;
           await attachUpload(course.id, nodeId, name);
-          if (up.warning === "scanned_pdf") unreadableNow.push(name);
+          const bad = unreadablePages(up);
+          if (bad) unreadableNow[name] = bad;
         }
         done++;
       } catch (e) {
@@ -62,12 +64,9 @@ export function MyFiles({ nodeId, onChanged, onCount }: { nodeId: string; onChan
       }
     }
     setBusy(null);
-    if (unreadableNow.length) {
-      setUnreadable((prev) => [...new Set([...prev, ...unreadableNow])]);
-    }
+    setUnreadable((prev) => ({ ...prev, ...unreadableNow }));
     if (done) {
-      if (unreadableNow.length === done) toast(L.unreadableSaved(unreadableNow.join(", "), unreadableNow.length > 1));
-      else toast(L.added(done));
+      toast(unreadableNote(unreadableNow, L) || L.added(done));
       reload();
       onChanged?.();
     }
@@ -77,7 +76,13 @@ export function MyFiles({ nodeId, onChanged, onCount }: { nodeId: string; onChan
     try {
       if (mode === "preview" && previewFiles(nodeId).includes(file.file_name)) setPreviewFiles(nodeId, previewFiles(nodeId).filter((n) => n !== file.file_name));
       else await decideMaterial(nodeId, file, attached);
-      if (!attached) setUnreadable((prev) => prev.filter((n) => n !== file.file_name));
+      if (!attached) {
+        setUnreadable((prev) => {
+          const next = { ...prev };
+          delete next[file.file_name];
+          return next;
+        });
+      }
       reload();
       onChanged?.();
     } catch (e) {
@@ -101,14 +106,15 @@ export function MyFiles({ nodeId, onChanged, onCount }: { nodeId: string; onChan
           {error}
         </Alert>
       )}
-      {unreadable.length > 0 && (
-        <div style={{ marginBottom: 10 }}>
-          <Alert>{L.unreadableSaved(unreadable.join(", "), unreadable.length > 1)}</Alert>
+      {Object.keys(unreadable).length > 0 && (
+        <div style={{ marginBottom: 10 }} data-testid="unreadable-warning">
+          <Alert>{unreadableNote(unreadable, L)}</Alert>
         </div>
       )}
       {!loading && !error && !attached.length && !suggested.length && <p className="muted" style={{ margin: "0 0 10px" }}>{L.filesEmpty}</p>}
       {attached.map((f) => {
-        const noText = unreadable.includes(f.file_name);
+        const badPages = unreadable[f.file_name];
+        const noText = badPages !== undefined;
         return (
           <div className="pr-row" key={f.file_name} data-testid="stage-file">
             <span
@@ -121,7 +127,12 @@ export function MyFiles({ nodeId, onChanged, onCount }: { nodeId: string; onChan
             <span style={{ flex: 1 }}>
               {f.file_name}
               {f.pages.length > 0 && <span className="faint"> · p.{pageRanges(f.pages.map((p) => p.page))}</span>}
-              {noText && <span className="faint"> · {L.unreadableTag}</span>}
+              {noText && (
+                <span className="faint">
+                  {" · "}
+                  {badPages.length ? `${L.unreadableTag} (p.${pageRanges(badPages)})` : L.unreadableTag}
+                </span>
+              )}
             </span>
             <Button sm variant="ghost" onClick={() => void decide(f, false)}>
               {L.remove}

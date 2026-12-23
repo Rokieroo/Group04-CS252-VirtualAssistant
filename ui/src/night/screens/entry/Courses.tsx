@@ -1,8 +1,10 @@
+import { courseTitle } from "../../data/courseTitle";
 import { useEffect, useRef, useState } from "react";
 import { call, errorMessage } from "../../../api/backend";
 import { fetchDueReviews } from "../../../api/reviews";
 import type { Roadmap, RoadmapNode } from "../../../api/types";
 import { latestRoadmap, useApp, type Course } from "../../data/AppData";
+import { aiDraftLabel } from "../../data/courseOrigin";
 import { useAsync } from "../../data/useAsync";
 import { href, navigate } from "../../router";
 import { useCrumb } from "../../shell/Shell";
@@ -272,13 +274,14 @@ function CourseCard({ course, L, onHide, progress, rm }: { course: Course; L: La
     navigate("roadmap");
   };
   const code = course.code || (course.level === "k12" ? "K-12" : vi ? "MÔN HỌC" : "COURSE");
-  const title = course.code ? course.title.replace(/^.*?·\s*/, "") : course.title;
+  const title = courseTitle(course);
+  const draftLabel = aiDraftLabel(course.origin, vi);
   return (
     <div className="card hover course-card en-course">
       <div className="row between" style={{ flexWrap: "nowrap" }}>
         <span className="code">
           {code}
-          {course.origin === "ai_draft" ? (vi ? " · AI soạn" : " · AI draft") : ""}
+          {draftLabel && ` · ${draftLabel}`}
         </span>
         <More label={`${L.options}: ${course.title}`} items={[{ label: L.hide, run: onHide }]} />
       </div>
@@ -295,7 +298,7 @@ function CourseCard({ course, L, onHide, progress, rm }: { course: Course; L: La
         </Alert>
       ) : (
         <>
-          <Bar value={pct / 100} />
+          <Bar value={pct / 100} label={title} />
           <div className="row between" style={{ fontSize: 13, flexWrap: "nowrap" }}>
             <span className="muted en-ellipsis">{!rm.data ? L.noRoadmap : next ? `${L.next}: ${next.title}` : stagesLeft.length ? L.lockedRest : L.allDone}</span>
             <span className="mono" style={{ fontSize: 12 }}>

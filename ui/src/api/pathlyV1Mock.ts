@@ -40,9 +40,13 @@ export interface LabelMap {
   tab_schedule: string;
 }
 
+export type QuestionLevel = "recall" | "apply" | "analyze";
+export type CheckTier = "full" | "basic";
+
 export interface CitedQuestion {
   id: string;
   kind?: QuestionKind;
+  level?: QuestionLevel;
   prompt: string;
   choices: string[];
   origin: QuestionOrigin;
@@ -273,6 +277,7 @@ export interface StageAssessmentOut {
   threshold_pct: number;
   time_limit_seconds: number;
   provider: ProviderKind;
+  check_tier?: CheckTier;
   fallback_reason: string | null;
   questions: CitedQuestion[];
   last_attempt?: StageAssessmentAttemptSummaryOut | null;
@@ -280,12 +285,14 @@ export interface StageAssessmentOut {
 
 export interface QuestionResultOut {
   question_id: string;
+  level?: QuestionLevel;
   correct: boolean;
   selected_index: number | null;
   correct_index: number | null;
   answer_text?: string | null;
   expected_answer?: string | null;
   explanation: string;
+  choice_explanations?: string[];
   source_ref: string;
   source_page: number | null;
   quote: string;

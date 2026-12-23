@@ -31,6 +31,10 @@ from .program_repository import (
     will_invoke_program_import_llm,
 )
 from .rate_limit import (
+    ASSESSMENT_GEN_PER_DAY,
+    ASSESSMENT_GEN_PER_MINUTE,
+    ASSESSMENT_GRADE_PER_DAY,
+    ASSESSMENT_GRADE_PER_MINUTE,
     PRACTICE_PER_DAY,
     PRACTICE_PER_MINUTE,
     PROGRAM_IMPORT_PER_DAY,
@@ -115,13 +119,14 @@ def post_program_map_import(
             now_fn=request.app.state.now,
         )
     try:
-        return import_program_curriculum(
-            db,
-            user,
-            payload,
-            request.app.state.now(),
-            llm=llm,
-        )
+        with track_llm_usage(db, "program_import", request.app.state.now()):
+            return import_program_curriculum(
+                db,
+                user,
+                payload,
+                request.app.state.now(),
+                llm=llm,
+            )
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None
 
@@ -158,7 +163,8 @@ def post_program_prereqs_propose(
                 detail="Prerequisite proposal rate limit reached",
                 now_fn=request.app.state.now,
             )
-    return propose_and_save_course_prereqs(db, user, llm=llm, persist=persist)
+    with track_llm_usage(db, "program_prereqs", request.app.state.now()):
+        return propose_and_save_course_prereqs(db, user, llm=llm, persist=persist)
 
 
 @router.get("/courses/{course_id}/workspace", response_model=CourseWorkspaceOut)
@@ -168,7 +174,11 @@ def get_course_workspace(course_id: str, request: Request, db: DB, user: Current
     return build_course_workspace(db, course, user, request.app.state.now())
 
 
-@router.get("/roadmap-nodes/{node_id}/assessment", response_model=StageAssessmentOut)
+@router.get(
+    "/roadmap-nodes/{node_id}/assessment",
+    response_model=StageAssessmentOut,
+    responses=rate_limit_response("Assessment generation rate limit reached"),
+)
 def get_stage_assessment(
     node_id: str,
     request: Request,
@@ -179,8 +189,22 @@ def get_stage_assessment(
 ):
     """Return 3-5 citation-grounded formative questions for a stage (never leaks answers)."""
     node, roadmap, course = _owned_node_context(db, node_id, user.id)
+    now = request.app.state.now()
+
+    def _limit_generation() -> None:
+        if can_invoke_llm(llm):
+            enforce_rate_limit(
+                db,
+                user.id,
+                "assessment_gen",
+                per_minute=ASSESSMENT_GEN_PER_MINUTE,
+                per_day=ASSESSMENT_GEN_PER_DAY,
+                detail="Assessment generation rate limit reached",
+                now=now,
+            )
+
     # Most reads serve the stored set, so only a read that generated is logged (#433).
-    with track_llm_usage(db, "exercise_gen", request.app.state.now(), keep_empty=False):
+    with track_llm_usage(db, "exercise_gen", now, keep_empty=False):
         assessment = get_or_create_stage_assessment(
             db,
             node,
@@ -189,7 +213,8 @@ def get_stage_assessment(
             user,
             llm=llm,
             mode=mode,
-            now=request.app.state.now(),
+            now=now,
+            before_generate=_limit_generation,
         )
     assessment["last_attempt"] = latest_stage_assessment_summary(db, node, user.id)
     return assessment
@@ -272,19 +297,42 @@ def patch_stage_progress(
     },
 )
 def post_stage_assessment_submit(
-    node_id: str, data: AssessmentSubmitIn, request: Request, db: DB, user: CurrentUser
+    node_id: str, data: AssessmentSubmitIn, request: Request, db: DB, user: CurrentUser, llm: LLM
 ):
     """Grade stage quiz (>= 80%), update FSRS & gating states, unlock dependents."""
     node, roadmap, course = _owned_node_context(db, node_id, user.id)
-    return submit_stage_assessment(
-        db,
-        node,
-        roadmap,
-        course,
-        user,
-        [item.model_dump() for item in data.answers],
-        request.app.state.now(),
-    )
+    now = request.app.state.now()
+
+    def _allow_model(calls: int) -> bool:
+        try:
+            enforce_rate_limit(
+                db,
+                user.id,
+                "assessment_grade",
+                per_minute=ASSESSMENT_GRADE_PER_MINUTE,
+                per_day=ASSESSMENT_GRADE_PER_DAY,
+                detail="Assessment grading rate limit reached",
+                now=now,
+                units=calls,
+            )
+        except HTTPException as exc:
+            if exc.status_code != 429:
+                raise
+            return False  # grade offline: a finished test must not be lost (#625)
+        return True
+
+    with track_llm_usage(db, "assessment_grade", now, keep_empty=False):
+        return submit_stage_assessment(
+            db,
+            node,
+            roadmap,
+            course,
+            user,
+            [item.model_dump() for item in data.answers],
+            now,
+            llm=llm,
+            allow_model=_allow_model,
+        )
 
 
 @router.get("/library", response_model=LibraryOut, tags=["Library"])

@@ -27,29 +27,6 @@ export default defineConfig({
   },
   projects: [
     {
-      name: "desktop-demo",
-      testMatch: /(?:^|[\\/])demo\.spec\.ts$/,
-      use: {
-        ...devices["Desktop Chrome"],
-        viewport: { width: 1440, height: 900 },
-        baseURL: "http://127.0.0.1:5178",
-      },
-    },
-    {
-      name: "mobile-demo",
-      testMatch: /(?:^|[\\/])demo\.spec\.ts$/,
-      use: {
-        ...devices["Pixel 7"],
-        viewport: { width: 390, height: 844 },
-        baseURL: "http://127.0.0.1:5178",
-      },
-    },
-    {
-      name: "api-contract",
-      testMatch: /(?:^|[\\/])api\.spec\.ts$/,
-      use: { ...devices["Desktop Chrome"], baseURL: "http://127.0.0.1:5179" },
-    },
-    {
       name: "night",
       testMatch: /(?:^|[\\/])(night|gate1|gate2|gating|custom-topic|schedule|companion)\.spec\.ts$/,
       use: {
@@ -59,8 +36,10 @@ export default defineConfig({
       },
     },
     {
+      // The real FastAPI backend with a fake LLM, on a desktop and (below) a phone.
       name: "night-api",
-      testMatch: /(?:^|[\\/])night\.api\.spec\.ts$/,
+      testMatch: /\.api\.spec\.ts$/,
+      timeout: 60_000,
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1440, height: 900 },
@@ -68,67 +47,26 @@ export default defineConfig({
       },
     },
     {
-      name: "backend-ui",
-      testMatch: /(?:^|[\\/])(concepts|syllabus|graph|courses|root|mina\.courses|study-tabs\.courses)\.spec\.ts$/,
-      use: { ...devices["Desktop Chrome"], baseURL: "http://127.0.0.1:5180" },
-    },
-    {
-      name: "backend-ui-mobile",
-      testMatch: /(?:^|[\\/])(syllabus|graph|courses|root|study-tabs\.courses)\.spec\.ts$/,
+      name: "night-api-mobile",
+      testMatch: /(?:^|[\\/])(syllabus|graph|courses|study-tabs)\.api\.spec\.ts$/,
+      timeout: 60_000,
       use: {
         ...devices["Pixel 7"],
         viewport: { width: 390, height: 844 },
-        baseURL: "http://127.0.0.1:5180",
+        baseURL: "http://127.0.0.1:5182",
       },
     },
   ],
   webServer: [
     {
-      command:
-        "npx --no-install vite --host 127.0.0.1 --port 5178 --strictPort",
-      url: "http://127.0.0.1:5178",
-      reuseExistingServer: false,
-      // Explicit modes: a developer's ui/.env.local must not switch the suites.
-      env: {
-        VITE_CHECK_MODE: "demo",
-        VITE_BACKEND_MODE: "legacy-demo",
-        VITE_CACHE_DIR: "node_modules/.vite-e2e-demo",
-      },
-    },
-    {
-      command:
-        "npx --no-install vite --host 127.0.0.1 --port 5179 --strictPort",
-      url: "http://127.0.0.1:5179",
-      reuseExistingServer: false,
-      env: {
-        VITE_CHECK_MODE: "api",
-        VITE_API_BASE_URL: "http://127.0.0.1:5179/api/v1",
-        VITE_BACKEND_MODE: "legacy-demo",
-        VITE_CACHE_DIR: "node_modules/.vite-e2e-api",
-      },
-    },
-    {
-      command:
-        "npx --no-install vite --host 127.0.0.1 --port 5180 --strictPort",
-      url: "http://127.0.0.1:5180",
-      reuseExistingServer: false,
-      env: {
-        VITE_BACKEND_MODE: "api",
-        VITE_API_URL: "http://127.0.0.1:5180",
-        VITE_CACHE_DIR: "node_modules/.vite-e2e-backend",
-        // These suites cover the previous UI; the Night UI has its own spec.
-        VITE_UI: "classic",
-      },
-    },
-    {
-      // The Night UI in preview mode: no backend, recorded sample data.
+      // Preview mode: no backend, recorded sample data. Explicit, so a developer's
+      // ui/.env.local cannot switch the suite.
       command:
         "npx --no-install vite --host 127.0.0.1 --port 5181 --strictPort",
       url: "http://127.0.0.1:5181",
       reuseExistingServer: false,
       env: {
         VITE_BACKEND_MODE: "",
-        VITE_UI: "night",
         VITE_CACHE_DIR: "node_modules/.vite-e2e-night",
       },
     },
@@ -141,7 +79,6 @@ export default defineConfig({
       env: {
         VITE_BACKEND_MODE: "api",
         VITE_API_URL: "http://127.0.0.1:8012",
-        VITE_UI: "night",
         VITE_CACHE_DIR: "node_modules/.vite-e2e-night-api",
       },
     },

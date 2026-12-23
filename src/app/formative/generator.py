@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 import json
-import math
 import re
 import unicodedata
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from app.formative.filters import (
     LENGTH_GIVEAWAY_MIN_CHARS,
@@ -25,6 +24,7 @@ from app.formative.filters import (
     is_weak_prompt,
     passes_mcq_quality_gate,
 )
+from app.formative.grading import grade_formative_answer
 from app.formative.prompts import (
     FORMATIVE_JSON_SCHEMA,
     FORMATIVE_MIXED_JSON_SCHEMA,
@@ -36,11 +36,17 @@ from app.formative.prompts import (
 from app.formative.prompts import build_llm_prompt as _build_llm_prompt
 from app.formative.text import STOPWORDS as _STOPWORDS
 from app.formative.text import TOKEN_RE as _TOKEN_RE
-from app.formative.text import has_negation as _has_negation
-from app.formative.text import normalize_answer as _normalize_answer
 from app.formative.text import normalize_for_match
 from app.formative.text import tokenize_content as _tokens
-from app.formative.text import tokens_match as _tokens_match
+from app.formative.verifier import (
+    LevelMix,
+    has_duplicate_or_equivalent_choices,
+    is_reasoning_grounded,
+    normalize_question_level,
+    select_balanced_questions,
+    target_level_mix,
+    verify_questions_with_llm,
+)
 from app.language import detect_language
 from app.llm import (
     LLMClient,
@@ -107,6 +113,8 @@ class FormativeQuestion:
     source_id: str | None = None
     kind: str = "multiple_choice"
     expected_answer: str | None = None
+    level: str = "recall"
+    choice_explanations: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -114,6 +122,7 @@ class FormativeGenerationResult:
     questions: list[FormativeQuestion]
     provider: str  # "llm" | "offline"
     fallback_reason: str | None = None
+    check_tier: str = "full"  # "full" | "basic"
 
 
 def is_quote_grounded(quote: str, passage_text: str) -> bool:
@@ -218,57 +227,13 @@ def _cloze_grounded(prompt: str, choice: str, passage_text: str) -> bool:
     return is_quote_grounded(filled, passage_text)
 
 
-def grade_formative_answer(
-    kind: str,
-    *,
-    selected_index: int | None = None,
-    answer_text: str | None = None,
-    correct_index: int | None = None,
-    expected_answer: str | None = None,
-    quote: str = "",
-) -> bool:
-    """Deterministically grade a learner answer for any supported formative question kind."""
-    if kind in CHOICE_KINDS:
-        return (
-            selected_index is not None
-            and correct_index is not None
-            and selected_index == correct_index
-        )
-
-    norm_ans = _normalize_answer(answer_text or "")
-    norm_exp = _normalize_answer(expected_answer or "")
-    if not norm_ans or not norm_exp:
-        return False
-
-    if kind == "fill_blank":
-        if norm_ans == norm_exp or _tokens_match(norm_ans, norm_exp):
-            return True
-        return re.sub(r"\s+", "", norm_ans) == re.sub(r"\s+", "", norm_exp)
-
-    if kind == "short_answer":
-        if norm_ans == norm_exp:
-            return True
-        if _has_negation(answer_text or "") != _has_negation(expected_answer or ""):
-            return False
-        if len(norm_exp) >= 6 and norm_exp in norm_ans:
-            return True
-        exp_tokens = _tokens(expected_answer or "")
-        ans_tokens = _tokens(answer_text or "")
-        if not exp_tokens:
-            return norm_ans == norm_exp
-        if len(exp_tokens) >= 2 and len(ans_tokens) < 2:
-            return False
-        matched = sum(
-            1 for et in exp_tokens if any(_tokens_match(et, at) for at in ans_tokens)
-        )
-        if len(exp_tokens) <= 2:
-            return matched == len(exp_tokens)
-        if len(exp_tokens) <= 4:
-            return matched >= 2
-        required = min(4, max(2, math.ceil(len(exp_tokens) * 0.4)))
-        return matched >= required
-
-    return False
+def _clean_choice_explanations(raw: object, choice_count: int) -> list[str]:
+    if not isinstance(raw, list) or len(raw) != choice_count:
+        return []
+    cleaned = [" ".join(str(item).split())[:280] for item in raw]
+    if any(not item for item in cleaned):
+        return []
+    return cleaned
 
 
 def _matching_passage(
@@ -376,7 +341,10 @@ def verify_grounded_question(
     if passage.is_paginated and (not isinstance(source_page, int) or source_page < 1):
         return None
 
+    level = normalize_question_level(candidate.get("level"))
+    explanation = str(candidate.get("explanation") or "").strip()
     choices: list[str] = []
+    choice_explanations: list[str] = []
     correct_index: int | None = None
     expected_answer: str | None = None
 
@@ -391,15 +359,28 @@ def verify_grounded_question(
         if (
             len(choices) < 3
             or len(choices) > 4
+            or has_duplicate_or_equivalent_choices(choices)
             or not passes_mcq_quality_gate(choices, raw_idx, check_length=False)
         ):
             return None
-        if answer_in_source and not (
-            _answer_grounded(choices[raw_idx], quote, passage.text)
-            or _cloze_grounded(prompt, choices[raw_idx], passage.text)
-        ):
-            return None
+        if answer_in_source:
+            direct_ok = _answer_grounded(choices[raw_idx], quote, passage.text) or _cloze_grounded(
+                prompt, choices[raw_idx], passage.text
+            )
+            reasoning_ok = level in ("apply", "analyze") and is_reasoning_grounded(
+                prompt,
+                choices[raw_idx],
+                explanation,
+                quote,
+                passage.text,
+                direct_grounded_fn=_answer_grounded,
+            )
+            if not (direct_ok or reasoning_ok):
+                return None
         correct_index = raw_idx
+        choice_explanations = _clean_choice_explanations(
+            candidate.get("choice_explanations"), len(choices)
+        )
     elif kind == "true_false":
         tf_choices = _normalize_true_false_choices(candidate.get("choices"))
         if tf_choices is None:
@@ -411,6 +392,9 @@ def verify_grounded_question(
             return None
         choices = tf_choices
         correct_index = raw_idx
+        choice_explanations = _clean_choice_explanations(
+            candidate.get("choice_explanations"), len(choices)
+        )
     elif kind == "fill_blank":
         raw_choices = candidate.get("choices")
         if raw_choices not in (None, []):
@@ -428,7 +412,18 @@ def verify_grounded_question(
         if raw_choices not in (None, []):
             return None
         exp = str(candidate.get("expected_answer") or "").strip()
-        if len(exp) < 8 or not _answer_grounded(exp, quote, passage.text):
+        if len(exp) < 8:
+            return None
+        direct_ok = _answer_grounded(exp, quote, passage.text)
+        reasoning_ok = level in ("apply", "analyze") and is_reasoning_grounded(
+            prompt,
+            exp,
+            explanation,
+            quote,
+            passage.text,
+            direct_grounded_fn=_answer_grounded,
+        )
+        if not (direct_ok or reasoning_ok):
             return None
         expected_answer = exp
 
@@ -437,7 +432,6 @@ def verify_grounded_question(
         origin = default_origin
 
     source_ref = passage.source_ref
-    explanation = str(candidate.get("explanation") or "").strip()
     if not explanation:
         page_note = f" (p.{source_page})" if source_page else ""
         explanation = f"Cited from {source_ref}{page_note}: \"{quote}\""
@@ -454,6 +448,8 @@ def verify_grounded_question(
         source_id=passage.source_id,
         kind=kind,
         expected_answer=expected_answer,
+        level=level,
+        choice_explanations=choice_explanations,
     )
 
 
@@ -507,8 +503,47 @@ def _vietnamese_target_phrase(sentence: str) -> str | None:
     return None
 
 
+# Filler words and adverbs that offline cloze must never blank out (#632).
+_FILLER_WORDS = frozenset(
+    {
+        "repeatedly", "usually", "always", "often", "sometimes", "rarely", "simply",
+        "merely", "generally", "typically", "quickly", "slowly", "directly", "carefully",
+        "easily", "actually", "basically", "effectively", "efficiently", "automatically",
+        "specifically", "especially", "primarily", "mainly", "mostly", "nearly", "almost",
+        "roughly", "approximately", "completely", "entirely", "properly", "correctly",
+        "clearly", "strongly", "widely", "commonly", "frequently", "eventually",
+        "continuously", "gradually", "immediately", "separately", "evenly",
+        "uniformly", "beforehand", "instead", "however", "therefore", "moreover",
+        "furthermore", "otherwise", "already", "never", "either", "neither",
+        "between", "without", "through", "during", "across", "within", "around", "about",
+        "thường", "luôn", "nhanh", "chậm", "chỉ", "rất", "khá", "nhiều", "mỗi",
+        "liên tục", "lặp lại", "trực tiếp", "đơn giản",
+    }
+)
+_TECH_LY_ALLOWLIST = frozenset({"assembly", "anomaly", "monopoly", "butterfly", "reply", "supply"})
+_GENERIC_EN_VERBS = frozenset(
+    {
+        "stores", "store", "handles", "handle", "picks", "pick", "divides", "divide",
+        "merges", "merge", "requires", "require", "halves", "halve", "checks", "check",
+        "uses", "use", "makes", "make", "takes", "take", "keeps", "keep", "gives", "give",
+        "allows", "allow", "prevents", "prevent", "means", "mean", "needs", "need",
+        "starts", "start", "stops", "stop", "finds", "find", "runs", "run",
+    }
+)
+
+
+def _is_filler_word(word: str) -> bool:
+    low = word.strip().casefold()
+    if not low or low in _FILLER_WORDS or low in _STOPWORDS or low in _GENERIC_EN_VERBS:
+        return True
+    return bool(low.isascii() and len(low) >= 6 and low.endswith("ly") and low not in _TECH_LY_ALLOWLIST)
+
+
 def _extract_target_phrase(sentence: str) -> str | None:
-    """Pick an informative technical phrase inside ``sentence`` for cloze grounding."""
+    """Pick an informative technical phrase inside ``sentence`` for cloze grounding.
+
+    Never blanks filler words, generic verbs, or ``-ly`` adverbs such as ``repeatedly`` (#632).
+    """
     big_o = re.search(r"(?:O|Theta|Omega)\([^)]{1,20}\)", sentence)
     if big_o:
         return big_o.group(0).strip()
@@ -517,16 +552,24 @@ def _extract_target_phrase(sentence: str) -> str | None:
         return _vietnamese_target_phrase(sentence)
 
     words = [w.strip(",.:;()[]{}\"'") for w in sentence.split()]
-    candidates = [
-        w
-        for w in words
-        if len(w) >= 5
-        and w.casefold() not in _STOPWORDS
-        and not w.isdigit()
-        and not _LABEL_CODE_RE.match(w)
-    ]
+    # Prefer substantive domain terms/acronyms over arbitrary long words.
+    candidates: list[tuple[int, int, str]] = []
+    for w in words:
+        if (
+            len(w) < 4
+            or w.isdigit()
+            or _LABEL_CODE_RE.match(w)
+            or _is_filler_word(w)
+        ):
+            continue
+        is_acronym = w.isupper() and 4 <= len(w) <= 6
+        low = w.casefold()
+        is_verbish = low.endswith(("ing", "ed"))
+        score = 2 if is_acronym else (0 if is_verbish else 1)
+        candidates.append((score, len(w), w))
     if candidates:
-        return max(candidates, key=len)
+        candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        return candidates[0][2]
     return None
 
 
@@ -866,11 +909,29 @@ def _build_mcq_item(
     )
     if prompt in existing_prompts:
         return None
+    choice_explanations = [
+        (
+            (
+                "Đúng theo trích dẫn của tài liệu nguồn."
+                if language == "vi"
+                else "Matches the cited statement in the source passage."
+            )
+            if idx == correct_idx
+            else (
+                f"Không khớp với ý được nêu trong trích dẫn (“{choice}” thuộc khái niệm hoặc ngữ cảnh khác)."
+                if language == "vi"
+                else f"Does not fit the cited statement (“{choice}” refers to a different concept or context)."
+            )
+        )
+        for idx, choice in enumerate(choices)
+    ]
     question = verify_grounded_question(
         {
             "kind": "multiple_choice",
+            "level": "recall",
             "prompt": prompt,
             "choices": choices,
+            "choice_explanations": choice_explanations,
             "correct_index": correct_idx,
             "origin": "ai_formative",
             "source_ref": p.source_ref,
@@ -982,11 +1043,24 @@ def _build_true_false_item(
     else:
         prompt = sent
         correct_idx = 0
+    tf_choice_explanations = (
+        [
+            "Đúng: phát biểu khớp với trích dẫn nguồn." if language == "vi" else "True: matches the cited source statement.",
+            "Sai: phát biểu này không mâu thuẫn với trích dẫn." if language == "vi" else "False: the cited statement supports this claim.",
+        ]
+        if correct_idx == 0
+        else [
+            "Sai: chi tiết trong phát biểu bị đổi khác so với nguồn." if language == "vi" else "False: a key detail was altered from the source statement.",
+            "Đúng: phát biểu mâu thuẫn với trích dẫn nguồn." if language == "vi" else "True: contradicts the cited source statement.",
+        ]
+    )
     return verify_grounded_question(
         {
             "kind": "true_false",
+            "level": "apply" if make_false else "recall",
             "prompt": prompt,
             "choices": ["True", "False"],
+            "choice_explanations": tf_choice_explanations,
             "correct_index": correct_idx,
             "origin": "ai_formative",
             "source_ref": p.source_ref,
@@ -1057,6 +1131,7 @@ def _build_short_answer_item(
     return verify_grounded_question(
         {
             "kind": "short_answer",
+            "level": "apply",
             "prompt": prompt,
             "choices": [],
             "correct_index": None,
@@ -1220,10 +1295,22 @@ def _call_llm_grounded(
     avoid_prompts: Sequence[str] = (),
     anchor: tuple[SourcePassage, str] | None = None,
     length_fallback: list[FormativeQuestion] | None = None,
+    difficulty_profile: str = "standard",
+    target_mix: LevelMix | None = None,
+    higher_order_only: bool = False,
+    max_candidates: int = MAX_QUESTION_COUNT,
 ) -> tuple[list[FormativeQuestion], str | None]:
     system_prompt, json_schema, user_prompt = _build_llm_prompt(
-        topic_title, passages, count=count, language=language, mode=mode,
-        anchor=anchor, avoid_prompts=avoid_prompts,
+        topic_title,
+        passages,
+        count=count,
+        language=language,
+        mode=mode,
+        anchor=anchor,
+        avoid_prompts=avoid_prompts,
+        difficulty_profile=difficulty_profile,
+        target_mix=target_mix,
+        higher_order_only=higher_order_only,
     )
     try:
         result = llm.complete(
@@ -1287,8 +1374,18 @@ def _call_llm_grounded(
             continue
         verified.append(q)
         seen_prompts.add(q.prompt)
-        if len(verified) >= MAX_QUESTION_COUNT:
+        if len(verified) >= max_candidates:
             break
+
+    if verified and anchor is None:
+        passages_by_ref = {(p.source_ref, p.source_page): p.text for p in passages}
+        verified, _ = verify_questions_with_llm(
+            verified,
+            passages_by_ref,
+            llm,
+            direct_grounded_fn=_answer_grounded,
+        )
+
     if len(verified) < MIN_QUESTION_COUNT:
         return verified, "ungrounded_llm_output"
     return verified, None
@@ -1303,6 +1400,7 @@ def generate_formative_questions(
     count: int = DEFAULT_QUESTION_COUNT,
     mode: str = "mcq",
     avoid_prompts: Sequence[str] = (),
+    difficulty_profile: str = "standard",
 ) -> FormativeGenerationResult:
     """Return 3-5 citation-verified formative questions for a learning stage, or none.
 
@@ -1322,6 +1420,9 @@ def generate_formative_questions(
         target = MAX_QUESTION_COUNT
     effective_mode = "mixed" if mode == "mixed" else "mcq"
     effective_language = _effective_language(passages, language)
+    mix = target_level_mix(target, difficulty_profile)
+    request_count = min(target + 2, 7) if anchor is None else target
+    rich_source = anchor is None and sum(len(p.text or "") for p in passages) >= 180
     verified: list[FormativeQuestion] = []
     err: str | None = None
     fallback_reason: str | None = "not_configured"
@@ -1332,12 +1433,15 @@ def generate_formative_questions(
             topic_title,
             passages,
             llm,
-            count=target,
+            count=request_count,
             language=effective_language,
             mode=effective_mode,
             avoid_prompts=avoid_prompts,
             anchor=anchor,
             length_fallback=outline_length_backup if anchor is not None else None,
+            difficulty_profile=difficulty_profile,
+            target_mix=mix,
+            max_candidates=request_count,
         )
         verified.extend(llm_items)
         if err == "ungrounded_llm_output" and anchor:
@@ -1353,10 +1457,41 @@ def generate_formative_questions(
                 avoid_prompts=[*avoid_prompts, *(q.prompt for q in verified)],
                 anchor=anchor,
                 length_fallback=outline_length_backup,
+                difficulty_profile=difficulty_profile,
+                target_mix=mix,
+                max_candidates=target,
             )
             verified.extend(more[: target - len(verified)])
             if len(verified) >= MIN_QUESTION_COUNT and retry_err in (None, "ungrounded_llm_output"):
                 err = None
+        elif rich_source and verified:
+            recall_n = sum(1 for q in verified if q.level == "recall")
+            higher_n = sum(1 for q in verified if q.level in ("apply", "analyze"))
+            needs_harder = recall_n > mix.max_recall or higher_n < mix.min_higher
+            # Avoid futile retries on single-response FakeLLM stubs when all items are legacy unlabeled recall.
+            has_explicit_levels = any(q.level != "recall" for q in verified) or is_live_client(llm)
+            if needs_harder and has_explicit_levels:
+                more, _ = _call_llm_grounded(
+                    topic_title,
+                    passages,
+                    llm,
+                    count=min(target, 5),
+                    language=effective_language,
+                    mode=effective_mode,
+                    avoid_prompts=[*avoid_prompts, *(q.prompt for q in verified)],
+                    anchor=None,
+                    difficulty_profile=difficulty_profile,
+                    target_mix=mix,
+                    higher_order_only=True,
+                    max_candidates=5,
+                )
+                seen_prompts = {q.prompt for q in verified}
+                for item in more:
+                    if item.prompt not in seen_prompts:
+                        verified.append(item)
+                        seen_prompts.add(item.prompt)
+                if len(verified) >= MIN_QUESTION_COUNT:
+                    err = None
         if anchor is not None and len(verified) < MIN_QUESTION_COUNT and outline_length_backup:
             # Last-resort outline top-up: retain length-flagged (but grounded & clean) LLM items
             # rather than leaving an outline-only stage with no check at all.
@@ -1369,21 +1504,23 @@ def generate_formative_questions(
                     seen_prompts.add(q.prompt)
             if len(verified) >= MIN_QUESTION_COUNT and err in (None, "ungrounded_llm_output"):
                 err = None
+        selected = select_balanced_questions(verified, target, mix, mode=effective_mode)
         diverse_enough = (
             effective_mode != "mixed"
             or anchor is not None
-            or len({q.kind for q in verified}) >= 2
+            or len({q.kind for q in selected}) >= 2
         )
-        if len(verified) >= MIN_QUESTION_COUNT and err is None and diverse_enough:
+        if len(selected) >= MIN_QUESTION_COUNT and err is None and diverse_enough:
             live = is_live_client(llm)
             return FormativeGenerationResult(
-                questions=verified[:target],
+                questions=selected,
                 provider="llm" if live else "offline",
                 fallback_reason=None if live else "not_configured",
+                check_tier="full" if live else "basic",
             )
-        if effective_mode == "mixed" and verified and not diverse_enough:
+        if effective_mode == "mixed" and selected and not diverse_enough:
             # Keep the first verified LLM item and top up remaining slots with other grounded kinds.
-            verified = verified[:1]
+            verified = selected[:1]
         fallback_reason = err or ("mixed_diversity_fill" if not diverse_enough else "offline")
 
     if anchor is not None and can_invoke_llm(llm) and len(verified) < MIN_QUESTION_COUNT:
@@ -1393,6 +1530,7 @@ def generate_formative_questions(
             questions=[],
             provider="offline",
             fallback_reason=err or "insufficient_sources",
+            check_tier="basic",
         )
 
     # Templates top up a short set; exhaust unseen sentences (relaxing only the length-giveaway
@@ -1423,8 +1561,14 @@ def generate_formative_questions(
 
     if len(verified) < MIN_QUESTION_COUNT:
         return FormativeGenerationResult(
-            questions=[], provider="offline", fallback_reason="insufficient_sources"
+            questions=[],
+            provider="offline",
+            fallback_reason=err or "insufficient_sources",
+            check_tier="basic",
         )
     return FormativeGenerationResult(
-        questions=verified[:target], provider="offline", fallback_reason=fallback_reason
+        questions=verified[:target],
+        provider="offline",
+        fallback_reason=fallback_reason,
+        check_tier="basic",
     )

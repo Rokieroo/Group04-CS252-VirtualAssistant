@@ -52,6 +52,7 @@ from .gating_repository import compute_roadmap_stage_states, stage_task_statuses
 from .llm_usage import track_llm_usage
 from .material_repository import enqueue_mapping
 from .models import (
+    NODE_TASK_ORDER,
     Assessment,
     Course,
     CourseInfo,
@@ -66,6 +67,12 @@ from .personalize_repository import (
     accept_course_roadmap,
     get_course_proposal,
     propose_course_roadmap,
+)
+from .rate_limit import (
+    ROADMAP_GENERATE_PER_DAY,
+    ROADMAP_GENERATE_PER_MINUTE,
+    enforce_rate_limit,
+    rate_limit_response,
 )
 from .roadmap_repository import (
     fallback_task_week,
@@ -272,6 +279,7 @@ def _roadmap_payload(
     "/courses/{course_id}/roadmap:generate",
     response_model=RoadmapOut,
     status_code=201,
+    responses=rate_limit_response("Roadmap generation rate limit reached"),
 )
 def generate_roadmap(
     course_id: str,
@@ -292,12 +300,19 @@ def generate_roadmap(
     """
     if idempotency_key is None:
         course = owned_course(db, course_id, user.id)
+        _limit_roadmap_generation(db, user, llm, request)
         return _generate_roadmap(course, request, db, user, llm, data, None)
     key = idempotency_key.strip()
     if not key:
         raise HTTPException(422, "Idempotency-Key must not be blank")
     course = owned_course(db, course_id, user.id)
     with _generate_lock(user.id, key):
+        # A retry of a built roadmap, even one that waited for the first, is not charged.
+        existing = _keyed_roadmap(db, user.id, key)
+        if existing is not None:
+            return _replay_generated(db, existing, course_id, response)
+        # Before the advisory lock: the limiter commits, which would release it (#625).
+        _limit_roadmap_generation(db, user, llm, request)
         if db.get_bind().dialect.name == "postgresql":
             db.execute(
                 select(
@@ -317,6 +332,19 @@ def generate_roadmap(
             if existing is None:
                 raise
             return _replay_generated(db, existing, course_id, response)
+
+
+def _limit_roadmap_generation(db, user, llm, request: Request) -> None:
+    if can_invoke_llm(llm):
+        enforce_rate_limit(
+            db,
+            user.id,
+            "roadmap_generate",
+            per_minute=ROADMAP_GENERATE_PER_MINUTE,
+            per_day=ROADMAP_GENERATE_PER_DAY,
+            detail="Roadmap generation rate limit reached",
+            now=request.app.state.now(),
+        )
 
 
 _GENERATE_LOCK_STRIPES = 64
@@ -882,10 +910,12 @@ def replan_roadmap(
     existing = {
         task.roadmap_node_id: task
         for task in db.scalars(
-            select(Task).where(
+            select(Task)
+            .where(
                 Task.owner_id == user.id,
                 Task.roadmap_node_id.in_([node.id for node in nodes]),
             )
+            .order_by(*NODE_TASK_ORDER)
         )
     }
     topic_weeks = [
@@ -1097,16 +1127,17 @@ def propose_roadmap_changes(
     request: Request,
 ):
     """Propose non-destructive weekly roadmap adjustments tailored to level, hours, and goal (#331)."""
-    return propose_course_roadmap(
-        db,
-        user,
-        course_id,
-        weekly_hours=data.weekly_hours,
-        target_goal=data.target_goal,
-        current_level=data.current_level,
-        llm=get_client(),
-        now_fn=request.app.state.now,
-    )
+    with track_llm_usage(db, "roadmap_propose", request.app.state.now()):
+        return propose_course_roadmap(
+            db,
+            user,
+            course_id,
+            weekly_hours=data.weekly_hours,
+            target_goal=data.target_goal,
+            current_level=data.current_level,
+            llm=get_client(),
+            now_fn=request.app.state.now,
+        )
 
 
 @router.get(

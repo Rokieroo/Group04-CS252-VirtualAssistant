@@ -700,3 +700,122 @@ def test_feedback_does_not_return_reserve_with_stale_cached_provenance(
     )
     assert result.status_code == 200, result.text
     assert result.json()["replacement"] is None
+
+
+@pytest.fixture
+def disliked_stage(client, headers, sessions, monkeypatch):
+    """A stage showing 5 web pages with 3 more in the shared cache's reserve."""
+    pool_urls = [f"https://example{i}.org/recursion-{i}" for i in range(8)]
+    monkeypatch.setattr(resources, "make_search", lambda *_: make_test_search(pool_urls))
+    monkeypatch.setattr(resources, "make_llm", ModerateJudgeLLM)
+    monkeypatch.setattr(resources, "make_fetcher", make_safe_fetcher)
+    node_id = search_stage(client, headers, sessions)
+    verify_test_catalog(sessions, node_id)
+    return node_id
+
+
+def search_stage(client, headers, sessions):
+    user_id = client.get("/api/v1/me", headers=headers).json()["id"]
+    _, _, node_id, _ = setup_course_and_roadmap(sessions, user_id)
+    job = client.post(
+        f"/api/v1/roadmap-nodes/{node_id}/resources:search", headers=headers
+    ).json()["run_id"]
+    assert jobs.run_once(sessions, NOW) == job
+    return node_id
+
+
+def shown_resources(client, headers, node_id):
+    response = client.get(f"/api/v1/roadmap-nodes/{node_id}/resources", headers=headers)
+    return response.json()["resources"]
+
+
+def dislike(client, headers, node_id, resource_id):
+    response = client.post(
+        f"/api/v1/resources/{resource_id}/feedback",
+        headers=headers,
+        json={"node_id": node_id, "helpful": False},
+    )
+    assert response.status_code == 200, response.text
+    return response.json()["replacement"]
+
+
+def test_dislikes_cycle_reserves_and_never_change_what_another_learner_gets(
+    client, headers, headers_b, sessions, disliked_stage
+):
+    from assistant.backend.models import SearchCacheEntry
+
+    def cache_rows():
+        with sessions() as db:
+            return [(e.signature, e.payload, e.expires_at) for e in db.scalars(select(SearchCacheEntry))]
+
+    cache = cache_rows()
+    before = shown_resources(client, headers, disliked_stage)
+    assert len(before) == 5
+
+    first = dislike(client, headers, disliked_stage, before[0]["id"])
+    second = dislike(client, headers, disliked_stage, first["id"])  # a replacement, too
+    third = dislike(client, headers, disliked_stage, before[1]["id"])
+    got = {r["id"] for r in (first, second, third)}
+    assert len(got) == 3 and got.isdisjoint({r["id"] for r in before})
+    assert dislike(client, headers, disliked_stage, before[2]["id"]) is None  # none left
+
+    after = {r["id"] for r in shown_resources(client, headers, disliked_stage)}
+    assert after == {before[3]["id"], before[4]["id"], second["id"], third["id"]}
+    assert cache_rows() == cache
+
+    other_node = search_stage(client, headers_b, sessions)
+    assert cache_rows() == cache  # served from the same entry
+    fields = ("id", "rank", "evidence_quote")
+    assert [[r[f] for f in fields] for r in shown_resources(client, headers_b, other_node)] == [
+        [r[f] for f in fields] for r in before
+    ]
+
+
+def test_repeating_a_dislike_does_not_use_up_another_reserve(client, headers, disliked_stage):
+    resource_id = shown_resources(client, headers, disliked_stage)[0]["id"]
+    assert dislike(client, headers, disliked_stage, resource_id) is not None
+    assert dislike(client, headers, disliked_stage, resource_id) is None
+    assert len(shown_resources(client, headers, disliked_stage)) == 5
+
+
+def test_dislike_never_offers_a_reserve_hidden_on_the_stage(
+    client, headers, sessions, disliked_stage
+):
+    from assistant.backend.models import PersonalSource, Resource
+
+    before = shown_resources(client, headers, disliked_stage)
+    with sessions() as db:
+        reserve = db.scalars(
+            select(Resource).where(Resource.id.not_in([r["id"] for r in before]))
+        ).all()
+        for row in reserve[1:]:
+            db.add(PersonalSource(node_id=disliked_stage, source_key=row.id, title="", state="hidden"))
+        db.commit()
+    assert dislike(client, headers, disliked_stage, before[0]["id"])["id"] == reserve[0].id
+    assert dislike(client, headers, disliked_stage, before[1]["id"]) is None
+
+
+@pytest.mark.parametrize("list_read_first", [True, False])
+def test_disliked_web_page_stays_out_of_recommendations(
+    client, headers, sessions, mock_pipeline, list_read_first
+):
+    from assistant.backend.models import Resource
+
+    user_id = client.get("/api/v1/me", headers=headers).json()["id"]
+    _, _, node_id, _ = setup_course_and_roadmap(sessions, user_id)
+    client.post(f"/api/v1/roadmap-nodes/{node_id}/resources:search", headers=headers)
+    assert jobs.run_once(sessions, NOW)
+
+    def recommended():
+        response = client.get(f"/api/v1/roadmap-nodes/{node_id}/recommendations", headers=headers)
+        return {r["url"] for r in response.json()["recommendations"]}
+
+    if list_read_first:  # a stored list must not outlive the answer
+        assert URLS[0] in recommended()
+    with sessions() as db:
+        resource_id = db.scalar(select(Resource.id).where(Resource.url == URLS[0]))
+        jobs_before = db.query(Job).count()
+    dislike(client, headers, node_id, resource_id)
+    assert recommended() == set(URLS[1:])
+    with sessions() as db:
+        assert db.query(Job).count() == jobs_before  # no new search

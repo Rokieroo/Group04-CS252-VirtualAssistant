@@ -374,8 +374,23 @@ def test_web_and_youtube_candidates_reach_learner_recommendations_with_fake_clie
     web_client = httpx.Client(
         transport=httpx.MockTransport(lambda req: httpx.Response(200, json=web_payload))
     )
+    yt_details_payload = {
+        "items": [
+            {
+                "id": item["id"]["videoId"],
+                "snippet": {"description": item["snippet"]["description"]},
+                "contentDetails": {"duration": "PT25M"},
+            }
+            for item in yt_payload["items"]
+        ]
+    }
     yt_client = httpx.Client(
-        transport=httpx.MockTransport(lambda req: httpx.Response(200, json=yt_payload))
+        transport=httpx.MockTransport(
+            lambda req: httpx.Response(
+                200,
+                json=yt_details_payload if "/videos" in str(req.url) else yt_payload,
+            )
+        )
     )
 
     web_html = (
