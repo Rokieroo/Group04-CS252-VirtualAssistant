@@ -16,6 +16,7 @@ from app.roadmap import PASS_THRESHOLD_PCT
 
 from .catalog_models import ExerciseAttempt, NodeExercise
 from .models import (
+    NODE_TASK_ORDER,
     Course,
     NodeStatusEvent,
     Roadmap,
@@ -118,10 +119,12 @@ def _course_insight_facts(
         {
             task.roadmap_node_id: task
             for task in db.scalars(
-                select(Task).where(
+                select(Task)
+                .where(
                     Task.assignee_id == user.id,
                     Task.roadmap_node_id.in_(node_ids),
                 )
+                .order_by(*NODE_TASK_ORDER)
             )
             if task.roadmap_node_id
         }
