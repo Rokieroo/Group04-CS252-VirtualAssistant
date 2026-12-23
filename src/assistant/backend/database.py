@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from alembic.config import Config
-from sqlalchemy import create_engine, event, text
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -60,8 +60,5 @@ class Database:
         config = Config(str(ROOT / "alembic.ini"))
         config.set_main_option("script_location", str(ROOT / "alembic"))
         with self.engine.begin() as connection:
-            if connection.dialect.name == "postgresql":
-                # Serialize concurrent startup migrations across replicas (#637).
-                connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('pathly_alembic_upgrade', 0))"))
             config.attributes["connection"] = connection
             command.upgrade(config, "head")

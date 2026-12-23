@@ -1,6 +1,9 @@
 """Production server setup (issue #18): settings, compose file and SQL roles."""
 
+import os
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -45,6 +48,26 @@ def test_api_migrates_by_default(tmp_path):
     assert "alembic_version" in inspect(create_engine(url)).get_table_names()
 
 
+def test_instances_starting_together_migrate_one_at_a_time(database_url):
+    """Runs where PATHLY_TEST_DATABASE_URL is set, as in CI's PostgreSQL job (#637)."""
+    if not database_url.startswith("postgresql"):
+        pytest.skip("SQLite has no advisory locks")
+    # Separate processes, as in a deploy: Alembic keeps its context in module globals.
+    instances = [
+        subprocess.Popen(
+            [sys.executable, "-m", "alembic", "upgrade", "head"],
+            cwd=ROOT,
+            env=os.environ | {"DATABASE_URL": database_url},
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        for _ in range(3)
+    ]
+    for instance in instances:
+        _, errors = instance.communicate(timeout=300)
+        assert instance.returncode == 0, errors
+
+
 @pytest.fixture(scope="module")
 def compose():
     return yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))
@@ -55,6 +78,15 @@ def test_both_compose_files_pass_every_companion_setting():
     config = (ROOT / "src/assistant/backend/config.py").read_text(encoding="utf-8")
     names = set(re.findall(r'"(COMPANION_\w+)"', config))
     assert len(names) == 5
+    for path in (ROOT / "docker-compose.yml", COMPOSE):
+        services = yaml.safe_load(path.read_text(encoding="utf-8"))["services"]
+        for service in ("api", "worker"):
+            assert names <= set(services[service]["environment"]), (path.name, service)
+
+
+def test_both_compose_files_pass_the_daily_quotas():
+    """A cap the operator sets must reach the API and the worker (#637)."""
+    names = {"LLM_DAILY_QUOTA", "PROVIDER_DAILY_QUOTA", "PROVIDER_LEARNER_DAILY_QUOTA"}
     for path in (ROOT / "docker-compose.yml", COMPOSE):
         services = yaml.safe_load(path.read_text(encoding="utf-8"))["services"]
         for service in ("api", "worker"):
