@@ -107,7 +107,8 @@ export function FlashCard({
 
   const side = `${id}|${revealed}`;
   const shown = useRef(focusFirst ? null : side);
-  useEffect(() => {
+  // With the card's own render, so a quick next key press already lands on it.
+  useLayoutEffect(() => {
     if (shown.current === side) return;
     shown.current = side;
     (revealed ? answer : card).current?.focus();

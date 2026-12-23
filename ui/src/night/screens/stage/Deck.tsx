@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { BackendError, errorMessage } from "../../../api/backend";
 import { Alert, Button, Chip } from "../../ui/kit";
 import { href } from "../../router";
@@ -56,7 +56,7 @@ export function Deck<T extends { id: string }, A>({ cards, view, local = false }
 
   const summary = useRef<HTMLElement>(null);
   const finished = !card && log.length > 0;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (finished) summary.current?.focus();
   }, [finished]);
 
