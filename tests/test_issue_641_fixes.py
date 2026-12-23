@@ -7,7 +7,7 @@ import httpx
 import pytest
 from google.genai import errors
 
-from app.companion.chat import ChatProvider
+from app.companion.chat import ChatProvider, ProviderUnavailable
 from app.companion.offline import _progress_note
 from app.llm.gemini import GeminiClient
 from app.llm.usage import metered_feature
@@ -60,11 +60,12 @@ def test_drop_strict_cycles_respects_min_confidence():
     assert (result[0].parent, result[0].child) == ("b", "a")
 
 
-def test_send_pinned_strips_userinfo_from_host_header():
+def test_send_pinned_sends_no_userinfo():
     captured = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
         captured["host"] = request.headers.get("Host")
+        captured["authorization"] = request.headers.get("Authorization")
         return httpx.Response(200, text="ok")
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
@@ -76,7 +77,8 @@ def test_send_pinned_strips_userinfo_from_host_header():
             address="93.184.216.34",
         )
         resp.close()
-    assert captured["host"] == "example.com"
+    # Without the strip, httpx turns the userinfo into a Basic login.
+    assert captured == {"host": "example.com", "authorization": None}
 
 
 def test_domain_throttle_evicts_expired_and_honors_deadline():
@@ -142,6 +144,17 @@ def test_robots_cache_and_host_ignore_userinfo():
     assert seen == [("example.org", "/robots.txt"), ("example.org", "/a"), ("example.org", "/a")]
 
 
+def test_robots_rules_apply_to_a_url_with_encoded_userinfo():
+    def reply(request):
+        assert request.url.path == "/robots.txt"
+        return httpx.Response(200, text="User-agent: *\nDisallow: /private")
+
+    with SafeFetcher(
+        resolver=lambda host, port: ["93.184.216.34"], transport=httpx.MockTransport(reply)
+    ) as fetcher:
+        assert fetcher.fetch("https://user%2Fx@example.org/private").error == "robots"
+
+
 WORDS = {"alpha": "a", "beta": "b", "gamma": "c"}
 
 
@@ -204,6 +217,38 @@ def test_overlapping_connection_pools_share_a_client_until_the_last_one_ends():
     assert provider.complete([{"role": "user", "content": "Hi"}]) == "Hi"
     second.__exit__(None, None, None)
     assert provider._client is None and client.is_closed
+
+
+def test_a_chat_retry_survives_the_end_of_the_pool_it_started_in():
+    answers = [
+        httpx.Response(503),
+        httpx.Response(200, json={"choices": [{"message": {"content": "Hi"}}]}),
+    ]
+
+    def reply(request):
+        if len(answers) == 2:
+            pool.__exit__(None, None, None)
+        return answers.pop(0)
+
+    provider = ChatProvider(
+        "https://example.invalid/v1", "k", "m", 5.0, httpx.MockTransport(reply)
+    )
+    pool = provider.connection_pool()
+    pool.__enter__()
+    assert provider.complete([{"role": "user", "content": "Hi"}]) == "Hi"
+    assert provider._client is None
+
+
+@pytest.mark.parametrize("choices", [[], [{"message": {"content": ""}}]])
+def test_chat_meters_tokens_of_an_unusable_answer(choices):
+    body = {"choices": choices, "usage": {"prompt_tokens": 10, "completion_tokens": 5}}
+    provider = ChatProvider(
+        "https://example.invalid/v1", "k", "m", 5.0,
+        httpx.MockTransport(lambda request: httpx.Response(200, json=body)),
+    )
+    with metered_feature("test") as meter, pytest.raises(ProviderUnavailable):
+        provider.complete([{"role": "user", "content": "Hi"}])
+    assert (meter.calls, meter.input_tokens, meter.output_tokens) == (1, 10, 5)
 
 
 def test_split_accents_do_not_count_toward_the_syllabus_length_limit():
