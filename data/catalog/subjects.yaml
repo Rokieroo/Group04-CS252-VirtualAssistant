@@ -211,6 +211,7 @@ subjects:
   - array
   - stack
   - queue
+  - danh sách liên kết
 - id: ds.trees
   parent_id: ds
   name: Trees and graphs
@@ -253,6 +254,9 @@ subjects:
   - Huffman coding
   - string matching
   - Master theorem
+  - độ phức tạp thời gian
+  - chia để trị
+  - đệ quy
 - id: os
   parent_id: computing
   name: Operating systems
@@ -412,6 +416,7 @@ subjects:
   - BDD
   - mocking
   - fault-based
+  - kiểm thử chương trình
 - id: se.process
   parent_id: se
   name: Software process
@@ -515,6 +520,10 @@ subjects:
   - TypeScript
   - DOM events
   - async/await
+  - môi trường lập trình
+  - cấu trúc rẽ nhánh
+  - vòng lặp
+  - kiểu danh sách
 - id: prog.oop
   parent_id: prog
   name: Object-oriented programming
@@ -566,6 +575,7 @@ subjects:
   - instruction set
   - linking
   - virtual memory
+  - biểu diễn nhị phân
 - id: ml
   parent_id: computing
   name: Machine learning
@@ -839,6 +849,12 @@ subjects:
   - line integral
   - surface integral
   - vector calculus
+  - nguyên hàm
+  - khối tròn xoay
+  - tích phân tính diện tích
+  - nguyên hàm và tích phân
+  - đạo hàm của hàm số hợp
+  - đạo hàm giải bài toán tối ưu
 - id: math.limits
   parent_id: math.analysis
   name: Limits and continuity
@@ -933,6 +949,7 @@ subjects:
   aliases:
   - vật lý
   - general physics
+  - phép đo
 - id: physics.mechanics
   parent_id: physics
   name: Classical mechanics
@@ -940,6 +957,15 @@ subjects:
   depth: 2
   aliases:
   - kinematics
+  - chuyển động thẳng
+  - rơi tự do
+  - chuyển động ném
+  - định luật Newton
+  - lực ma sát
+  - moment lực
+  - công cơ học
+  - cơ năng
+  - động lượng
 - id: physics.classical
   parent_id: physics.mechanics
   name: Newtonian mechanics
@@ -967,6 +993,8 @@ subjects:
   depth: 2
   aliases:
   - nhiệt học
+  - nhiệt động lực học
+  - nhiệt dung riêng
 - id: physics.heat
   parent_id: physics.thermodynamics
   name: Heat and thermodynamics
@@ -977,6 +1005,8 @@ subjects:
   - laws of thermodynamics
   - ideal gas
   - heat transfer
+  - chất khí
+  - khí lí tưởng
 - id: physics.em
   parent_id: physics
   name: Electromagnetism
@@ -1024,6 +1054,9 @@ subjects:
   - electromagnetic waves
   - cảm ứng điện từ
   - từ trường
+  - dòng điện xoay chiều
+  - máy biến áp
+  - khuếch đại thuật toán
 - id: k12
   parent_id: null
   name: General education
@@ -1067,6 +1100,24 @@ subjects:
   - hàm số mũ
   - lôgarit
   - đạo hàm cấp hai
+  - đồ thị hàm số
+  - định nghĩa đạo hàm
+  - quy tắc tính đạo hàm
+  - ý nghĩa vật lí của đạo hàm
+  - phương trình tiếp tuyến
+- id: k12.graphing
+  parent_id: k12.math
+  name: Curve sketching
+  name_vi: Khảo sát và vẽ đồ thị hàm số
+  depth: 3
+  aliases:
+  - khảo sát hàm số
+  - khảo sát hàm phân thức
+  - tương giao đồ thị
+  - tính đơn điệu và cực trị
+  - đơn điệu và cực trị
+  - bảng biến thiên và nhận diện điểm cực trị
+  - giá trị lớn nhất, nhỏ nhất
 - id: k12.trigonometry
   parent_id: k12.math
   name: Trigonometry
@@ -1099,6 +1150,15 @@ subjects:
   - tam giác
   - đường tròn
   - phép biến hình
+  - tọa độ trong không gian
+  - tích vô hướng
+  - tích có hướng
+  - phương trình mặt phẳng
+  - mặt cầu
+  - ứng dụng tính diện tích
+  - góc giữa hai đường thẳng
+  - vị trí tương đối
+  - hệ trục Oxyz
 - id: k12.probability
   parent_id: k12.math
   name: High school probability and statistics
@@ -1123,6 +1183,13 @@ subjects:
   - vật lý lớp 11
   - vật lý lớp 12
   - vật lý THPT
+  - vật lí 10
+  - vật lí 11
+  - vật lí 12
+  - vật lý 10
+  - vật lý 11
+  - vật lý 12
+  - đối tượng vật lí
 - id: k12.oscillations
   parent_id: k12.physics
   name: High school oscillations and waves
@@ -1150,6 +1217,7 @@ subjects:
   - dòng điện không đổi
   - định luật Ohm
   - công suất điện
+  - năng lượng điện
 - id: k12.it
   parent_id: k12
   name: High school informatics
@@ -1160,6 +1228,10 @@ subjects:
   - tin học lớp 10
   - tin học lớp 11
   - tin học lớp 12
+  - tin học 10
+  - tin học 11
+  - tin học 12
+  - quản trị CNTT
 - id: k12.digital
   parent_id: k12.it
   name: Digital literacy and media
@@ -1172,3 +1244,116 @@ subjects:
   - chỉnh sửa ảnh
   - làm video
   - phần mềm ứng dụng
+  - tìm kiếm thông tin
+  - không gian mạng
+  - ngôn ngữ HTML
+  - trang web HTML
+  - trang web với CSS
+- id: k12.chemistry
+  parent_id: k12
+  name: High school chemistry
+  name_vi: Hóa học THPT
+  depth: 2
+  aliases:
+  - hóa học lớp 10
+  - hóa học lớp 11
+  - hóa học lớp 12
+  - hóa học 10
+  - hóa học 11
+  - hóa học 12
+  - nitric acid
+  - sulfuric acid
+  - phản ứng oxi hóa
+- id: k12.atoms
+  parent_id: k12.chemistry
+  name: Atoms and chemical bonds
+  name_vi: Nguyên tử và liên kết hóa học
+  depth: 3
+  aliases:
+  - nguyên tử
+  - bảng tuần hoàn
+  - quy tắc octet
+  - liên kết ion
+  - liên kết cộng hóa trị
+- id: k12.reactions
+  parent_id: k12.chemistry
+  name: Chemical reactions
+  name_vi: Phản ứng hóa học
+  depth: 3
+  aliases:
+  - phản ứng thuận nghịch
+  - acid-base
+  - pin điện hóa
+  - điện phân
+- id: k12.organic
+  parent_id: k12.chemistry
+  name: High school organic chemistry
+  name_vi: Hóa học hữu cơ
+  depth: 3
+  aliases:
+  - hydrocarbon
+  - alcohol
+  - carbonyl
+  - carboxylic acid
+  - ester
+  - carbohydrate
+  - amine
+  - amino acid
+  - polymer
+- id: k12.english
+  parent_id: k12
+  name: High school English
+  name_vi: Tiếng Anh THPT
+  depth: 2
+  aliases:
+  - tiếng Anh lớp 10
+  - tiếng Anh lớp 11
+  - tiếng Anh lớp 12
+  - tiếng Anh 10
+  - tiếng Anh 11
+  - tiếng Anh 12
+  - linking words
+  - modal verbs
+  - compound nouns
+  - cleft sentences
+- id: k12.tenses
+  parent_id: k12.english
+  name: English tenses and tense shifts
+  name_vi: Thì và sự lùi thì trong tiếng Anh
+  depth: 3
+  aliases:
+  - reported speech
+  - present simple
+  - present continuous
+  - past simple
+  - past continuous
+  - present perfect
+  - past tenses
+- id: k12.clauses
+  parent_id: k12.english
+  name: English sentences and clauses
+  name_vi: Câu và mệnh đề tiếng Anh
+  depth: 3
+  aliases:
+  - compound sentences
+  - complex sentences
+  - relative clauses
+  - adverbial clauses
+- id: k12.words
+  parent_id: k12.english
+  name: English word forms
+  name_vi: Dạng từ trong tiếng Anh
+  depth: 3
+  aliases:
+  - passive voice
+  - gerunds
+  - to-infinitives
+  - participle clauses
+  - stative verbs
+  - linking verbs
+  - comparatives
+  - articles (a, an, the)
+  - verbs with prepositions
+  - phrasal verbs
+  - passive causatives
+  - narrative cohesion
