@@ -604,8 +604,9 @@ def record_attempt(db, node, roadmap, course, now, exercise_id, user_id, respons
 
     A key too long to match (a worked solution, a proof, a program) or a source
     that prints none is self-checked: the learner gets the source's text and its
-    citation back, and ``correct`` stays None. Raises LookupError when the
-    exercise is not one this learner can see at this node.
+    citation back, and ``correct`` stays None. A milestone is a test, so it gives the
+    mark alone, as its hints do. Raises LookupError when the exercise is not one this
+    learner can see at this node.
     """
     exercise, view = visible_exercise(db, node, roadmap, course, now, exercise_id)
     correct = grade(exercise.type, view["choices"], exercise.answer, response)
@@ -619,13 +620,14 @@ def record_attempt(db, node, roadmap, course, now, exercise_id, user_id, respons
     )
     db.add(attempt)
     db.flush()
+    graded = node.type == "milestone"
     return {
         "id": attempt.id,
         "exercise_id": exercise.id,
         "mode": "self_check" if correct is None else "auto",
         "correct": correct,
-        "source_answer": exercise.answer,
-        "solution_ref": exercise.solution_ref,
+        "source_answer": None if graded else exercise.answer,
+        "solution_ref": None if graded else exercise.solution_ref,
         "location": exercise.location,
         "citation": view["citation"],
     }

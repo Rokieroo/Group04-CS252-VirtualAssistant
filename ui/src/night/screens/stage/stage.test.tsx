@@ -2,11 +2,12 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { call } from "../../../api/backend";
+import { rateExercise } from "../../../api/exercises";
 import snapshot from "../../../demo-data/course.json";
 import { installPreview } from "../../data/preview";
 import { renderNight } from "../../test/renderNight";
 import { submitAssessment, submitAttempt } from "./api";
-import { citeLabel } from "./Practice";
+import { citeLabel } from "./labels";
 import Stage from "./Stage";
 
 afterEach(cleanup);
@@ -150,7 +151,7 @@ async function takeCheck() {
   fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
   expect(await screen.findByText("Every item is copied from a cited source.")).toBeTruthy();
   expect((await screen.findAllByText("Week4_slides.pdf · p.12")).length).toBeGreaterThan(0);
-  fireEvent.click(screen.getByRole("button", { name: "Start practice" }));
+  fireEvent.click(screen.getByRole("button", { name: "Start the stage check" }));
   fireEvent.click(await screen.findByRole("radio", { name: /O\(n\)$/ }));
   fireEvent.click(screen.getByRole("button", { name: "Submit answers" }));
 }
@@ -274,7 +275,7 @@ it("refuses a stage check whose AI question has no source page or quote (ADR 004
       : undefined,
   );
   fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
-  fireEvent.click(await screen.findByRole("button", { name: "Start practice" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Start the stage check" }));
   expect(await screen.findByText("This check is missing its source citations")).toBeTruthy();
   expect(screen.queryByRole("radio")).toBeNull();
   expect(calls.some((c) => c.path.endsWith("assessment:submit"))).toBe(false);
@@ -298,46 +299,6 @@ it("sends a thumbs-down on a ranked source to its recommendation and hides it, o
   expect(calls.some((c) => c.path.startsWith("/resources/"))).toBe(false);
 });
 
-
-it("records an exercise attempt before the solution, and a refused hint keeps the ladder in place", async () => {
-  let attempted = false;
-  const calls = setup((m, p, b) => {
-    if (p === "/roadmap-nodes/n1/exercises/e1/attempts" && m === "POST") {
-      attempted = true;
-      return { id: "a1", exercise_id: "e1", mode: "auto", correct: false };
-    }
-    if (p === "/roadmap-nodes/n1/exercises/e1/hints" && m === "POST") {
-      const level = (b as { level: number }).level;
-      if (level >= 3 && !attempted)
-        return { level: 1, content: "The source solution unlocks only after you attempt an answer first.", refused: true, reason: "attempt_first", citation: null };
-      return { level, content: level >= 3 ? "Source answer: O(n)" : `Hint level ${level}: think`, refused: false, reason: null, citation: null };
-    }
-    return undefined;
-  });
-  fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
-  fireEvent.click(await screen.findByText(/What does the merge step cost\?/, { selector: ".faint" }));
-  fireEvent.click(screen.getByRole("button", { name: "Hint · 1/3" }));
-  await screen.findByText("Hint level 1: think");
-  fireEvent.click(screen.getByRole("button", { name: "Hint · 2/3" }));
-  await screen.findByText("Hint level 2: think");
-
-  const solution = screen.getByRole("button", { name: "Show the source’s solution · 3/3" }) as HTMLButtonElement;
-  fireEvent.click(solution);
-  expect((await screen.findByTestId("hint-refusal")).textContent).toMatch(/attempt an answer first/);
-  // The refusal took no rung: the same step is still offered and enabled.
-  await waitFor(() => expect(solution.disabled).toBe(false));
-  expect(screen.getByRole("button", { name: "Show the source’s solution · 3/3" })).toBe(solution);
-
-  fireEvent.change(screen.getByLabelText("Your answer"), { target: { value: "O(log n)" } });
-  fireEvent.click(screen.getByRole("button", { name: "Submit answer" }));
-  expect(await screen.findByText("Not correct yet.")).toBeTruthy();
-  expect(calls.find((c) => c.path.endsWith("/exercises/e1/attempts"))?.body).toEqual({ response: "O(log n)" });
-  expect(screen.queryByTestId("hint-refusal")).toBeNull();
-
-  fireEvent.click(solution);
-  expect(await screen.findByText("Source answer: O(n)")).toBeTruthy();
-  expect(calls.filter((c) => c.path.endsWith("/hints")).map((c) => (c.body as { level: number }).level)).toEqual([1, 2, 3, 3]);
-});
 
 it("fails then passes the stage check on the UI: each result refreshes the roadmap and the pass names the unlocked stage", async () => {
   let tries = 0;
@@ -445,6 +406,9 @@ it("saves a practice answer in the backend-free preview instead of failing", asy
   const r = await submitAttempt(nodeId, exerciseId, "End users and sponsors");
   // The recorded exercise has no automatic key: the answer is kept unmarked, as the server does.
   expect(r).toMatchObject({ exercise_id: exerciseId, correct: null });
+  // The flipped card shows what the recorded file prints, and rating it is accepted.
+  expect(r.source_answer).toMatch(/End users/);
+  expect(await rateExercise(nodeId, exerciseId, 3)).toMatchObject({ rating: 3 });
 });
 
 it("offers the stage's own and verified sources when it has no exercises (#558)", async () => {
@@ -490,13 +454,13 @@ it("renders interactive radio choices for multiple-choice exercises and grades t
   });
 
   fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
-  fireEvent.click(await screen.findByText(/Which sorting step takes linear time\?/, { selector: ".faint" }));
-  const submit = screen.getByRole("button", { name: "Submit answer" }) as HTMLButtonElement;
+  const submit = await screen.findByRole("button", { name: "Submit answer" }) as HTMLButtonElement;
   expect(submit.disabled).toBe(true);
   fireEvent.click(screen.getByRole("radio", { name: /Merge two sorted runs$/ }));
   expect(submit.disabled).toBe(false);
   fireEvent.click(submit);
   expect(await screen.findByText("Correct.")).toBeTruthy();
+  expect(screen.queryByRole("radio")).toBeNull();
   expect(calls.find((c) => c.path === "/roadmap-nodes/n1/exercises/ex-mcq/attempts")?.body).toEqual({
     response: "Merge two sorted runs",
   });
@@ -587,8 +551,7 @@ it("keeps a half-done practice when the learner switches tabs and comes back (#5
       : undefined,
   );
   fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
-  fireEvent.click(await screen.findByText(/What does the merge step cost\?/, { selector: ".faint" }));
-  fireEvent.click(screen.getByRole("button", { name: "Hint · 1/3" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Hint · 1/2" }));
   await screen.findByText("Hint level 1: think");
   fireEvent.click(screen.getByRole("tab", { name: /Sources/ }));
   // Hidden, not unmounted: the revealed hint is still there when Practice comes back.
@@ -734,10 +697,11 @@ it("creates ungraded AI practice, explains the answer with its source, and asks 
   const calls = setup((m, p) => (m === "POST" && p === "/roadmap-nodes/n1/practice:generate" ? { questions: [q(`Question ${++n}?`)] } : undefined));
   fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
   fireEvent.click(await screen.findByRole("button", { name: "Create practice questions" }));
-  const box = within(await screen.findByTestId("ai-practice-q"));
+  const box = within(await screen.findByTestId("ai-practice-deck"));
   expect(box.queryByText(/Each element moves once/)).toBeNull();
   fireEvent.click(box.getByRole("radio", { name: /O\(1\)/ }));
-  expect(box.getByText("Not quite. Answer: O(n)")).toBeTruthy();
+  fireEvent.click(box.getByRole("button", { name: "Submit answer" }));
+  expect(await box.findByText("Not quite. Answer: O(n)")).toBeTruthy();
   expect(box.getByText(/Each element moves once/)).toBeTruthy();
   expect(box.getByRole("button", { name: /Week4_slides\.pdf/ })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "New set" }));
@@ -804,11 +768,12 @@ it("deduplicates repeated prompts newest-first in avoid across practice sets", a
   const calls = setup((m, p) => (m === "POST" && p === "/roadmap-nodes/n1/practice:generate" ? { questions: responses[idx++] ?? [] } : undefined));
   fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
   fireEvent.click(await screen.findByRole("button", { name: "Create practice questions" }));
-  await screen.findByText(/Q1\?/);
-  await screen.findByText(/Q2\?/);
+  const box = within(await screen.findByTestId("ai-practice-deck"));
+  expect(box.getByText("Card 1 of 2")).toBeTruthy();
+  expect(box.getByText(/Q1\?/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "New set" }));
-  await waitFor(() => expect(screen.queryByText(/Q2\?/)).toBeNull());
-  expect(screen.getByText(/Q1\?/)).toBeTruthy();
+  expect(await box.findByText("Card 1 of 1")).toBeTruthy();
+  expect(box.getByText(/Q1\?/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "New set" }));
   await screen.findByText(/Q3\?/);
   expect(calls.filter((c) => c.path.endsWith("practice:generate")).map((c) => c.body)).toEqual([
@@ -1061,10 +1026,12 @@ it("offers attach for suggested files with exercises, paginates, removes/restore
   const moreBtn = await screen.findByTestId("load-more-exercises");
   expect(moreBtn.textContent).toContain("1 of 2");
   fireEvent.click(moreBtn);
-  expect((await screen.findAllByText(/Question 2\?/)).length).toBeGreaterThan(0);
+  // The deck grows behind the card in front of the learner.
+  expect(await screen.findByText("Card 1 of 2")).toBeTruthy();
+  expect(screen.getByText("Question 1?")).toBeTruthy();
 
   // Remove wrong quote in Night and restore it
-  fireEvent.click(screen.getAllByTestId("remove-quote-btn")[0]);
+  fireEvent.click(screen.getByTestId("remove-quote-btn"));
   await waitFor(() => expect(calls.some((c) => c.method === "PUT" && c.path === "/roadmap-nodes/n1/exercises/ex-1/review")).toBe(true));
   const removedDetails = await screen.findByTestId("removed-quotes");
   fireEvent.click(within(removedDetails).getByRole("button", { name: "Restore" }));
@@ -1073,35 +1040,4 @@ it("offers attach for suggested files with exercises, paginates, removes/restore
   // Specific fallback reason in AI practice
   fireEvent.click(screen.getByRole("button", { name: "Create practice questions" }));
   expect((await screen.findByTestId("ai-practice-empty")).textContent).toContain("The AI has too many requests");
-});
-
-it("keeps an answer being typed when another quote is removed (#634)", async () => {
-  let removed = false;
-  const item = (id: string) => ({
-    id,
-    origin: "user_material",
-    location: id,
-    type: "short",
-    prompt: `Question ${id}?`,
-    choices: [],
-    citation: { source_id: "s1", resource_id: null, title: "exam.pdf", page: 1, url: null, institution: null, license: "private" },
-  });
-  setup((m, p) => {
-    if (m === "GET" && p === "/roadmap-nodes/n1/exercises") {
-      const exercises = removed ? [item("b")] : [item("a"), item("b")];
-      const reply = { node_id: "n1", count: exercises.length, total: exercises.length, exercises };
-      return removed ? new Promise((r) => setTimeout(() => r(reply), 30)) : reply;
-    }
-    if (m === "PUT" && p === "/roadmap-nodes/n1/exercises/a/review") {
-      removed = true;
-      return { ...item("a"), answer: null, removed };
-    }
-    return undefined;
-  });
-  fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
-  await waitFor(() => expect(screen.getAllByLabelText("Your answer")).toHaveLength(2));
-  fireEvent.change(screen.getAllByLabelText("Your answer")[1], { target: { value: "half done" } });
-  fireEvent.click(screen.getAllByTestId("remove-quote-btn")[0]);
-  await waitFor(() => expect(screen.getAllByLabelText("Your answer")).toHaveLength(1));
-  expect((screen.getByLabelText("Your answer") as HTMLInputElement).value).toBe("half done");
 });

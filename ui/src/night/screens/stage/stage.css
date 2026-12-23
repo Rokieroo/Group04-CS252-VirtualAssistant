@@ -48,3 +48,14 @@
 .st-written{width:100%;min-height:84px;resize:vertical;font:inherit}
 .st-written-foot{font-size:12px;margin-top:6px;gap:12px}
 .st-answer{font-size:13.5px;margin-top:4px}
+
+/* Flashcards (Review and Practice). Reduced motion: night.css switches every animation off. */
+.st-back{animation:st-flip .24s ease-out}
+@keyframes st-flip{from{opacity:0;transform:perspective(900px) rotateX(-14deg)}}
+.st-session{font-size:12.5px;margin:0;text-align:right}
+.st-pointer+.st-pointer{border-top:1px solid var(--line)}
+.st-pointer .pr-row{border-top:0}
+.st-pointer summary{cursor:pointer;font-size:12.5px}
+.st-back:focus-visible{outline-offset:8px}
+.st-back+*{margin-top:18px}
+@media (max-width:720px){.st-flash{padding:18px}.st-flash .rate{gap:6px}}

@@ -26,6 +26,7 @@ from .exercise_repository import (
 )
 from .gating_repository import (
     _stage_write_lock,
+    exercise_review_item,
     sync_checkpoint_score,
 )
 from .library_repository import (
@@ -53,6 +54,8 @@ from .roadmap_repository import (
     owned_node,
 )
 from .routes_core import _owned_roadmap
+from .routes_reviews import submit_review
+from .schemas import ReviewResultOut, ReviewSubmitIn
 
 router = APIRouter(tags=["Node learning and graph"])
 
@@ -461,6 +464,52 @@ def list_exercise_attempts(
             for row in rows
         ],
     }
+
+
+class ExerciseRatingIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    rating: int = Field(ge=1, le=4)  # how well the learner knew it: 1 Again .. 4 Easy
+
+
+@router.post(
+    "/roadmap-nodes/{node_id}/exercises/{exercise_id}/reviews",
+    response_model=ReviewResultOut,
+    status_code=201,
+)
+def rate_exercise(
+    node_id: str,
+    exercise_id: str,
+    body: ExerciseRatingIn,
+    db: DB,
+    user: CurrentUser,
+    request: Request,
+):
+    """Rate a practice card quoted from the learner's own file; it then comes back in
+    GET /reviews/due (#633). A catalog exercise cannot be scheduled and is not found."""
+    node, roadmap, course = _node(db, node_id, user.id)
+    try:
+        exercise, _ = visible_exercise(
+            db, node, roadmap, course, request.app.state.now(), exercise_id
+        )
+    except LookupError:
+        raise HTTPException(404, "Exercise not found") from None
+    if exercise.origin != "user_material":
+        raise HTTPException(404, "Exercise not found")
+    if node.type == "milestone":
+        raise HTTPException(409, "graded")  # a test question is not a practice card
+    tried = select(ExerciseAttempt.id).where(
+        ExerciseAttempt.user_id == user.id, ExerciseAttempt.exercise_id == exercise.id
+    )
+    if db.scalar(tried.limit(1)) is None:
+        raise HTTPException(409, "attempt_first")
+    try:
+        item_id = exercise_review_item(db, node, exercise)
+    except IntegrityError:  # a second first rating raced this one
+        db.rollback()
+        raise HTTPException(409, "Review already recorded; reload and try again") from None
+    return submit_review(
+        item_id, ReviewSubmitIn(rating=body.rating, node_id=node.id), db, user, request
+    )
 
 
 class PointerReviewOut(BaseModel):

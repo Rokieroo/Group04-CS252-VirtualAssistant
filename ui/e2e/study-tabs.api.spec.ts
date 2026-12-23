@@ -166,3 +166,52 @@ test("K-12 learners get Vietnamese Library and Schedule pages", async ({ page })
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lịch học");
   await expect(page.getByText("Hôm nay").first()).toBeVisible();
 });
+
+test("Practice: flashcards by keyboard, Again returns, and a rated card is scheduled (#633)", async ({ page }) => {
+  const { api } = await newLearner(page);
+  await importCourse(page);
+  const [course] = await api<{ id: string }[]>("/courses");
+  const [roadmap] = await api<{ nodes: { id: string; type: string }[] }[]>(`/courses/${course.id}/roadmaps`);
+  const stage = roadmap.nodes.find((n) => n.type !== "milestone")!.id;
+  await page.goto(`/#stage/${stage}`);
+  await page.getByRole("tab", { name: /^My files/ }).click();
+  await page.getByRole("tabpanel", { name: "My files" }).locator('input[type="file"]').setInputFiles(
+    textFile("quiz.txt", "Problems\nExercise 1: Define a stakeholder.\nExercise 2: Which rung is cheapest?\nA. Manual\nB. Script\nAnswer: A\n"),
+  );
+  await expect(page.getByRole("tab", { name: /^Practice/ })).toContainText("2", { timeout: 15_000 });
+  await page.getByRole("tab", { name: /^Practice/ }).click();
+
+  const card = page.getByRole("article", { name: "Card 1 of 2" });
+  await expect(card).toBeVisible();
+  await expect(card.getByRole("button", { name: /^Good/ })).toHaveCount(0);
+  await expectNoSideScroll(page);
+  await expectNoAxeViolations(page);
+  const first = await card.locator(".q").innerText();
+  await card.getByRole("button", { name: "I don’t know" }).press("Enter");
+  const answer = page.getByRole("group", { name: "Answer" });
+  await expect(answer).toBeFocused();
+  // newLearner asks for reduced motion: the flip must not animate. Without it, it does.
+  await expect(answer).toHaveCSS("animation-name", "none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(answer).toHaveCSS("animation-name", "st-flip");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expectNoSideScroll(page);
+  await expectNoAxeViolations(page);
+
+  await page.keyboard.press("1");
+  await expect(page.getByRole("article", { name: "Card 2 of 2" })).toBeFocused();
+  await page.getByRole("button", { name: "I don’t know" }).press("Enter");
+  await expect(answer).toBeFocused();
+  await page.keyboard.press("3");
+  const again = page.getByRole("article", { name: "Once more · 1 left" });
+  await expect(again).toBeFocused();
+  await expect(again.locator(".q")).toHaveText(first);
+  await page.keyboard.press("Space");
+  await expect(answer).toBeFocused();
+  await page.keyboard.press("4");
+  await expect(page.getByTestId("deck-summary")).toBeFocused();
+  await expectNoSideScroll(page);
+
+  const { review_cards } = await api<{ review_cards: { due_at: string }[] }>("/me/export");
+  expect(review_cards).toHaveLength(2);
+});

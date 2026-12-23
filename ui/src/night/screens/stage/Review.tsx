@@ -1,5 +1,5 @@
 import "./stage.css";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BackendError, call, errorMessage } from "../../../api/backend";
 import { fetchDueReviews, submitReview, type DueReviewCard } from "../../../api/reviews";
 import type { Roadmap } from "../../../api/types";
@@ -7,17 +7,12 @@ import { latestRoadmap, useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
-import { Alert, Bar, Button, Empty, Skeleton, useToast } from "../../ui/kit";
+import { Alert, Button, Empty, Skeleton, useToast } from "../../ui/kit";
 import { fetchCourseSources, type CourseSource } from "./api";
+import { Choices } from "./Exercises";
+import { FlashCard, useOffline, type Rating } from "./FlashCard";
 import { useLabels } from "./labels";
 import { SourcePage, type SourceRef } from "./SourcePage";
-
-const RATES = [
-  [1, "again"],
-  [2, "hard"],
-  [3, "good"],
-  [4, "easy"],
-] as const;
 
 /**
  * What a review card needs from the course that owns it: stage titles and source pages.
@@ -68,17 +63,8 @@ export default function Review() {
   // Two fast key presses arrive before `busy` re-renders: guard the rating synchronously.
   const rateLock = useRef(false);
   // Offline: the browser says so, or a rating could not reach the server. Back online clears it.
-  const [offline, setOffline] = useState(() => typeof navigator !== "undefined" && navigator.onLine === false);
-  useEffect(() => {
-    const on = () => setOffline(false);
-    const off = () => setOffline(true);
-    window.addEventListener("online", on);
-    window.addEventListener("offline", off);
-    return () => {
-      window.removeEventListener("online", on);
-      window.removeEventListener("offline", off);
-    };
-  }, []);
+  const [offline, setOffline] = useOffline();
+  const [note, setNote] = useState("");
 
   const cards = due.data ?? [];
   const card: DueReviewCard | undefined = cards[index];
@@ -111,57 +97,27 @@ export default function Review() {
   const prompt = card?.prompt?.trim() ?? "";
   const cite = page ? `${page.file_name} · p.${page.page}` : card?.source_id ? L.compare : null;
 
-  const rate = useCallback(
-    async (rating: number) => {
-      if (!card || busy || rateLock.current) return;
-      rateLock.current = true;
-      setBusy(true);
-      try {
-        // No offline queue: ratings need reviewed_at + an idempotency key first (backend gap #431).
-        await submitReview(card.item_id, rating, card.node_id ?? undefined);
-        setOffline(false);
-        setDone((d) => d + 1);
-        setIndex((i) => i + 1);
-        setRevealed(false);
-      } catch (e) {
-        // Unreachable: keep the card and show the offline state instead of a bare error.
-        if (e instanceof BackendError && e.status === 0) setOffline(true);
-        else toast(errorMessage(e, "Could not save your rating. Try again."));
-      } finally {
-        rateLock.current = false;
-        setBusy(false);
-      }
-    },
-    [card, busy, toast],
-  );
-
-  const keyState = useRef({ card, revealed, rate, source });
-  useLayoutEffect(() => {
-    keyState.current = { card, revealed, rate, source };
-  });
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const {
-        card: activeCard,
-        revealed: isRevealed,
-        rate: submitRate,
-        source: openSource,
-      } = keyState.current;
-      if (!activeCard || openSource) return;
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (!isRevealed && (e.key === " " || e.code === "Space")) {
-        e.preventDefault();
-        setRevealed(true);
-      } else if (isRevealed && "1234".includes(e.key) && e.key.length === 1) {
-        e.preventDefault();
-        void submitRate(Number(e.key));
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  const rate = async (rating: Rating) => {
+    if (!card || rateLock.current) return;
+    rateLock.current = true;
+    setBusy(true);
+    try {
+      // No offline queue: ratings need reviewed_at + an idempotency key first (backend gap #431).
+      await submitReview(card.item_id, rating, card.node_id ?? undefined);
+      setOffline(false);
+      setNote(L.reviewedNote(cards.length - index - 1));
+      setDone((d) => d + 1);
+      setIndex((i) => i + 1);
+      setRevealed(false);
+    } catch (e) {
+      // Unreachable: keep the card and show the offline state instead of a bare error.
+      if (e instanceof BackendError && e.status === 0) setOffline(true);
+      else toast(errorMessage(e, "Could not save your rating. Try again."));
+    } finally {
+      rateLock.current = false;
+      setBusy(false);
+    }
+  };
 
   if (due.loading)
     return (
@@ -212,86 +168,63 @@ export default function Review() {
           </Alert>
         </div>
       )}
-      <div className="row between" style={{ marginBottom: 10 }}>
-        <span className="kicker">{L.cardOf(index + 1, cards.length)}</span>
-        <Button variant="ghost" sm href={href("roadmap")}>
-          {L.endSession}
-        </Button>
-      </div>
-      <div style={{ marginBottom: 20 }}>
-        <Bar value={index / cards.length} />
-      </div>
-      <article className="card qcard" aria-label={L.cardOf(index + 1, cards.length)}>
-        <div className="row between">
-          <div className="row">
-            {prompt && <span className="chip">{L.kinds[card.type] ?? card.type}</span>}
-            {stageTitle && !stageLink && (
-              <span className="chip" style={{ fontSize: 12 }}>
-                {stageTitle}
-              </span>
-            )}
-            {stageTitle && stageLink && (
-              <a
-                className="wiki st-wiki"
-                style={{ fontSize: 12 }}
-                href={href("stage", card.node_id!)}
-                onClick={() => {
-                  // The stage screen reads the selected course's roadmap: open the card's own course.
-                  if (owner.courseId && owner.courseId !== course?.id) setCourseId(owner.courseId);
-                }}
-              >
-                {stageTitle}
-              </a>
-            )}
-          </div>
-          {cite && <span className="chip cite">{cite}</span>}
-        </div>
-        {prompt ? (
-          <div className="q">{prompt}</div>
-        ) : (
+      <FlashCard
+        id={`${index}`}
+        position={L.cardOf(index + 1, cards.length)}
+        progress={index / cards.length}
+        action={
+          <Button variant="ghost" sm href={href("roadmap")}>
+            {L.endSession}
+          </Button>
+        }
+        head={
           <>
-            <div className="q">{stageTitle ? L.recallTitle(stageTitle) : L.recallNoStage}</div>
-            {stageTitle && <p className="muted">{L.recallBody}</p>}
-          </>
-        )}
-        {prompt && card.choices && card.choices.length > 0 && (
-          <ol className="st-choices-list" type="A">
-            {card.choices.map((c) => (
-              <li key={c}>{c}</li>
-            ))}
-          </ol>
-        )}
-        {!revealed ? (
-          <div className="row" style={{ justifyContent: "flex-end", marginTop: 16 }}>
-            <Button variant="primary" onClick={() => setRevealed(true)}>
-              {L.reveal} <kbd className="st-kbd">{L.revealHint}</kbd>
-            </Button>
-          </div>
-        ) : (
-          <>
-            <div className="solution">
-              <div className="kicker" style={{ color: "var(--teal)" }}>
-                {L.compare}
-              </div>
-              {page?.text ? <p className="st-page-snip">{page.text}</p> : null}
-              {card.source_id && (
-                <Button sm style={{ marginTop: 8 }} onClick={() => setSource({ sourceId: card.source_id, page: page?.page ?? null, label: cite ?? L.compare })}>
-                  {cite ?? L.compare}
-                </Button>
+            <div className="row">
+              {prompt && <span className="chip">{L.kinds[card.type] ?? card.type}</span>}
+              {stageTitle && !stageLink && (
+                <span className="chip" style={{ fontSize: 12 }}>
+                  {stageTitle}
+                </span>
+              )}
+              {stageTitle && stageLink && (
+                <a
+                  className="wiki st-wiki"
+                  style={{ fontSize: 12 }}
+                  href={href("stage", card.node_id!)}
+                  onClick={() => {
+                    // The stage screen reads the selected course's roadmap: open the card's own course.
+                    if (owner.courseId && owner.courseId !== course?.id) setCourseId(owner.courseId);
+                  }}
+                >
+                  {stageTitle}
+                </a>
               )}
             </div>
-            <div className="rate" role="group" aria-label="Rate">
-              {RATES.map(([n, k]) => (
-                <button key={k} type="button" className={k} disabled={busy} onClick={() => void rate(n)} aria-keyshortcuts={String(n)}>
-                  <b>{L.rate[k]}</b>
-                  <small>{L.rateSub[k]}</small>
-                  <kbd>{n}</kbd>
-                </button>
-              ))}
-            </div>
+            {cite && <span className="chip cite">{cite}</span>}
           </>
-        )}
-      </article>
+        }
+        prompt={prompt || (stageTitle ? L.recallTitle(stageTitle) : L.recallNoStage)}
+        front={prompt ? <Choices choices={card.choices ?? []} /> : stageTitle && <p className="muted">{L.recallBody}</p>}
+        back={
+          <>
+            <div className="kicker" style={{ color: "var(--teal)" }}>
+              {L.compare}
+            </div>
+            {page?.text ? <p className="st-page-snip">{page.text}</p> : null}
+            {card.source_id && (
+              <Button sm style={{ marginTop: 8 }} onClick={() => setSource({ sourceId: card.source_id, page: page?.page ?? null, label: cite ?? L.compare })}>
+                {cite ?? L.compare}
+              </Button>
+            )}
+          </>
+        }
+        note={note}
+        revealed={revealed}
+        busy={busy}
+        everywhere={!source}
+        onReveal={() => setRevealed(true)}
+        onRate={(rating) => void rate(rating)}
+      />
       <p className="faint" style={{ textAlign: "center", fontSize: 12, marginTop: 14 }}>
         {L.reviewFooter}
       </p>

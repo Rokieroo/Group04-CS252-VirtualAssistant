@@ -68,6 +68,16 @@ it("reveals with Space and rates with keys 1–4, then shows the end of the sess
   expect(posts[1]).toEqual({ path: "/reviews/i2", body: { rating: 1, node_id: "n1" } });
 });
 
+it("moves the focus to the answer, then to the next card, and reads out the rating (#633)", async () => {
+  setup([card("i1", "Identify the stakeholders."), card("i2", "What is a use case?")]);
+  fireEvent.click(await screen.findByRole("button", { name: /^Show answer/ }));
+  expect(document.activeElement).toBe(screen.getByRole("group", { name: "Answer" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Good/ }));
+  expect(await screen.findByText("What is a use case?")).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole("article", { name: "Card 2 of 2" }));
+  expect(screen.getByText("Rated. 1 card left.").getAttribute("role")).toBe("status");
+});
+
 it("says no cards are due when the queue is empty", async () => {
   setup([]);
   expect(await screen.findByText("That’s everything due today")).toBeTruthy();

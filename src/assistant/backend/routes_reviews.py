@@ -54,8 +54,9 @@ def visible_due_cards(query, user_id: str, now):
 def _can_review(db: DB, item: Item, user_id: str) -> bool:
     """A card may come from the shared catalog or from the learner's own course only."""
     if item.exercise_id is not None:
-        owner_id = db.scalar(select(Exercise.owner_id).where(Exercise.id == item.exercise_id))
-        return owner_id is None or owner_id == user_id  # catalog exercises have no owner
+        exercise = db.get(Exercise, item.exercise_id)
+        # A removed quote is out of the queue too; catalog exercises have no owner.
+        return exercise.verification_status == "verified" and exercise.owner_id in (None, user_id)
     return (
         db.scalar(
             select(Course.id)

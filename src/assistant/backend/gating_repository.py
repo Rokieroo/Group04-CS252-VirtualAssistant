@@ -35,6 +35,7 @@ from app.roadmap import (
 
 from .catalog_models import (
     Concept,
+    Exercise,
     ExerciseAttempt,
     Item,
     NodeMaterial,
@@ -406,6 +407,59 @@ def _update_fsrs_cards_for_node(
         )
 
 
+def _ensure_concept(db, node: RoadmapNode) -> str:
+    """The stage's concept, created from its title when it has none; every item needs one."""
+    if node.concept_id is None:
+        course_id = db.scalar(select(Roadmap.course_id).where(Roadmap.id == node.roadmap_id))
+        slug = slugify(node.title) or f"stage-{node.id}"
+        concept = db.scalar(
+            select(Concept).where(Concept.course_id == course_id, Concept.slug == slug)
+        )
+        if concept is None:
+            try:
+                with db.begin_nested():
+                    concept = Concept(
+                        course_id=course_id, slug=slug, title=node.title, confirmed=1
+                    )
+                    db.add(concept)
+                    db.flush()
+            except IntegrityError:
+                concept = db.scalar(
+                    select(Concept).where(
+                        Concept.course_id == course_id, Concept.slug == slug
+                    )
+                )
+                if concept is None:
+                    raise
+        node.concept_id = concept.id
+    return node.concept_id
+
+
+def exercise_review_item(db, node: RoadmapNode, exercise: Exercise) -> str:
+    """ID of the review item of a quote from the learner's own file, made on first use (#633).
+
+    A catalog exercise has no page in ``sources``, so it cannot have an item.
+    """
+    item_id = db.scalar(select(Item.id).where(Item.exercise_id == exercise.id).limit(1))
+    if item_id is None:
+        item_id = exercise.id  # one item per exercise: two first ratings cannot add two
+        db.add(
+            Item(
+                id=item_id,
+                exercise_id=exercise.id,
+                concept_id=_ensure_concept(db, node),
+                source_id=exercise.source_id,
+                type=exercise.type,
+                prompt=exercise.prompt,
+                choices=exercise.choices,
+                answer=exercise.answer or "",
+                status="ready",
+            )
+        )
+        db.flush()
+    return item_id
+
+
 def _formative_review_items(
     db, user_id: str, node: RoadmapNode, *, rejected_ids: set[str] | None = None
 ) -> list[Item]:
@@ -435,29 +489,7 @@ def _formative_review_items(
     ]
     if not questions:
         return []
-    if node.concept_id is None:
-        course_id = db.scalar(select(Roadmap.course_id).where(Roadmap.id == node.roadmap_id))
-        slug = slugify(node.title) or f"stage-{node.id}"
-        concept = db.scalar(
-            select(Concept).where(Concept.course_id == course_id, Concept.slug == slug)
-        )
-        if concept is None:
-            try:
-                with db.begin_nested():
-                    concept = Concept(
-                        course_id=course_id, slug=slug, title=node.title, confirmed=1
-                    )
-                    db.add(concept)
-                    db.flush()
-            except IntegrityError:
-                concept = db.scalar(
-                    select(Concept).where(
-                        Concept.course_id == course_id, Concept.slug == slug
-                    )
-                )
-                if concept is None:
-                    raise
-        node.concept_id = concept.id
+    concept_id = _ensure_concept(db, node)
     items: list[Item] = []
     for q in questions:
         item_id = f"formative:{q.id}"
@@ -466,7 +498,7 @@ def _formative_review_items(
             q_kind = q.kind or "multiple_choice"
             item = Item(
                 id=item_id,
-                concept_id=node.concept_id,
+                concept_id=concept_id,
                 source_id=q.source_id,
                 type="mcq" if q_kind in CHOICE_KINDS else "short",
                 prompt=q.prompt,

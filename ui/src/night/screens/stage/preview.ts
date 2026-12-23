@@ -191,17 +191,30 @@ previewRoute("POST", re("/assessment:submit"), ({ match, body }) => {
 /**
  * Answers to practice exercises. The recording has no attempts, and its exercises carry no
  * automatic key (auto_grade: false), so the answer is kept for this tab and left unmarked,
- * as the server does for such exercises.
+ * as the server does for such exercises. The recorded quote review holds the source's answer.
  */
-previewRoute("POST", re("/exercises/([^/]+)/attempts"), ({ match, body }) => {
+previewRoute("POST", re("/exercises/([^/]+)/attempts"), async ({ match, body }) => {
   const response = String((body as Record<string, unknown> | null)?.response ?? "").trim();
   if (!response) return Response.json({ detail: "empty_response" }, { status: 422 });
   const exerciseId = decodeURIComponent(match[2]);
   const all = previewState.read<Record<string, string[]>>("stage.attempts", {});
   const mine = [...(all[exerciseId] ?? []), response];
   previewState.write("stage.attempts", { ...all, [exerciseId]: mine });
-  return Response.json({ id: `pv-attempt-${exerciseId}-${mine.length}`, exercise_id: exerciseId, correct: null });
+  return Response.json({ id: `pv-attempt-${exerciseId}-${mine.length}`, exercise_id: exerciseId, correct: null, source_answer: await recordedAnswer(exerciseId), solution_ref: null });
 });
+
+async function recordedAnswer(exerciseId: string): Promise<string | null> {
+  const { responses } = (await import("../../../demo-data/course.json")).default;
+  const quotes = Object.entries(responses as Record<string, unknown>)
+    .filter(([path]) => path.endsWith("/exercises:review"))
+    .flatMap(([, reply]) => (reply as { exercises: { id: string; answer: string | null }[] }).exercises);
+  return quotes.find((q) => q.id === exerciseId)?.answer ?? null;
+}
+
+/** A practice rating is accepted, but the recorded review queue does not change. */
+previewRoute("POST", re("/exercises/([^/]+)/reviews"), ({ match, body }) =>
+  Response.json({ item_id: decodeURIComponent(match[2]), node_id: id(match), rating: body && "rating" in body ? body.rating : null }, { status: 201 }),
+);
 
 /** Lay the preview's added files over the recorded materials of a stage. */
 previewRoute("GET", re("/materials"), ({ match, url }) => {
