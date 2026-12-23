@@ -93,6 +93,18 @@ def test_both_compose_files_pass_the_daily_quotas():
             assert names <= set(services[service]["environment"]), (path.name, service)
 
 
+def test_production_image_installs_no_test_or_lint_tools():
+    def names(file):
+        lines = (ROOT / file).read_text(encoding="utf-8").splitlines()
+        return {re.split(r"[^\w-]", line)[0] for line in lines if line[:1].isalpha()}
+
+    tools = {"pytest", "ruff", "httpx2", "jsonschema"}
+    assert names("requirements-dev.txt") == tools
+    assert not tools & names("requirements.txt")
+    installs = re.findall(r"-r (\S+)", (ROOT / "Dockerfile").read_text(encoding="utf-8"))
+    assert installs == ["requirements.txt"]
+
+
 def test_database_is_never_published(compose):
     for name in ("db", "migrate", "backup"):
         service = compose["services"][name]

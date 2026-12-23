@@ -77,7 +77,7 @@ Yêu cầu: Python 3.11+, Git; Node.js 24 nếu làm UI.
 3. Cài thư viện:
 
    ```bash
-   pip install -r requirements.txt
+   pip install -r requirements-dev.txt
    ```
 
 4. Kiểm tra môi trường và cài git hook (bắt buộc, làm 1 lần):

@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-  (để pip trên Windows đọc được tiếng Việt)
-# Thư viện của dự án. Cài: pip install -r requirements.txt (trong venv)
+# Thư viện chạy app: Docker image và Vercel cài đúng file này.
+# Máy dev và CI cài requirements-dev.txt (thêm test, lint).
 # LLM chạy local thay cho API key (chưa dùng được): xem requirements-local.txt.
 # Phiên bản dùng "~=" (cho phép bản vá và bản nhỏ, không nhảy major).
 
@@ -38,13 +39,6 @@ trafilatura~=2.3          # trích text đọc được từ trang web để ch�
 google-genai~=2.33
 truststore~=0.10          # Gemini dùng kho chứng chỉ của OS (máy có antivirus chặn TLS)
 
-# --- Test & lint (QA, DevOps) ---
-pytest~=9.1
-httpx2~=2.16              # FastAPI TestClient cần httpx2 (starlette 1.x)
-ruff~=0.17
-
 # Optional scheduling companion HTTP adapter
 httpx>=0.27,<1
 tzdata>=2024.1
-
-jsonschema>=4.20,<5       # verify recorded demo responses against OpenAPI
