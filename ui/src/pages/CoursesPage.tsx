@@ -127,7 +127,7 @@ export function CoursesPage({
       if (rejected) continue;
       try {
         const result = await service.uploadSource(course, file);
-        update(file.name, { ...result, error: result.warning && ERRORS[result.warning] });
+        update(file.name, { ...result, error: result.warning ? ERRORS[result.warning] : undefined });
       } catch (err) {
         update(file.name, {
           status: "error",

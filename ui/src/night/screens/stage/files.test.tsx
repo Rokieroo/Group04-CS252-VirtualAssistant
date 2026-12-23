@@ -337,3 +337,65 @@ it("exports accurate practiceLine and AI checkLine labels in English and Vietnam
   await waitFor(() => expect(screen.getByTestId("p").textContent).toBe("Mọi câu đều chép từ nguồn có trích dẫn."));
   expect(screen.getByTestId("c").textContent).toContain("AI");
 });
+
+it("warns with exact unreadable page/slide numbers for PPTX and DOCX uploads (#634)", async () => {
+  vi.stubEnv("VITE_BACKEND_MODE", "api");
+  vi.resetModules();
+  try {
+    const backend = await import("../../../api/backend");
+    backend.installSampleTransport(undefined, false);
+    backend.session.set("tok-pptx");
+    let attachedFiles: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const p = new URL(String(url), "http://x").pathname.split("/api/v1")[1] ?? "";
+        const m = (init?.method ?? "GET").toUpperCase();
+        if (p === "/me") return Response.json(ME);
+        if (p === "/courses") return Response.json(COURSES);
+        if (p.endsWith("/roadmaps")) return Response.json([]);
+        if (p === "/roadmap-nodes/n1/materials" && m === "GET") return Response.json({ files: attachedFiles });
+        if (p === "/courses/c1/sources" && m === "POST") {
+          attachedFiles = [
+            { file_name: "slides.pptx", status: "attached", pages: [{ source_id: "s1", page: 1 }] },
+          ];
+          return Response.json(
+            {
+              file_name: "slides.pptx",
+              pages: 4,
+              status: "processed",
+              warning: "unreadable_pages",
+              unreadable_pages: [2, 4],
+            },
+            { status: 201 },
+          );
+        }
+        if (p === "/courses/c1/sources" && m === "GET") {
+          return Response.json([{ id: "s1", file_name: "slides.pptx", kind: "material", page: 1, text: "Slide 1" }]);
+        }
+        if (p === "/roadmap-nodes/n1/materials" && m === "POST") return Response.json({ ok: true }, { status: 201 });
+        return Response.json({ detail: "not_found" }, { status: 404 });
+      }),
+    );
+    const { AppDataProvider } = await import("../../data/AppData");
+    const { ToastProvider } = await import("../../ui/kit");
+    const { MyFiles: LiveMyFiles } = await import("./MyFiles");
+    render(
+      <AppDataProvider>
+        <ToastProvider>
+          <LiveMyFiles nodeId="n1" />
+        </ToastProvider>
+      </AppDataProvider>,
+    );
+    await waitFor(() => expect((screen.getByRole("button", { name: "Choose files" }) as HTMLButtonElement).disabled).toBe(false));
+    const input = screen.getByLabelText("Choose files") as HTMLInputElement;
+    const file = new File([new Uint8Array([0x50, 0x4b, 0x03, 0x04])], "slides.pptx", {
+      type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    });
+    fireEvent.change(input, { target: { files: [file] } });
+    const warn = await screen.findByTestId("unreadable-warning");
+    expect(warn.textContent).toContain("slides.pptx (p.2, 4)");
+  } finally {
+    vi.resetModules();
+  }
+});
