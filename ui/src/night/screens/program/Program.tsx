@@ -1,11 +1,11 @@
 import "./preview";
 import "./program.css";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { BackendError, errorMessage } from "../../../api/backend";
 import type { SyllabusDraft } from "../../../api/core";
 import { syllabusError } from "../../../api/syllabus";
 import { useApp } from "../../data/AppData";
-import { useAsync } from "../../data/useAsync";
+import { ProgramDataContext, useProgramData } from "./programData";
 import { bindSession } from "../entry/pipeline";
 import { navigate } from "../../router";
 import { useCrumb } from "../../shell/Shell";
@@ -15,15 +15,12 @@ import { formatUploadError, stageLabels, unreadableNote, unreadablePages } from 
 import { CourseCard, type CardActions } from "./CourseCard";
 import {
   courseName,
-  courseState,
   dropKind,
   groupByTier,
   labels,
   matchCourse,
   matsFromSources,
   toApiMaterialKind,
-  type CourseMats,
-  type CourseState,
   type MatKind,
 } from "./model";
 import {
@@ -32,14 +29,11 @@ import {
   addSyllabus,
   buildRoadmap,
   committedRoadmap,
-  fetchProgramMap,
   fetchSources,
-  fetchSprout,
   keepDraft,
   proposePrereqs,
   removeCoursePrereq,
   type ProgramCourse,
-  type Sprout,
 } from "./programApi";
 import { courseNodeId, sproutSteps, useProgramGraph } from "./useProgramGraph";
 
@@ -68,7 +62,7 @@ const saveHint = (courseId: string, name: string, kind: MatKind) => {
  * The programme name, credits and semester need backend gap #426; edges from the goal-first
  * diagnostic are not persisted yet (#407).
  */
-export default function Program() {
+export default function Program({ arg }: { arg?: string }) {
   const app = useApp();
   const { vi, setCourseId, reloadCourses, liveSession } = app;
   // Binds an upload or build to the learner who started it, live even after this page unmounts:
@@ -81,13 +75,11 @@ export default function Program() {
   const toast = useToast();
   useCrumb([t.crumb]);
 
-  const { data: map, error, loading, reload } = useAsync(fetchProgramMap, []);
-  const [mats, setMats] = useState<Record<string, CourseMats>>({});
+  const shared = useContext(ProgramDataContext);
+  const local = useProgramData(!shared);
+  const { map, error, loading, reload, states, sprouts, setSprout, mats, setMats, setBuilt } = shared ?? local;
   const [drafts, setDrafts] = useState<Record<string, SyllabusDraft>>({});
-  const [sprouts, setSprouts] = useState<Record<string, Sprout>>({});
   const [busy, setBusy] = useState<Record<string, string | null>>({});
-  // Roadmaps built here, so Build stays gone while (or if) the map refresh is slow or fails.
-  const [built, setBuilt] = useState<Record<string, string>>({});
   // One operation per course at a time, whether it started on a card or from the bulk picker.
   const locks = useRef(new Set<string>());
   // Courses whose last build failed in a way that may have committed a roadmap anyway: the next
@@ -143,30 +135,6 @@ export default function Program() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [courseIds]);
 
-  // Topics of mapped courses, sprouted around their nodes on the background.
-  const mappedKey = map?.courses.map((c) => c.roadmap_id ?? "").join("|") ?? "";
-  useEffect(() => {
-    if (!map) return;
-    let on = true;
-    map.courses.forEach((c) => {
-      if (!c.roadmap_id || sprouts[c.id]) return;
-      fetchSprout(c.roadmap_id).then(
-        (s) => on && setSprouts((x) => (x[c.id] ? x : { ...x, [c.id]: s })),
-        () => {},
-      );
-    });
-    return () => {
-      on = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mappedKey]);
-
-  const states = useMemo(() => {
-    const out: Record<string, CourseState> = {};
-    map?.courses.forEach((c) => (out[c.id] = courseState({ roadmap_id: c.roadmap_id ?? built[c.id] ?? null }, mats[c.id])));
-    return out;
-  }, [map, mats, built]);
-
   const open = useCallback(
     (c: ProgramCourse) => {
       setCourseId(c.id);
@@ -179,6 +147,11 @@ export default function Program() {
     el?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
     el?.querySelector<HTMLButtonElement>(".mat button:not([disabled])")?.focus({ preventScroll: true });
   }, []);
+
+  useEffect(() => {
+    const target = arg && map?.courses.find((c) => c.id === arg);
+    if (target) focusCard(target);
+  }, [arg, map, focusCard]);
 
   const show = useCallback(
     (c: ProgramCourse, route: "stage" | "graph", nodeId?: string) => {
@@ -333,7 +306,7 @@ export default function Program() {
             // The shared roadmap loads per course, and selecting the same course again does not reload it.
             void appRef.current.reloadRoadmapIfSelected(c.id, { reset: true });
             // A sprout without its links is not kept: the graph read after the map refresh replaces it.
-            if (res.edgesRead) setSprouts((x) => ({ ...x, [c.id]: res.sprout }));
+            if (res.edgesRead) setSprout(res.roadmapId, res.sprout);
             // The course counts as built from `built` until the map refresh agrees.
             setFlag(c.id, null);
             reload();
@@ -378,7 +351,7 @@ export default function Program() {
         }
       }
     },
-    [drafts, mats, engine, genesis, syncNow, vi, reload, reloadCourses, toast, bindRun],
+    [drafts, mats, engine, genesis, syncNow, vi, setSprout, reload, reloadCourses, toast, bindRun],
   );
 
   const edgeError = (e: unknown) =>

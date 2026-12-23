@@ -1,10 +1,11 @@
 import { courseTitle } from "../../data/courseTitle";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { call, errorMessage } from "../../../api/backend";
 import { fetchDueReviews } from "../../../api/reviews";
 import type { Roadmap, RoadmapNode } from "../../../api/types";
 import { latestRoadmap, useApp, type Course } from "../../data/AppData";
 import { aiDraftLabel } from "../../data/courseOrigin";
+import { ProgramDataContext } from "../program/programData";
 import { useAsync } from "../../data/useAsync";
 import { href, navigate } from "../../router";
 import { useCrumb } from "../../shell/Shell";
@@ -335,12 +336,15 @@ export default function Courses() {
   const avail = useAsync(SHOW_GETTING_STARTED_GUIDE ? () => call<unknown[]>("/availability").catch(() => [] as unknown[]) : null, []);
   // Canonical course progress (#323): completed canonical stages over all of them, counted
   // before the gate overlay. Reloaded with the course list.
-  const progress = useAsync(
-    () =>
-      call<{ courses?: { id: string; progress_pct?: number | null }[] }>("/program-map")
-        .then((m) => new Map((m.courses ?? []).flatMap((c) => (typeof c.progress_pct === "number" ? [[c.id, c.progress_pct] as const] : []))))
-        .catch(() => new Map<string, number>()),
-    [app.courses],
+  const programme = useContext(ProgramDataContext);
+  const standalone = useAsync(
+    programme ? null : () => call<{ courses?: { id: string; progress_pct?: number | null }[] }>("/program-map"),
+    [programme === null, app.courses],
+  );
+  const progressCourses = programme ? programme.map?.courses : standalone.data?.courses;
+  const progress = useMemo(
+    () => new Map((progressCourses ?? []).flatMap((c) => typeof c.progress_pct === "number" ? [[c.id, c.progress_pct] as const] : [])),
+    [progressCourses],
   );
 
   // Every other course's latest roadmap, once; the course in focus already has app.roadmap.
@@ -432,7 +436,7 @@ export default function Courses() {
               <CourseCard
                 course={c}
                 L={L}
-                progress={progress.data?.get(c.id)}
+                progress={progress.get(c.id)}
                 rm={cardRoadmap(c.id)}
                 onHide={() => {
                   setHiddenList([...hidden, c.id]);

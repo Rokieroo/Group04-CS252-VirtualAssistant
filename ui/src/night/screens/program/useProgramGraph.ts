@@ -152,10 +152,8 @@ export function useProgramGraph({
             : actions.slice(0, 1),
       };
     };
-    // NightApp re-registers its own describer after every graph change; ours goes in after it.
     setDescribe(describe);
-    const id = window.setTimeout(() => setDescribe(describe), 0);
-    return () => window.clearTimeout(id);
+    return () => setDescribe(null);
   }, [graph, setDescribe, vi]);
 
   return { ...graph, syncNow };

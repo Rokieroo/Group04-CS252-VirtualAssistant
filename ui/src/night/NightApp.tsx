@@ -6,6 +6,9 @@ import { useEndSessionWork } from "./data/endSession";
 import { conceptStatus, courseGraph, courseHubId } from "./graph/data";
 import { LivingGraphProvider, useLivingGraph } from "./graph/LivingGraph";
 import { href, navigate, useRoute, type Route, type RouteId } from "./router";
+import { ProgramDataContext, useProgramData } from "./screens/program/programData";
+import { labels } from "./screens/program/model";
+import { useProgramGraph } from "./screens/program/useProgramGraph";
 import { SCREENS } from "./screens";
 import { resumeMinaChoices } from "./screens/account/companion";
 import Mina from "./screens/account/mina/Mina";
@@ -17,6 +20,7 @@ import { Alert, Button, ToastProvider, useToast } from "./ui/kit";
 const BARE: RouteId[] = ["signin", "start"];
 /** Screens where the background graph is not the course graph (or is hidden). */
 const OWN_GRAPH: RouteId[] = ["signin", "start", "upload", "program", "syllabus"];
+const OVERVIEW: RouteId[] = ["courses", "library", "schedule", "insights", "settings"];
 const NO_EXPLORE: RouteId[] = ["signin", "start", "upload", "graph", "chat"];
 const STAFF: RouteId[] = ["catalog", "costs"];
 
@@ -43,6 +47,25 @@ export default function NightApp() {
 
 const EMPTY: Route = { id: "courses" };
 
+// The top-right Knowledge map explores the very same engine as the backdrop.
+// Use the programme's node actions here too, including selecting the owning course.
+function OverviewGraph({ data }: { data: ReturnType<typeof useProgramData> }) {
+  const { vi, setCourseId } = useApp();
+  useProgramGraph({
+    ...data, vi, t: labels(vi),
+    onOpen: (course) => {
+      setCourseId(course.id);
+      navigate("roadmap");
+    },
+    onShow: (course, route, node) => {
+      setCourseId(course.id);
+      navigate(route, node);
+    },
+    onAddMaterials: (course) => navigate("program", course.id),
+  });
+  return null;
+}
+
 function Router() {
   const app = useApp();
   const graph = useLivingGraph();
@@ -66,14 +89,21 @@ function Router() {
     else if (id !== route.id) navigate(id, undefined, true);
   }, [id, route.id, leaveChat, leaveChatPage]);
 
-  // The background is the learner's graph for the course in focus.
+  const overview = OVERVIEW.includes(id) && !!app.courses?.length;
+  const programme = useProgramData(id === "program" || overview, app.courses, id === "program");
+  // Standalone courses without a matching programme still use their own graph.
+  const showProgramme = overview && programme.matches;
+  const pendingProgramme = overview && !programme.map && !programme.error;
+  const ownsGraph = id === "program" || showProgramme || pendingProgramme;
+
+  // Course-level screens keep the graph for the course in focus.
   // Depends on the engine and `building` only (not the whole graph API object, which changes
   // whenever the node count or explore mode changes), so it re-syncs when the data changes.
   const { course, graph: g } = app;
   const { engine, building } = graph;
   useEndSessionWork();
   useEffect(() => {
-    if (!signedIn || OWN_GRAPH.includes(id) || building) return;
+    if (!signedIn || ownsGraph || OWN_GRAPH.includes(id) || building) return;
     if (!course) {
       if (noCourses) engine.clear();
       return;
@@ -90,7 +120,7 @@ function Router() {
     if (app.roadmap && !g && hasThisCourse && engine.nodes.length > 1) return;
     const { nodes, links } = courseGraph(course, g?.nodes ?? [], g?.edges ?? [], { vi: app.vi });
     engine.sync(nodes, links, "subject");
-  }, [signedIn, id, course, app.roadmap, g, engine, building, noCourses, app.vi]);
+  }, [signedIn, id, course, app.roadmap, g, engine, building, noCourses, app.vi, ownsGraph]);
 
   const toast = useToast();
   useEffect(() => {
@@ -106,6 +136,7 @@ function Router() {
   const viRef = useRef(app.vi);
   viRef.current = app.vi;
   useEffect(() => {
+    if (ownsGraph) return;
     graph.setDescribe((n) => {
       const vi = viRef.current;
       if (n.kind === "hub")
@@ -137,9 +168,7 @@ function Router() {
         ],
       };
     });
-    // Re-registered on every screen change, so a screen that sets its own describer
-    // (e.g. the programme roadmap) hands back to this one when it unmounts.
-  }, [graph, id]);
+  }, [graph, id, ownsGraph]);
 
   // Keep focus where a keyboard user expects it after navigating.
   // The whole route counts: #stage/a → #stage/b remounts the screen and drops the focused link.
@@ -209,7 +238,7 @@ function Router() {
         {app.vi ? "Kiểm tra kết nối rồi thử lại." : app.userError}
       </Alert>
     ) : null;
-  const exploreAllowed = signedIn && graph.size > 0 && !NO_EXPLORE.includes(id) && !graph.building;
+  const exploreAllowed = signedIn && !pendingProgramme && graph.size > 0 && !NO_EXPLORE.includes(id) && !graph.building;
   return (
     <Shell
       route={id}
@@ -220,12 +249,15 @@ function Router() {
       // Keyed by session: an account switch in another tab must not keep the last learner's chat or drafts.
       overlays={signedIn && !BARE.includes(id) && app.companionMode !== "off" ? <Mina key={app.session} /> : null}
     >
+      {showProgramme && <OverviewGraph data={programme} />}
       {userError}
       {loadError}
       {roadmapError}
       {!blocked && (
         <Suspense fallback={<div className="skeleton" style={{ height: 160 }} aria-hidden="true" />}>
-          <Screen key={`${app.session}:${id}${route.arg ?? ""}`} arg={id === route.id ? route.arg : undefined} />
+          <ProgramDataContext.Provider value={programme}>
+            <Screen key={`${app.session}:${id}${route.arg ?? ""}`} arg={id === route.id ? route.arg : undefined} />
+          </ProgramDataContext.Provider>
         </Suspense>
       )}
     </Shell>
