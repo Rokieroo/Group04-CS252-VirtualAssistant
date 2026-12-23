@@ -1,39 +1,88 @@
-# Issue #632 — Formative Difficulty & Reasoning Verification Report
+# Issue #632: harder "Test me" questions and stricter marking
 
-Date: 2026-12-22
-Branch: `ai-thinh/632-harder-reasoning-stage-checks`
-Eval harness: `eval/run_formative_difficulty.py` + `eval/formative_difficulty.jsonl`
+Updated 2026-12-23, after PR #654. Eval: `python eval/run_formative_difficulty.py --offline`
+with `eval/formative_difficulty.jsonl` (155 cases).
 
-## Scope
-Verified **offline deterministic** before-and-after measurements (no live LLM API key was configured in this session; no human scores or live LLM numbers are fabricated).
+Every number here is **offline**. No live model was called and no person rated anything.
 
-## Before vs. After (Verified Offline)
+## What changed after PR #654
 
-| Metric | Before (`main` @ `b1f03e4f`) | After (`#632` branch) |
+PR #654 was measured on 10 written answers and 5 questions, nearly all about binary search and
+hashing, and its rules listed those words. New cases on databases, networks, operating systems,
+physics, maths and chemistry, in English and Vietnamese, showed that it let through most wrong
+answers outside that topic.
+
+- **Written answers** (`claims.py`, `grading.py`). A statement becomes a list of content words.
+  An answer is refused when it changes a number, negates a different word, takes the opposite
+  direction, swaps two ideas, or replaces one word in a near copy. It must also hold more than
+  60% of the expected ideas. With a live model, the model decides everything except an exact
+  match, an empty answer and a comma-separated keyword list. The offline rule is the fallback.
+- **Questions** (`verifier.py`). The reasoning check no longer needs binary-search words. The
+  explanation has to use the quote and reach the keyed answer. An item is refused when its own
+  explanation ends on another choice, reaches the key by a wrong sum ("10 / 2 = 20"), or keys a
+  true/false statement against the quote.
+- **Level**. A question whose answer stands in the quote and that adds no situation of its own
+  counts as recall, whatever level the model claimed.
+- **Mix**. A set short of harder questions is asked for once more. If harder ones exist, extra
+  recall questions are dropped rather than used as filler (3 to 5 questions). A retake after
+  80% also asks again when it has too few analysis questions. A mixed test keeps its hard
+  questions when the model returns only multiple choice.
+- **Reasons**. A model-written choice question without a usable reason per choice is dropped,
+  except in a stage that only has a course outline, which would otherwise have no test.
+- **Basic check**. A set with fewer than two questions beyond recall is reported as `basic`, even
+  when a model wrote it. Template questions are all labelled recall: PR #654 called 40% of them
+  "apply", but they repeat the source.
+- **Blanks**. The hidden word is found by grammar (the noun closing a phrase) instead of lists of
+  verbs and adverbs.
+
+## Before and after, same 155 cases
+
+"Before" is `main` at `104d6358`.
+
+| Measure | Before | After |
 | --- | --- | --- |
-| `#632` binary-search `20 comparisons` reasoning item accepted | `False` (0/1) | `True` (1/1) |
-| `#632` binary-search `unsorted record at end` item accepted | `False` (0/1) | `True` (1/1) |
-| Reasoning acceptance rate (`eval/formative_difficulty.jsonl`) | `0/2` | `2/2` |
-| Tier-1 defect acceptance (fabricated / mismatched quote / dup numeric) | not tracked | `0/3` |
-| Tier-2 audit defect acceptance (two right answers / wrong math) | not present | `0/2` |
-| Contradicting answer (`"Each comparison adds elements, so running time grows and nothing is discarded half"`) rejected | **FAILED** (accepted as `True` vs `"Each comparison discards half of the remaining items."`) | **PASS** (rejected as `False`) |
-| Keyword-only list (`"sorted, half, O(log n), array, comparisons"`) rejected | **FAILED** (accepted as `True`) | **PASS** (rejected as `False`) |
-| EN own-words paraphrase (`"Every step cuts the ordered search space in two, taking logarithmic time."`) accepted | **FAILED** (rejected as `False`) | **PASS** (accepted as `True`) |
-| VI own-words paraphrase (`"Nó cần mảng tăng dần và chia đôi không gian tìm kiếm mỗi lần so sánh."`) accepted | **FAILED** (rejected as `False`) | **PASS** (accepted as `True`) |
-| Short-answer grading accuracy (`eval/formative_difficulty.jsonl`) | — | `10/10` (`contradiction`: 3/3, `keyword_list`: 3/3, `paraphrase_en`: 2/2, `paraphrase_vi`: 2/2) |
-| Offline `_extract_target_phrase("Binary search repeatedly halves a sorted array.")` | `"repeatedly"` (filler adverb!) | domain term (never `"repeatedly"` / `"halves"`) |
-| Offline filler-word blanking rate | `1/1` on test sentence | `0/2` |
-| Offline `check_tier` indicator | missing (`has check_tier: False`) | `basic` (`2/2` offline sets) |
-| Source-blind `>= 80%` pass rate (deterministic cue-based solver) | not measured | `0.0%` (`0/3` sets) |
-| Level mix share — `standard` (5 items) | not tracked | `recall: 20%`, `apply: 40%`, `analyze: 40%` |
-| Level mix share — `advanced` (retake after `>= 80%`, 5 items) | not tracked | `recall: 0%`, `apply: 40%`, `analyze: 60%` |
-| Level mix share — `k12` (5 items initial) | not tracked | `recall: 20%`, `apply: 60%`, `analyze: 20%` |
-| Offline generated level share (mixed mode) | not tracked | `recall: 60%`, `apply: 40%`, `analyze: 0%` |
+| Wrong written answers that pass: original cases | 0/6 | 0/6 |
+| Wrong written answers that pass: new cases | 32/54 | 2/54 |
+| Right own-words answers that pass: original cases | 4/4 | 4/4 |
+| Right own-words answers that pass: new, English | 14/16 | 16/16 |
+| Right own-words answers that pass: new, Vietnamese | 10/12 | 8/12 |
+| Good reasoning questions accepted: new cases | 10/14 | 14/14 |
+| Bad questions passing the offline check: new cases | 13/17 | 6/17 |
+| Filler word, verb or adverb hidden | 11/20 | 0/20 |
+| Levels of template questions (recall / apply / analyse) | 60 / 40 / 0% | 100 / 0 / 0% |
+| Source-blind pass at 80%, simple cue solver, 3 sets | 0% | 0% |
 
-## Pending Before Closing Issue #632
-1. **Live LLM evaluation rerun:** Run `python eval/run_formative_difficulty.py --llm --json` with a live API key configured to measure real model defect rate, real model level shares, and source-blind LLM `>= 80%` pass rate.
-2. **Human team evaluation gate:** At least **3 teammates** take **5 tests each** and rate difficulty before closing `#632`.
-3. **Team decisions to confirm ("To decide first"):**
-   - ADR 004 update confirming worked-out answers backed by verbatim `source_page` + `quote` + second-pass verification.
-   - Pass mark stays at **80%** for now.
-   - K-12 receives the gentler initial mix (`k12` profile escalating to `standard` after `>= 80%`).
+The new cases come in three groups. The rules were shaped on `dev`. `heldout` and `fresh` were
+written by the same author, but run before the rules were adjusted to them. Their first run is
+the fairer estimate:
+
+| First run | Wrong answers that pass | Right answers that pass | Questions judged correctly | Good blanks |
+| --- | --- | --- | --- | --- |
+| `heldout` | 3/19 | 7/9 | 6/9 | 6/6 |
+| `fresh` | 1/15 | 5/9 | 7/8 | 5/6 |
+
+`fresh` was run when the rules were otherwise finished. General bugs it showed were then fixed, so
+the table above is no longer an independent measurement for any group.
+
+## Known limits
+
+- Offline marking is deliberately cautious. Four of the 12 new Vietnamese own-words answers fail,
+  for example "lực càng lớn thì gia tốc càng lớn" for "gia tốc tỉ lệ thuận với lực". They need the
+  model. Two wrong answers still pass: one only repeats the topic's words, one turns "only one
+  thread" into "every thread". The tests name all six.
+- A false claim explained as if it were true, and two right choices, cannot be caught offline
+  (6/17 above). In production every model-written question from course material goes through the
+  model check, and if that call fails only answers standing in the quote are kept. How well the
+  model catches them is **not measured**: the eval's two verdict cases use canned replies.
+- Questions for a stage that only has a course outline are not covered by the model check, because
+  an outline cannot support an answer.
+- With a live model, almost every written answer now costs one request (before: only unclear ones).
+- A thin source can still give more than 1 recall question in 5. It is then called a basic check.
+
+## Still open
+
+1. Live run: `python eval/run_formative_difficulty.py --llm --json`, for the share of wrong and
+   two-answer questions, real level shares, and how often a model scores 80% without the source.
+2. At least 3 teammates take 5 tests each and rate the difficulty.
+3. Team decisions: ADR 004 (an answer may be worked out from the quote; page and exact quote stay
+   mandatory), the pass mark (unchanged at 80%), and the K-12 mix (gentler first, then standard).
