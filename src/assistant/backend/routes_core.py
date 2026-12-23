@@ -52,6 +52,7 @@ from .gating_repository import compute_roadmap_stage_states, stage_task_statuses
 from .llm_usage import track_llm_usage
 from .material_repository import enqueue_mapping
 from .models import (
+    NODE_TASK_ORDER,
     Assessment,
     Course,
     CourseInfo,
@@ -909,10 +910,12 @@ def replan_roadmap(
     existing = {
         task.roadmap_node_id: task
         for task in db.scalars(
-            select(Task).where(
+            select(Task)
+            .where(
                 Task.owner_id == user.id,
                 Task.roadmap_node_id.in_([node.id for node in nodes]),
             )
+            .order_by(*NODE_TASK_ORDER)
         )
     }
     topic_weeks = [

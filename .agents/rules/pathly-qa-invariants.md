@@ -23,7 +23,7 @@ Always enforce these repository invariants before editing or completing any task
 
 4. **Frontend Stack & Multi-Mode E2E**
    - Use **React 19 + TypeScript + StyleX (`@stylexjs/stylex`) + `@astryxdesign/core` / `@astryxdesign/theme-neutral`**. Never introduce Tailwind CSS, Prisma/Drizzle, Jest, or Cypress.
-   - Respect the 5 isolated Playwright projects (`desktop-demo`, `mobile-demo`, `api-contract`, `backend-ui`, `backend-ui-mobile`) and `VITE_BACKEND_MODE` boundaries; keep `@axe-core/playwright` accessibility checks clean.
+   - Respect the 3 isolated Playwright projects (`night`, `night-api`, `night-api-mobile`) and `VITE_BACKEND_MODE` boundaries; keep `@axe-core/playwright` accessibility checks clean.
 
 5. **Verification Before Completion**
    - Never claim a fix or feature is complete without running the relevant `dev.py` checks (`qa test`, `qa lint`, `ui test`, `ui build`, or `devops ci`) after the final edit and observing them pass.
