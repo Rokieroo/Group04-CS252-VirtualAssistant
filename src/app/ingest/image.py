@@ -7,7 +7,7 @@ pass, which reads PDFs, gets the photo wrapped as a one-page PDF.
 import warnings
 from io import BytesIO
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 from app.ingest.base import DocumentFormat, Extracted, InvalidDocument
 from app.ingest.ocr import ocr
@@ -34,7 +34,10 @@ class _ImageFormat(DocumentFormat):
             except (OSError, ValueError, Image.DecompressionBombError,
                     Image.DecompressionBombWarning) as exc:
                 raise InvalidDocument(type(exc).__name__) from exc
-        return image
+        try:  # a phone saves a photo as the sensor saw it and notes which way is up
+            return ImageOps.exif_transpose(image)
+        except Exception:  # noqa: BLE001 - a damaged note is no reason to refuse the photo
+            return image
 
 
 class JpegFormat(_ImageFormat):

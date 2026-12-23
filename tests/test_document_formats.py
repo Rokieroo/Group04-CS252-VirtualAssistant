@@ -292,7 +292,9 @@ def test_pdf_garbled_text_layer_falls_back_to_ocr_when_page_has_image():
 
     from app.ingest import pdf as pdf_mod
 
-    fake_page = SimpleNamespace(images=[SimpleNamespace(image=SimpleNamespace(width=100, height=100))])
+    fake_page = SimpleNamespace(
+        rotation=0, images=[SimpleNamespace(image=SimpleNamespace(width=100, height=100))]
+    )
     garbled = "Đ\x03 CƯƠNG\x12 H\x12C PH\x12N\x03"
 
     read = pdf_mod._read_page(fake_page, garbled, lambda image: "ĐỀ CƯƠNG HỌC PHẦN")
@@ -307,7 +309,9 @@ def test_pdf_garbled_text_layer_keeps_vector_text_when_ocr_is_much_shorter():
 
     from app.ingest import pdf as pdf_mod
 
-    fake_page = SimpleNamespace(images=[SimpleNamespace(image=SimpleNamespace(width=100, height=100))])
+    fake_page = SimpleNamespace(
+        rotation=0, images=[SimpleNamespace(image=SimpleNamespace(width=100, height=100))]
+    )
     vector_with_broken_symbols = (
         "ĐỀ CƯƠNG HỌC PHẦN CẤU TRÚC DỮ LIỆU VÀ GIẢI THUẬT\n"
         "Tuần 1: Mảng và danh sách liên kết \ufffd\ufffd\ufffd\ufffd\ufffd\n"

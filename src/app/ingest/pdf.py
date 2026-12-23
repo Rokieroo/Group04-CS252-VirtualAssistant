@@ -126,7 +126,8 @@ def _read_page(page, layer: str, read) -> tuple[str, bool]:
 
 
 def _pictures(page) -> list:
-    """The page's pictures, None for each that pypdf cannot decode."""
+    """The page's pictures, turned the way the page is shown; None for each that pypdf
+    cannot decode."""
     try:
         images = page.images
         count = len(images)
@@ -135,7 +136,10 @@ def _pictures(page) -> list:
     pictures = []
     for index in range(count):
         try:
-            pictures.append(images[index].image)
+            picture = images[index].image
+            if picture is not None and page.rotation % 360:
+                picture = picture.rotate(-page.rotation, expand=True)
+            pictures.append(picture)
         except Exception:  # noqa: BLE001 - and for odd image streams
             pictures.append(None)
     return pictures

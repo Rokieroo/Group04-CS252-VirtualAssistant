@@ -144,7 +144,7 @@ def test_agenda_under_questions_heading_yields_zero_exercises():
 
 def test_low_text_pdf_page_with_large_image_triggers_ocr():
     large_img = Image.new("RGB", (400, 300), "white")
-    fake_page = SimpleNamespace(images=[SimpleNamespace(image=large_img)])
+    fake_page = SimpleNamespace(rotation=0, images=[SimpleNamespace(image=large_img)])
     seen = []
 
     def fake_ocr(img):
@@ -341,7 +341,7 @@ def test_docx_text_box_is_still_read():
 
 
 def test_ocr_of_a_slide_picture_keeps_the_slide_title():
-    page = SimpleNamespace(images=[SimpleNamespace(image=Image.new("RGB", (400, 300), "white"))])
+    page = SimpleNamespace(rotation=0, images=[SimpleNamespace(image=Image.new("RGB", (400, 300), "white"))])
     code = "def push(stack, item): stack.append(item)"
     text, _ = pdf_module._read_page(page, "Chương 3: Ngăn xếp\n12", lambda img: code)
     assert text == f"Chương 3: Ngăn xếp\n{code}"

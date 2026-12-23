@@ -367,6 +367,52 @@ def test_photo_with_short_ocr_text_is_not_listed_unreadable(monkeypatch):
     )
 
 
+def _seen_by_ocr(monkeypatch):
+    """Which corner of each picture sent to OCR is black; the sheets below have it top left."""
+    seen = []
+
+    def read(image, *, timeout):
+        corners = {
+            "top left": (5, 5),
+            "top right": (image.width - 6, 5),
+            "bottom left": (5, image.height - 6),
+            "bottom right": (image.width - 6, image.height - 6),
+        }
+        seen.append([name for name, at in corners.items() if image.convert("L").getpixel(at) < 99])
+        return "Câu 1. Tính tổng 2 + 3?"
+
+    monkeypatch.setattr("app.ingest.image.ocr", lambda image: read(image, timeout=0))
+    monkeypatch.setattr("app.ingest.pictures.ocr", read)
+    return seen
+
+
+def _sheet() -> Image.Image:
+    sheet = Image.new("RGB", (900, 600), "white")
+    sheet.paste("black", (0, 0, 60, 60))
+    return sheet
+
+
+def test_a_photo_taken_sideways_is_turned_before_it_is_read(monkeypatch):
+    seen = _seen_by_ocr(monkeypatch)
+    exif, out = Image.Exif(), BytesIO()
+    exif[0x0112] = 6  # shown turned 90 degrees clockwise
+    _sheet().rotate(90, expand=True).save(out, "JPEG", exif=exif)
+    assert read_document(out.getvalue(), "image/jpeg").pages == ["Câu 1. Tính tổng 2 + 3?"]
+    assert seen == [["top left"]]
+
+
+@pytest.mark.parametrize("turn", [90, 180, 270])
+def test_a_scan_on_a_turned_pdf_page_is_read_upright(monkeypatch, turn):
+    seen = _seen_by_ocr(monkeypatch)
+    scan, out = BytesIO(), BytesIO()
+    _sheet().rotate(turn, expand=True).save(scan, "PDF")
+    writer = PdfWriter()
+    writer.add_page(PdfReader(scan).pages[0]).rotate(turn)
+    writer.write(out)
+    assert read_document(out.getvalue(), PDF).pages == ["Câu 1. Tính tổng 2 + 3?"]
+    assert seen == [["top left"]]
+
+
 def test_docx_picture_only_page_is_ocrd_and_short_ocr_is_readable(monkeypatch):
     monkeypatch.setattr(
         ocr_mod.pytesseract,
