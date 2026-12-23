@@ -7888,6 +7888,7 @@
               "$ref": "#/components/schemas/AnswerSubmitIn"
             },
             "type": "array",
+            "maxItems": 50,
             "title": "Answers"
           }
         },
@@ -13303,6 +13304,7 @@
               "$ref": "#/components/schemas/ProgramImportEdgeIn"
             },
             "type": "array",
+            "maxItems": 2000,
             "title": "Edges"
           },
           "auto_link_prereqs": {
