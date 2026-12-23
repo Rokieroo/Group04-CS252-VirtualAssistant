@@ -1,5 +1,5 @@
 {
-  "schema": "d9f57efcb6e142cb5df318e37dcd00bf53a37b0543d533b68178d4eb013be78d",
+  "schema": "c7e5541a23275628ec9318bb29708fd2bde8a430f1f20fb3f10a0c0b8428c739",
   "responses": {
     "POST /roadmap-nodes/00000000-0000-0000-0000-00010000000a/exercises/7020eda5-dd40-5119-95e9-bb5c09ca34e0/hints": {
       "exercise_id": "7020eda5-dd40-5119-95e9-bb5c09ca34e0",
@@ -1697,7 +1697,8 @@
               "confidence": 1.0,
               "method": "manual"
             }
-          ]
+          ],
+          "exercise_count": 1
         }
       ]
     },
@@ -1707,6 +1708,7 @@
       "status": "ready",
       "required": 1,
       "count": 1,
+      "total": 1,
       "exercises": [
         {
           "id": "7020eda5-dd40-5119-95e9-bb5c09ca34e0",
@@ -1804,6 +1806,7 @@
       "status": "insufficient",
       "required": 1,
       "count": 0,
+      "total": 0,
       "exercises": [],
       "sources": []
     },
@@ -1842,6 +1845,7 @@
       "status": "insufficient",
       "required": 1,
       "count": 0,
+      "total": 0,
       "exercises": [],
       "sources": []
     },
@@ -1883,7 +1887,8 @@
               "confidence": 0.3,
               "method": "auto"
             }
-          ]
+          ],
+          "exercise_count": 1
         }
       ]
     },
@@ -1893,6 +1898,7 @@
       "status": "insufficient",
       "required": 1,
       "count": 0,
+      "total": 0,
       "exercises": [],
       "sources": []
     },
@@ -1931,6 +1937,7 @@
       "status": "insufficient",
       "required": 1,
       "count": 0,
+      "total": 0,
       "exercises": [],
       "sources": []
     },
@@ -1972,7 +1979,8 @@
               "confidence": 0.3,
               "method": "auto"
             }
-          ]
+          ],
+          "exercise_count": 1
         }
       ]
     },
@@ -1982,6 +1990,7 @@
       "status": "insufficient",
       "required": 1,
       "count": 0,
+      "total": 0,
       "exercises": [],
       "sources": []
     },
@@ -2023,7 +2032,8 @@
               "confidence": 0.3,
               "method": "auto"
             }
-          ]
+          ],
+          "exercise_count": 1
         }
       ]
     },
@@ -2033,6 +2043,7 @@
       "status": "ready",
       "required": 1,
       "count": 1,
+      "total": 1,
       "exercises": [
         {
           "id": "7020eda5-dd40-5119-95e9-bb5c09ca34e0",
@@ -2092,6 +2103,7 @@
       "status": "insufficient",
       "required": 1,
       "count": 0,
+      "total": 0,
       "exercises": [],
       "sources": []
     },
@@ -2130,6 +2142,7 @@
       "status": "insufficient",
       "required": 1,
       "count": 0,
+      "total": 0,
       "exercises": [],
       "sources": []
     },
@@ -2168,6 +2181,7 @@
       "status": "ready",
       "required": 1,
       "count": 1,
+      "total": 1,
       "exercises": [
         {
           "id": "7020eda5-dd40-5119-95e9-bb5c09ca34e0",
@@ -2227,6 +2241,7 @@
       "status": "insufficient",
       "required": 1,
       "count": 0,
+      "total": 0,
       "exercises": [],
       "sources": []
     },
@@ -2268,7 +2283,8 @@
               "confidence": 0.3,
               "method": "auto"
             }
-          ]
+          ],
+          "exercise_count": 1
         }
       ]
     },
@@ -2278,6 +2294,7 @@
       "status": "insufficient",
       "required": 1,
       "count": 0,
+      "total": 0,
       "exercises": [],
       "sources": []
     },
@@ -2319,7 +2336,8 @@
               "confidence": 0.3,
               "method": "auto"
             }
-          ]
+          ],
+          "exercise_count": 1
         }
       ]
     },
@@ -2329,6 +2347,7 @@
       "status": "ready",
       "required": 1,
       "count": 1,
+      "total": 1,
       "exercises": [
         {
           "id": "7020eda5-dd40-5119-95e9-bb5c09ca34e0",

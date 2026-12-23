@@ -14,7 +14,12 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.concepts.normalize import slugify
-from app.formative import CHOICE_KINDS, grade_formative_answer
+from app.formative import (
+    CHOICE_KINDS,
+    grade_formative_answer,
+    normalize_question_level,
+)
+from app.llm import LLMClient, can_invoke_llm, is_live_client
 from app.materials import REVIEW
 from app.planner.fsrs import schedule_card_review
 from app.roadmap import (
@@ -685,6 +690,16 @@ def _recommended_resources_for_submit(
     return out
 
 
+def _load_choice_explanations(q: FormativeAssessment) -> list[str]:
+    try:
+        parsed = json.loads(q.choice_explanations_json or "[]")
+    except ValueError:
+        return []
+    if not isinstance(parsed, list):
+        return []
+    return [str(item) for item in parsed]
+
+
 def submit_stage_assessment(
     db,
     node: RoadmapNode,
@@ -693,13 +708,64 @@ def submit_stage_assessment(
     user: User,
     answers: Sequence[dict],
     now: datetime,
+    *,
+    llm: LLMClient | None = None,
 ) -> dict:
-    """Grade stage quiz, update FSRS + gating state, unlock dependents, recommend level."""
+    """Grade stage quiz, update FSRS + gating state, unlock dependents, recommend level.
+
+    Any optional live-LLM short_answer grading runs outside ``_stage_write_lock`` so no
+    database lock is held during network calls.
+    """
+    precomputed_grades: dict[tuple[str, str], bool] = {}
+    if llm is not None and can_invoke_llm(llm) and is_live_client(llm):
+        answer_map = {a["question_id"]: a for a in answers if isinstance(a, dict) and "question_id" in a}
+        short_questions = list(
+            db.scalars(
+                select(FormativeAssessment).where(
+                    FormativeAssessment.node_id == node.id,
+                    FormativeAssessment.user_id == user.id,
+                    FormativeAssessment.kind == "short_answer",
+                )
+            )
+        )
+        # Copy values before releasing the read transaction.
+        short_specs = [
+            (
+                q.id,
+                str((answer_map.get(q.id) or {}).get("answer_text") or "").strip(),
+                q.expected_answer or "",
+                q.quote or "",
+            )
+            for q in short_questions
+            if q.id in answer_map
+        ]
+        if short_specs:
+            db.rollback()
+            for qid, ans_text, exp_text, quote_text in short_specs:
+                precomputed_grades[(qid, ans_text)] = grade_formative_answer(
+                    "short_answer",
+                    answer_text=ans_text,
+                    expected_answer=exp_text,
+                    quote=quote_text,
+                    llm=llm,
+                )
     with _stage_write_lock(db, node):
-        return _submit_stage_assessment(db, node, roadmap, course, user, answers, now)
+        return _submit_stage_assessment(
+            db, node, roadmap, course, user, answers, now, precomputed_grades=precomputed_grades
+        )
 
 
-def _submit_stage_assessment(db, node, roadmap, course, user, answers, now) -> dict:
+def _submit_stage_assessment(
+    db,
+    node,
+    roadmap,
+    course,
+    user,
+    answers,
+    now,
+    *,
+    precomputed_grades: dict[tuple[str, str], bool] | None = None,
+) -> dict:
     nodes = list(
         db.scalars(select(RoadmapNode).where(RoadmapNode.roadmap_id == roadmap.id))
     )
@@ -743,6 +809,8 @@ def _submit_stage_assessment(db, node, roadmap, course, user, answers, now) -> d
     for q in questions:
         submitted = answer_map.get(q.id)
         q_kind = q.kind or "multiple_choice"
+        q_level = normalize_question_level(q.level)
+        choice_explanations = _load_choice_explanations(q)
         if q_kind in CHOICE_KINDS:
             raw_selected = submitted.get("selected_index") if submitted else None
             selected = int(raw_selected) if raw_selected is not None else -1
@@ -754,12 +822,14 @@ def _submit_stage_assessment(db, node, roadmap, course, user, answers, now) -> d
             )
             result_row = {
                 "question_id": q.id,
+                "level": q_level,
                 "correct": is_correct,
                 "selected_index": selected,
                 "correct_index": q.correct_index,
                 "answer_text": None,
                 "expected_answer": None,
                 "explanation": q.explanation,
+                "choice_explanations": choice_explanations,
                 "source_ref": q.source_ref,
                 "source_page": q.source_page,
                 "quote": q.quote,
@@ -767,20 +837,25 @@ def _submit_stage_assessment(db, node, roadmap, course, user, answers, now) -> d
         else:
             raw_text = submitted.get("answer_text") if submitted else None
             ans_text = str(raw_text).strip() if raw_text is not None else ""
-            is_correct = grade_formative_answer(
-                q_kind,
-                answer_text=ans_text,
-                expected_answer=q.expected_answer,
-                quote=q.quote,
-            )
+            if precomputed_grades is not None and (q.id, ans_text) in precomputed_grades:
+                is_correct = precomputed_grades[(q.id, ans_text)]
+            else:
+                is_correct = grade_formative_answer(
+                    q_kind,
+                    answer_text=ans_text,
+                    expected_answer=q.expected_answer,
+                    quote=q.quote,
+                )
             result_row = {
                 "question_id": q.id,
+                "level": q_level,
                 "correct": is_correct,
                 "selected_index": None,
                 "correct_index": None,
                 "answer_text": ans_text,
                 "expected_answer": q.expected_answer,
                 "explanation": q.explanation,
+                "choice_explanations": [],
                 "source_ref": q.source_ref,
                 "source_page": q.source_page,
                 "quote": q.quote,

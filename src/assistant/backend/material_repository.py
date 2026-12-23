@@ -19,13 +19,13 @@ from datetime import datetime
 
 from sqlalchemy import delete, select
 
-from app.catalog.exercises import store_private
+from app.catalog.exercises import extract_document, store_private
 from app.catalog.taxonomy import ensure_taxonomy, tag_resource
 from app.llm import can_invoke_llm, get_client
 from app.llm.embeddings import get_embedding_encoder
 from app.materials import REVIEW, Node, count_bilingual_hits, map_pages
 
-from .catalog_models import NodeMaterial, SourceSubject
+from .catalog_models import Exercise, NodeMaterial, SourceSubject
 from .jobs import enqueue, handler
 from .models import Course, Job, Roadmap, RoadmapNode, Source
 
@@ -208,7 +208,7 @@ def node_materials(
         status = "attached" if confidence >= REVIEW else "suggested"
         group = files.setdefault(
             (source.file_name, status),
-            {"file_name": source.file_name, "status": status, "pages": []},
+            {"file_name": source.file_name, "status": status, "pages": [], "exercise_count": 0},
         )
         group["pages"].append(
             {
@@ -218,6 +218,42 @@ def node_materials(
                 "method": method,
             }
         )
+    if files:
+        all_source_ids = [page["source_id"] for g in files.values() for page in g["pages"]]
+        stored_counts: dict[str, int] = defaultdict(int)
+        for src_id in db.scalars(
+            select(Exercise.source_id).where(
+                Exercise.source_id.in_(all_source_ids),
+                Exercise.origin == "user_material",
+                Exercise.verification_status == "verified",
+            )
+        ):
+            if src_id is not None:
+                stored_counts[src_id] += 1
+        effective_course_id = course_id or db.scalar(
+            select(Roadmap.course_id).where(Roadmap.id == node.roadmap_id)
+        )
+        extracted_cache: dict[str, dict[int, int]] = {}
+        for (file_name, _status), group in files.items():
+            count = sum(stored_counts.get(p["source_id"], 0) for p in group["pages"])
+            if count == 0 and effective_course_id:
+                if file_name not in extracted_cache:
+                    file_pages = list(
+                        db.execute(
+                            select(Source.page, Source.text)
+                            .where(Source.course_id == effective_course_id, Source.file_name == file_name)
+                            .order_by(Source.page)
+                        ).all()
+                    )
+                    by_page: dict[int, int] = defaultdict(int)
+                    for item in extract_document([row.text or "" for row in file_pages]):
+                        idx = item["page"] - 1
+                        if 0 <= idx < len(file_pages):
+                            by_page[file_pages[idx].page] += 1
+                    extracted_cache[file_name] = by_page
+                page_map = extracted_cache[file_name]
+                count = sum(page_map.get(p["page"], 0) for p in group["pages"])
+            group["exercise_count"] = count
     return list(files.values())
 
 
