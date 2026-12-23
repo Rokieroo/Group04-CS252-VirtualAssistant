@@ -381,9 +381,12 @@ def _apply_course_info(
     else:
         info.syllabus_id = syllabus.id
 
+    # A title longer than a course name may be is a misread line: ignore it, new or stored.
+    stored_title = info.title if len(info.title or "") <= MAX_TITLE_CHARS else ""
+    new_title = ci.title if len(ci.title) <= MAX_TITLE_CHARS else ""
     if preserve:
         info.code = info.code or ci.code
-        info.title = info.title or ci.title or (course.title if course else "")
+        info.title = stored_title or new_title or (course.title if course else "")
         info.credits = info.credits if info.credits is not None else ci.credits
         info.language = info.language or ci.language or (course.language if course else "vi")
         info.term_start = info.term_start or ci.term_start
@@ -400,12 +403,12 @@ def _apply_course_info(
             setattr(info, field, value)
     if "description" in ci.present_fields or ci.description:
         info.description = ci.description
-    if ci.title:
-        info.title = ci.title
-    elif "title" in ci.present_fields:
+    if new_title:
+        info.title = new_title
+    elif not ci.title and "title" in ci.present_fields:
         info.title = course.title if course else ""
     else:
-        info.title = info.title or (course.title if course else "")
+        info.title = stored_title or (course.title if course else "")
     if ci.language:
         info.language = ci.language
     elif "language" in ci.present_fields:
