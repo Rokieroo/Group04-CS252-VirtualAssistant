@@ -594,11 +594,10 @@ def get_or_create_stage_assessment(
         and not _graded_prompts(db, existing, node_id, user_id)
     ):
         return _cached_payload(node_id, title, existing, llm)
-    if before_generate is not None:
-        before_generate()
     # Release the connection before waiting: requests queued on the lock must not hold
     # pool connections the generating request needs to store its set.
     db.rollback()
+    charged = False
     with _generation_lock(user_id, node_id):
         for attempt in range(_GENERATION_ATTEMPTS):
             # Another request may have replaced the set while this one waited.
@@ -611,6 +610,9 @@ def get_or_create_stage_assessment(
                 and _cached_set_is_valid(db, existing, course_id, node_id, title)
             ):
                 return _cached_payload(node_id, title, existing, llm)
+            if not charged and before_generate is not None:
+                before_generate()
+                charged = True
             stale_ids = [row.id for row in existing]
             passages = _node_passages(db, node_id, title, course_id)
             avoid_prompts = [*seen, *_practice_seen_prompts(db, user_id, node_id)]

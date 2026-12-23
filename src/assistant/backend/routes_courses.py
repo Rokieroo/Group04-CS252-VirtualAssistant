@@ -386,23 +386,23 @@ def propose_concepts(
     previous = [decode_concept(row) for row in db.execute(text(
                     "SELECT slug, title, summary, source_pages, source_refs FROM concepts "
                     "WHERE course_id = :course_id"), {"course_id": course_id}).mappings()]
-    for name, (pages, notes) in decks.items():
-        # Each deck revises only what it cites; other decks' concepts stay known by name.
-        deck_previous = [{**c, "source_pages": pages_in(c, name)} for c in previous]
-        failed: list[list[int]] = []
-        with track_llm_usage(db, "concepts_propose", now):
+    with track_llm_usage(db, "concepts_propose", now):
+        for name, (pages, notes) in decks.items():
+            # Each deck revises only what it cites; other decks' concepts stay known by name.
+            deck_previous = [{**c, "source_pages": pages_in(c, name)} for c in previous]
+            failed: list[list[int]] = []
             concepts = extract_concepts(llm, pages, notes, deck_previous, failed)
-        # A syllabus or agenda legitimately holds no concept and must not stop the other
-        # files; an empty result after a failed LLM call (quota, network, bad JSON) is
-        # reported rather than shown as an empty deck.
-        if not concepts and failed:
-            raise HTTPException(503, "concepts_unavailable")
-        save_concepts(db, course_id, concepts, name)
-    try:
-        db.commit()
-    except IntegrityError:  # a concurrent proposal inserted the same slug
-        db.rollback()
-        raise HTTPException(409, "proposal_in_progress") from None
+            # A syllabus or agenda legitimately holds no concept and must not stop the other
+            # files; an empty result after a failed LLM call (quota, network, bad JSON) is
+            # reported rather than shown as an empty deck.
+            if not concepts and failed:
+                raise HTTPException(503, "concepts_unavailable")
+            save_concepts(db, course_id, concepts, name)
+        try:
+            db.commit()
+        except IntegrityError:  # a concurrent proposal inserted the same slug
+            db.rollback()
+            raise HTTPException(409, "proposal_in_progress") from None
     rows = db.execute(text(
         "SELECT id, slug, title, summary, bloom_level, source_pages, confirmed FROM concepts "
         "WHERE course_id = :course_id"), {"course_id": course_id}).mappings()

@@ -312,6 +312,10 @@ def generate_roadmap(
     if not key:
         raise HTTPException(422, "Idempotency-Key must not be blank")
     course = owned_course(db, course_id, user.id)
+    # Return an existing idempotent roadmap without consuming quota (#625).
+    existing = _keyed_roadmap(db, user.id, key)
+    if existing is not None:
+        return _replay_generated(db, existing, course_id, response)
     # Check before taking the PostgreSQL advisory lock because enforce_rate_limit commits (#625).
     if can_invoke_llm(llm):
         enforce_rate_limit(
