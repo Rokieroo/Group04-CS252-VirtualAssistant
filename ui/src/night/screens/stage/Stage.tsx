@@ -292,6 +292,7 @@ function StageView({
             {opened.has("practice") && (
               <Practice
                 nodeId={node.id}
+                milestone={node.type === "milestone"}
                 locked={locked}
                 startCheck={checkStart}
                 onResult={onResult}

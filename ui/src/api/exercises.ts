@@ -1,4 +1,5 @@
 import { call } from "./backend";
+import type { ReviewSubmitResult } from "./reviews";
 
 export type ExerciseCitation = {
   source_id: string | null;
@@ -71,6 +72,13 @@ export function reviewExercise(
   );
 }
 
+const rate = <T>(path: string, rating: number) =>
+  call<T>(`${path}/reviews`, { method: "POST", body: JSON.stringify({ rating }) });
+
+/** Rate a practice card quoted from the learner's own file; it comes back in Review when due (#633). */
+export const rateExercise = (nodeId: string, exerciseId: string, rating: number) =>
+  rate<ReviewSubmitResult>(`${node(nodeId)}/exercises/${encodeURIComponent(exerciseId)}`, rating);
+
 /** The learner's own 1-4 confidence after doing a pointer's exercises (#227). */
 export type PointerRating = 1 | 2 | 3 | 4;
 
@@ -99,3 +107,7 @@ export async function fetchExercisePointers(
     )
   ).pointers;
 }
+
+/** Mark a pointer's exercises done, with how well they went; returns the pointer with its next date. */
+export const ratePointer = (nodeId: string, pointerId: string, rating: PointerRating) =>
+  rate<ExercisePointer>(`${node(nodeId)}/exercise-pointers/${encodeURIComponent(pointerId)}`, rating);

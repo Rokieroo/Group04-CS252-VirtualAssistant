@@ -1,5 +1,6 @@
 import { BackendError, errorMessage } from "../../../api/backend";
 import { ApiError } from "../../../api/courses";
+import type { ExerciseCitation } from "../../../api/exercises";
 import { pageRanges } from "../../../api/materials";
 import { ERRORS } from "../../../concepts";
 import { useApp } from "../../data/AppData";
@@ -111,20 +112,28 @@ const EN = {
   aiPracticeLimit: "You have created a lot of practice just now. Try again later.",
   aiRight: "Correct.",
   aiWrong: (a: string) => `Not quite. Answer: ${a}`,
+  aiAnswer: (a: string) => `Answer: ${a}`,
   checkLine: "Questions are written by AI for this stage. Each one cites the page it is based on.",
-  startPractice: "Start practice",
+  startCheck: "Start the stage check",
   noExercises: "No cited exercises for this stage yet",
   noExercisesSub: "Add a past exam or problem set in My files and its exercises show up here.",
   readInstead: "Study from these sources meanwhile",
   hint: "Hint",
-  hintOf: (n: number) => `Hint ${n} of 3`,
-  solution: "Show the source’s solution",
+  hintOf: (n: number, of: number) => `Hint ${n} of ${of}`,
+  dontKnow: "I don’t know",
+  sourceAnswer: "The source’s answer",
+  noAnswerPrinted: "The source prints no answer here. Check yours on the page:",
+  answerAtSource: "This source’s license does not let us copy its text. Check your answer on its page:",
+  linkedExercise: (where: string) => `${where} Do this exercise on its own page.`,
+  milestoneNote: "These are test questions, so they are not flashcards and their solutions stay hidden.",
   yourAnswer: "Your answer",
   submitAnswer: "Submit answer",
   answerSaved: "Answer saved. This exercise has no automatic key.",
   answerCorrect: "Correct.",
   answerWrong: "Not correct yet.",
   pointers: "Exercises in your textbooks",
+  ratePointer: "Done? Rate how it went",
+  pointerDue: (date: string) => `Rated. Due again ${date}`,
   pastChecks: "Your stage checks",
   checkPassedTag: "Passed",
   checkNotPassedTag: "Not yet",
@@ -190,9 +199,22 @@ const EN = {
   reviewCrumb: (n: number) => `Review · ${n} due`,
   cardOf: (i: number, n: number) => `Card ${i} of ${n}`,
   endSession: "End session",
+  answerSide: "Answer",
+  deckProgress: "Cards finished",
+  cardAgain: (left: number) => `Once more · ${left} left`,
+  reviewedNote: (left: number) => `Rated. ${left} card${left === 1 ? "" : "s"} left.`,
+  againNote: (left: number) => `This card comes back before the end. ${left} card${left === 1 ? "" : "s"} left.`,
+  deckDone: "Deck finished",
+  deckSummary: (n: number) => `You went through ${n} card${n === 1 ? "" : "s"}. How you rated ${n === 1 ? "it" : "them"} the first time:`,
+  deckScheduled: "The ones from your own files come back in Review when they are due.",
+  deckRestart: "Go through them again",
+  deckOffline: "Answers and ratings can’t be saved until you’re back online. This card stays here, so you won’t lose your place.",
+  sessionOnly: "This rating only counts in this session.",
+  saveFailed: "Could not save. Try again.",
   reveal: "Show answer",
   revealHint: "Space",
   compare: "Compare with your source",
+  rateGroup: "How well did you know it?",
   rate: { again: "Again", hard: "Hard", good: "Good", easy: "Easy" },
   rateSub: { again: "see it soon", hard: "a bit sooner", good: "on schedule", easy: "push it later" },
   doneTitle: "That’s everything due today",
@@ -311,20 +333,28 @@ const VI: StageLabels = {
   aiPracticeLimit: "Bạn vừa tạo khá nhiều bài luyện. Hãy thử lại sau.",
   aiRight: "Đúng rồi.",
   aiWrong: (a: string) => `Chưa đúng. Đáp án: ${a}`,
+  aiAnswer: (a) => `Đáp án: ${a}`,
   checkLine: "Các câu hỏi do AI tạo cho chặng học này. Mỗi câu đều trích dẫn trang tài liệu làm căn cứ.",
-  startPractice: "Bắt đầu luyện tập",
+  startCheck: "Làm bài kiểm tra chặng",
   noExercises: "Chặng này chưa có bài tập có trích dẫn",
   noExercisesSub: "Thêm đề cũ hoặc bài tập ở tab Tệp của tôi để có bài luyện ở đây.",
   readInstead: "Trong lúc đó, hãy học từ các nguồn này",
   hint: "Gợi ý",
-  hintOf: (n) => `Gợi ý ${n}/3`,
-  solution: "Xem lời giải của nguồn",
+  hintOf: (n, of) => `Gợi ý ${n}/${of}`,
+  dontKnow: "Tôi không biết",
+  sourceAnswer: "Đáp án của nguồn",
+  noAnswerPrinted: "Nguồn không in đáp án cho câu này. Hãy đối chiếu trên trang:",
+  answerAtSource: "Giấy phép của nguồn này không cho chép nội dung. Hãy đối chiếu trên trang gốc:",
+  linkedExercise: (where) => `${where} Hãy làm bài này trên trang gốc.`,
+  milestoneNote: "Đây là câu hỏi kiểm tra nên không nằm trong bộ thẻ và lời giải được giữ kín.",
   yourAnswer: "Câu trả lời của bạn",
   submitAnswer: "Gửi câu trả lời",
   answerSaved: "Đã lưu câu trả lời. Bài này không có đáp án tự chấm.",
   answerCorrect: "Chính xác.",
   answerWrong: "Chưa đúng.",
   pointers: "Bài tập trong sách",
+  ratePointer: "Làm xong rồi? Đánh giá mức độ",
+  pointerDue: (date) => `Đã đánh giá. Ôn lại ${date}`,
   pastChecks: "Các lần kiểm tra của bạn",
   checkPassedTag: "Đạt",
   checkNotPassedTag: "Chưa đạt",
@@ -393,8 +423,21 @@ const VI: StageLabels = {
   reviewCrumb: (n) => `Ôn tập · ${n} thẻ`,
   cardOf: (i, n) => `Thẻ ${i}/${n}`,
   endSession: "Kết thúc",
+  answerSide: "Đáp án",
+  deckProgress: "Số thẻ đã xong",
+  cardAgain: (left) => `Làm lại · còn ${left}`,
+  reviewedNote: (left) => `Đã đánh giá. Còn ${left} thẻ.`,
+  againNote: (left) => `Thẻ này sẽ quay lại trước khi hết bộ. Còn ${left} thẻ.`,
+  deckDone: "Đã xong bộ thẻ",
+  deckSummary: (n) => `Bạn đã đi qua ${n} thẻ. Đánh giá ở lần đầu:`,
+  deckScheduled: "Các câu từ tệp của bạn sẽ quay lại ở phần Ôn tập khi đến hạn.",
+  deckRestart: "Làm lại bộ thẻ",
+  deckOffline: "Khi chưa có mạng, câu trả lời và đánh giá chưa lưu được. Thẻ này vẫn ở đây nên bạn không mất chỗ đang học.",
+  sessionOnly: "Đánh giá này chỉ dùng trong lần luyện này.",
+  saveFailed: "Chưa lưu được. Hãy thử lại.",
   reveal: "Xem đáp án",
   compare: "Đối chiếu với nguồn",
+  rateGroup: "Bạn nhớ câu này đến mức nào?",
   rate: { again: "Lại", hard: "Khó", good: "Tốt", easy: "Dễ" },
   rateSub: { again: "gặp lại sớm", hard: "sớm hơn chút", good: "đúng lịch", easy: "để sau" },
   doneTitle: "Hôm nay đã ôn xong",
@@ -414,6 +457,14 @@ export const stageLabels = (vi: boolean): StageLabels => (vi ? VI : EN);
 
 export function useLabels(): StageLabels {
   return stageLabels(useApp().vi);
+}
+
+export function citeLabel(c: ExerciseCitation | { title?: string | null; page?: number | null }): string {
+  const title = c.title?.trim() || "";
+  const page = c.page ? `p.${c.page}` : null;
+  // A stage-check ref may already end with "p.3" or "(p.3)": don't name the page twice.
+  const hasPage = Boolean(page && title && new RegExp(`(?:^|[\\s·(])p\\.?\\s*${c.page}\\)?$`, "i").test(title));
+  return [title, page && !hasPage ? page : null].filter(Boolean).join(" · ");
 }
 
 const isCode = (s: string) => /^[a-z0-9_]+$/i.test(s);
