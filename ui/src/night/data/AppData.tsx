@@ -332,6 +332,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   // Only the latest load may write: a slow reply for the previous course (after a course switch)
   // or an older reload must not overwrite the current one.
   const roadmapRun = useRef(0);
+  const [roadmapCourse, setRoadmapCourse] = useState<string | null>(null);
   // The course a reload belongs to must still be the selected one: a screen holding an older
   // reloadRoadmap (bound to the previous course) must neither publish that course's roadmap
   // under the new selection nor cancel the new course's load.
@@ -389,12 +390,13 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // A new course: drop the previous course's roadmap and graph right away, so no screen (or
     // the background graph) shows them under the new course while it loads.
+    setRoadmapCourse(courseKey);
     setRoadmap(undefined);
     graphFor.current = null;
     setGraph(null);
     setRoadmapError(null);
     void reloadRoadmap();
-  }, [reloadRoadmap]);
+  }, [courseKey, reloadRoadmap]);
 
   const value = useMemo<AppData>(
     () => ({
@@ -419,13 +421,14 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       reloadCourses,
       course,
       setCourseId,
-      roadmap,
-      graph,
+      // Before the course-change effect runs, the previous map (even null) is stale.
+      roadmap: roadmapCourse === courseKey ? roadmap : undefined,
+      graph: roadmapCourse === courseKey ? graph : null,
       reloadRoadmap,
       reloadRoadmapIfSelected,
       roadmapError,
     }),
-    [mode, token, gen, liveSession, setToken, signOut, sessionExpired, returnTo, returnOwner, user, userError, reloadUser, courses, coursesError, reloadCourses, course, setCourseId, roadmap, graph, reloadRoadmap, reloadRoadmapIfSelected, roadmapError],
+    [mode, token, gen, liveSession, setToken, signOut, sessionExpired, returnTo, returnOwner, user, userError, reloadUser, courses, coursesError, reloadCourses, course, setCourseId, courseKey, roadmapCourse, roadmap, graph, reloadRoadmap, reloadRoadmapIfSelected, roadmapError],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

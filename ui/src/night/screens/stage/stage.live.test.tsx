@@ -92,6 +92,12 @@ it("shows a loading state while the course is looked up, and drops the answer on
   expect(selected()).toBe("c0");
 });
 
+it("does not look through other courses for a stage of the selected one (#681)", async () => {
+  const { asked } = openFromOtherCourse(undefined, { course: "c1" });
+  expect(await screen.findByRole("heading", { level: 1, name: "Merge sort" })).toBeTruthy();
+  expect(asked["/courses/c0/roadmaps"]).toBeUndefined();
+});
+
 it("keeps the message for a stage of none of the learner's courses (#681)", async () => {
   openFromOtherCourse(undefined, { arg: "gone" });
   expect(await screen.findByText(NOT_FOUND)).toBeTruthy();
