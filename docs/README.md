@@ -6,6 +6,7 @@ Thư mục tài liệu của dự án: kế hoạch, đặc tả, tiến độ t
 |---|---|
 | [APP_SPECIFICATION.md](APP_SPECIFICATION.md) | Đặc tả chi tiết |
 | [UI_DESIGN_GUIDE.md](UI_DESIGN_GUIDE.md) | Hướng dẫn thiết kế giao diện |
+| [SYSTEM_AUDIT_REPORT.md](SYSTEM_AUDIT_REPORT.md) | Báo cáo kiểm định toàn hệ thống (UI/UX, DB, Security, AI, Latency, Bugs & Đề xuất) |
 | [roadmap/](roadmap/) | `PLAN.md` (kế hoạch 6 tuần) |
 | [progress/](progress/) | Nhiệm vụ và kết quả theo phase |
 | [handoff-and-review/](handoff-and-review/) | Tài liệu bàn giao và rà soát |
