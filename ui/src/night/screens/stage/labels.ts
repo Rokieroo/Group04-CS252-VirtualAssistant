@@ -1,5 +1,6 @@
 import { BackendError, errorMessage } from "../../../api/backend";
 import { ApiError } from "../../../api/courses";
+import { pageRanges } from "../../../api/materials";
 import { ERRORS } from "../../../concepts";
 import { useApp } from "../../data/AppData";
 
@@ -85,6 +86,27 @@ const EN = {
   aiPracticeMore: "New set",
   aiPracticeBusy: "Writing questions…",
   aiPracticeNone: "No questions could be written for this stage. Add slides, notes or book pages in My files and try again.",
+  // Keyed by the server's fallback_reason codes (src/app/llm/telemetry.py, formative/generator.py).
+  aiPracticeReasons: {
+    insufficient_sources: "Not enough readable text matched this stage yet. Attach slides, notes, or readable pages in My files and try again.",
+    not_configured: "The AI writer is not configured on this server right now. You can still study from your files and cited exercises.",
+    provider_rate_limit: "The AI has too many requests or has used up today's quota. Wait a few minutes and try again, or use the exercises from your files.",
+    provider_timeout: "The AI took too long to respond. Try again in a moment.",
+    provider_unavailable: "The AI service is not answering right now. Try again shortly.",
+    ungrounded_llm_output: "The drafted questions could not be verified against your source quotes. Add clearer text pages for this stage and try again.",
+    invalid_json: "The AI response could not be parsed cleanly. Please try again.",
+    invalid_schema: "The AI response was missing required citation fields. Please try again.",
+  } as Record<string, string>,
+  suggestedExercises: (n: number, file: string) =>
+    `${n} exercise${n === 1 ? "" : "s"} found in ${file}, attach?`,
+  loadMoreExercises: (shown: number, total: number) =>
+    `Show more exercises (${shown} of ${total})`,
+  removeQuote: "Remove wrong quote",
+  restoreQuote: "Restore",
+  removedQuotesHeading: (n: number) => `Removed quotes (${n})`,
+  quoteRemovedToast: "Removed from practice. You can restore it below.",
+  quoteRestoredToast: "Quote restored to practice.",
+  quoteUpdateFailed: "Could not update this exercise quote.",
   aiPracticeFailed: "Could not create questions. Try again in a few minutes.",
   aiPracticeLimit: "You have created a lot of practice just now. Try again later.",
   aiRight: "Correct.",
@@ -109,6 +131,10 @@ const EN = {
   // check
   check: "Stage check",
   qKinds: { multiple_choice: "Multiple Choice", true_false: "True / False", fill_blank: "Fill in the Blank", short_answer: "Written Answer" } as Record<string, string>,
+  qLevels: { recall: "Recall", apply: "Apply", analyze: "Analyze" } as Record<string, string>,
+  basicCheckTitle: "Basic check (offline).",
+  basicCheckSub: "AI is unavailable right now, so these questions are simpler direct checks from your materials.",
+  whyChoiceWrong: "Why your choice is wrong:",
   tf: (c: string) => c,
   blankLabel: "Fill in the blank",
   writtenLabel: "Your answer",
@@ -146,6 +172,8 @@ const EN = {
       ? `Saved ${names}, but their text could not be read, so they will not be used for questions.`
       : `Saved ${names}, but its text could not be read, so it will not be used for questions.`,
   unreadableTag: "text not readable",
+  unreadablePagesSaved: (files: string) => `Saved, but these pages have no readable text and will not be used for questions: ${files}.`,
+  unreadablePagesDetail: (name: string, pages: string) => `${name} (p.${pages})`,
   // The upload error sentences the rest of the app shows (concepts.ts), plus a lost connection.
   uploadErrors: { ...ERRORS, unreachable: "Cannot reach Pathly. Check your connection and try again." } as Record<string, string>,
   uploadFailed: (name: string) => `Could not upload ${name}.`,
@@ -258,6 +286,26 @@ const VI: StageLabels = {
   aiPracticeMore: "Tạo bộ mới",
   aiPracticeBusy: "Đang viết câu hỏi…",
   aiPracticeNone: "Chưa viết được câu nào cho chặng này. Hãy thêm slide, ghi chú hoặc trang sách ở mục Tệp của tôi rồi thử lại.",
+  aiPracticeReasons: {
+    insufficient_sources: "Chưa đủ văn bản đọc được khớp với chặng này. Hãy gắn slide, ghi chú hoặc trang có chữ rõ ở mục Tệp của tôi rồi thử lại.",
+    not_configured: "Tính năng tạo câu hỏi bằng AI chưa được cấu hình trên máy chủ. Bạn vẫn có thể học từ tệp và bài tập có trích dẫn.",
+    provider_rate_limit: "AI đang có quá nhiều yêu cầu hoặc đã hết hạn mức hôm nay. Hãy chờ vài phút rồi thử lại, hoặc làm bài tập từ tệp của bạn.",
+    provider_timeout: "AI phản hồi quá lâu. Hãy thử lại sau ít phút.",
+    provider_unavailable: "Dịch vụ AI hiện không phản hồi. Hãy thử lại sau.",
+    ungrounded_llm_output: "Các câu hỏi vừa tạo chưa đối chiếu được với trích dẫn nguồn. Hãy thêm trang tài liệu rõ ràng hơn rồi thử lại.",
+    invalid_json: "Không đọc được phản hồi từ AI. Vui lòng thử lại.",
+    invalid_schema: "Phản hồi AI thiếu thông tin trích dẫn bắt buộc. Vui lòng thử lại.",
+  },
+  suggestedExercises: (n, file) =>
+    `Tìm thấy ${n} bài tập trong ${file}, gắn vào chặng này?`,
+  loadMoreExercises: (shown, total) =>
+    `Xem thêm bài tập (${shown}/${total})`,
+  removeQuote: "Gỡ trích dẫn sai",
+  restoreQuote: "Khôi phục",
+  removedQuotesHeading: (n) => `Trích dẫn đã gỡ (${n})`,
+  quoteRemovedToast: "Đã gỡ khỏi phần luyện tập. Bạn có thể khôi phục ở bên dưới.",
+  quoteRestoredToast: "Đã khôi phục trích dẫn vào phần luyện tập.",
+  quoteUpdateFailed: "Không thể cập nhật trích dẫn bài tập.",
   aiPracticeFailed: "Chưa tạo được câu hỏi. Thử lại sau ít phút.",
   aiPracticeLimit: "Bạn vừa tạo khá nhiều bài luyện. Hãy thử lại sau.",
   aiRight: "Đúng rồi.",
@@ -281,6 +329,10 @@ const VI: StageLabels = {
   checkNotPassedTag: "Chưa đạt",
   check: "Kiểm tra chặng",
   qKinds: { multiple_choice: "Trắc nghiệm", true_false: "Đúng / Sai", fill_blank: "Điền vào chỗ trống", short_answer: "Tự luận ngắn" },
+  qLevels: { recall: "Ghi nhớ", apply: "Vận dụng", analyze: "Phân tích" },
+  basicCheckTitle: "Kiểm tra cơ bản (ngoại tuyến).",
+  basicCheckSub: "AI hiện không khả dụng, nên các câu hỏi này ở mức kiểm tra trực tiếp cơ bản từ tài liệu của bạn.",
+  whyChoiceWrong: "Vì sao lựa chọn của bạn chưa đúng:",
   tf: (c) => (/^true$/i.test(c) ? "Đúng" : /^false$/i.test(c) ? "Sai" : c),
   blankLabel: "Điền vào chỗ trống",
   writtenLabel: "Câu trả lời của bạn",
@@ -314,6 +366,8 @@ const VI: StageLabels = {
   added: (n) => `Đã thêm ${n} tệp vào chặng này.`,
   unreadableSaved: (names) => `Đã lưu ${names}, nhưng không đọc được chữ nên sẽ không dùng để tạo câu hỏi.`,
   unreadableTag: "không đọc được chữ",
+  unreadablePagesSaved: (files) => `Đã lưu, nhưng các trang sau không có chữ đọc được nên sẽ không dùng để tạo câu hỏi: ${files}.`,
+  unreadablePagesDetail: (name, pages) => `${name} (tr.${pages})`,
   uploadErrors: {
     not_pdf: VI_UNSUPPORTED,
     unsupported_type: VI_UNSUPPORTED,
@@ -360,6 +414,40 @@ export function useLabels(): StageLabels {
 }
 
 const isCode = (s: string) => /^[a-z0-9_]+$/i.test(s);
+
+export function noQuestionsReason(
+  reason: string | null | undefined,
+  L: StageLabels,
+  isAiDraft = false,
+): string {
+  if (reason && L.aiPracticeReasons[reason]) {
+    if (reason === "insufficient_sources" && isAiDraft) return L.noQuestionsAi;
+    return L.aiPracticeReasons[reason];
+  }
+  return isAiDraft ? L.noQuestionsAi : L.aiPracticeNone;
+}
+
+type UploadWarning = { pages?: number; warning?: string | null; unreadable_pages?: number[] };
+
+/** The pages of an upload without readable text: [] when that is the whole file, null when there are none. */
+export function unreadablePages(up: UploadWarning): number[] | null {
+  const bad = up.unreadable_pages ?? [];
+  if (!up.warning && !bad.length) return null;
+  return bad.length < (up.pages ?? Infinity) ? bad : [];
+}
+
+/** What to tell the learner about saved files with unreadable pages (file name -> {@link unreadablePages}). */
+export function unreadableNote(files: Record<string, number[]>, L: StageLabels): string {
+  const entries = Object.entries(files);
+  const whole = entries.filter(([, pages]) => !pages.length).map(([name]) => name);
+  const partly = entries.filter(([, pages]) => pages.length).map(([name, pages]) => L.unreadablePagesDetail(name, pageRanges(pages)));
+  return [
+    whole.length && L.unreadableSaved(whole.join(", "), whole.length > 1),
+    partly.length && L.unreadablePagesSaved(partly.join(", ")),
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
 
 /** Map upload errors to human sentences in the active language, never exposing a raw code. */
 export function formatUploadError(e: unknown, fileName: string, L: StageLabels): string {

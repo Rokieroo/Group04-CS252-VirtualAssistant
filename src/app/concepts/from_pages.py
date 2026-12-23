@@ -18,6 +18,7 @@ from uuid import uuid4
 
 from app.llm import LLMClient, RetryableError
 from app.llm.blocks import BLOCKS
+from app.llm.usage import metered_worker
 
 from .normalize import merge, normalize, slugify, source_refs
 
@@ -161,7 +162,7 @@ def extract_concepts(llm: LLMClient, pages: list[str], visuals: list[str] | None
             known = "\n".join(f"- {c['slug']}: {c['title']}"
                               for c in merge(found, previous)) or "(none yet)"
             batch = readable[start:start + PARALLEL]
-            for concepts in pool.map(read_window, batch, [known] * len(batch)):
+            for concepts in pool.map(metered_worker(read_window), batch, [known] * len(batch)):
                 found = merge(concepts, found)  # in page order, so merging is deterministic
     if len(found) > MAX_CONCEPTS:
         found = consolidate(llm, found)

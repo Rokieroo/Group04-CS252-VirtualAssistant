@@ -9,6 +9,7 @@ from app.ingest.base import (
     InvalidFileName,
     UnsupportedType,
     sanitize_file_name,
+    unreadable_page_numbers,
 )
 from app.ingest.image import JpegFormat, PngFormat
 from app.ingest.pdf import InvalidPdf, PdfFormat, looks_scanned
@@ -42,6 +43,7 @@ __all__ = [
     "extract_pages",
     "looks_scanned",
     "sanitize_file_name",
+    "unreadable_page_numbers",
 ]
 
 

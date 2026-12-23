@@ -19,14 +19,15 @@ from datetime import datetime
 
 from sqlalchemy import delete, select
 
-from app.catalog.exercises import store_private
+from app.catalog.exercises import extract_document, store_private
 from app.catalog.taxonomy import ensure_taxonomy, tag_resource
 from app.llm import can_invoke_llm, get_client
 from app.llm.embeddings import get_embedding_encoder
 from app.materials import REVIEW, Node, count_bilingual_hits, map_pages
 
-from .catalog_models import NodeMaterial, SourceSubject
+from .catalog_models import Exercise, NodeMaterial, SourceSubject
 from .jobs import enqueue, handler
+from .llm_usage import track_llm_usage
 from .models import Course, Job, Roadmap, RoadmapNode, Source
 
 MAP_JOB = "map_materials"
@@ -132,14 +133,16 @@ def map_materials(db, payload: dict, now: datetime) -> dict:
     raw_llm, embedding = get_client(), get_embedding_encoder()
     llm = raw_llm if can_invoke_llm(raw_llm) else None
     counts = {"status": "done", "files": len(files), "attached": 0, "suggested": 0}
-    for file_name, sources in files.items():
-        # Vision notes carry what the text layer misses (diagrams, photos).
-        pages = [f"{s.text}\n{s.visual_notes or ''}" for s in sources]
-        matches = map_pages(pages, nodes, embedding=embedding, llm=llm)
-        tag_pages(db, sources, llm=llm)
-        for match in _save(db, sources, matches):
-            counts["attached" if match.confidence >= REVIEW else "suggested"] += 1
-        store_private(db, course.id, file_name, course.owner_id)
+    with track_llm_usage(db, "map_materials", now, keep_empty=False):
+        for file_name, sources in files.items():
+            # Vision notes carry what the text layer misses (diagrams, photos).
+            pages = [f"{s.text}\n{s.visual_notes or ''}" for s in sources]
+            matches = map_pages(pages, nodes, embedding=embedding, llm=llm)
+            tag_pages(db, sources, llm=llm)
+            for match in _save(db, sources, matches):
+                counts["attached" if match.confidence >= REVIEW else "suggested"] += 1
+            store_private(db, course.id, file_name, course.owner_id)
+        db.commit()  # first the mapping: a usage row that fails to save rolls back
     return counts
 
 
@@ -208,7 +211,7 @@ def node_materials(
         status = "attached" if confidence >= REVIEW else "suggested"
         group = files.setdefault(
             (source.file_name, status),
-            {"file_name": source.file_name, "status": status, "pages": []},
+            {"file_name": source.file_name, "status": status, "pages": [], "exercise_count": 0},
         )
         group["pages"].append(
             {
@@ -218,7 +221,42 @@ def node_materials(
                 "method": method,
             }
         )
+    _count_exercises(db, files)
     return list(files.values())
+
+
+def _count_exercises(db, files) -> None:
+    """Set each file group's ``exercise_count``: what practice gets from its pages.
+
+    A suggested file the mapping job has not reached yet has no rows, so it is read here,
+    without storing anything. One row, even a quote the learner removed, means it was read.
+    """
+    stored = defaultdict(list)  # source id -> the review status of each of its exercises
+    for source_id, status in db.execute(
+        select(Exercise.source_id, Exercise.verification_status).where(
+            Exercise.source_id.in_(
+                [page["source_id"] for group in files.values() for page in group["pages"]]
+            ),
+            Exercise.origin == "user_material",
+        )
+    ):
+        stored[source_id].append(status)
+    for (file_name, status), group in files.items():
+        ids = [page["source_id"] for page in group["pages"]]
+        if status == "suggested" and not any(stored[source_id] for source_id in ids):
+            pages = db.execute(
+                select(Source.id, Source.text)
+                .where(
+                    Source.course_id
+                    == select(Source.course_id).where(Source.id == ids[0]).scalar_subquery(),
+                    Source.file_name == file_name,
+                )
+                .order_by(Source.page)
+            ).all()
+            found = [pages[item["page"] - 1].id for item in extract_document([p.text for p in pages])]
+            group["exercise_count"] = sum(source_id in ids for source_id in found)
+        else:
+            group["exercise_count"] = sum(stored[source_id].count("verified") for source_id in ids)
 
 
 def keyword_pages(

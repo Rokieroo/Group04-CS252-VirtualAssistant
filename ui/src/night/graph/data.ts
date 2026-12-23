@@ -7,6 +7,7 @@
  * Genesis builds the same nodes in `buildOrder` order, so the background it leaves behind is
  * exactly what the app syncs afterwards (nothing jumps or disappears when the build ends).
  */
+import { courseTitle } from "../data/courseTitle";
 import type { RoadmapGraphNode } from "../../api/graph";
 import { toneOf } from "../screens/graph/model";
 import type { GLinkInput, GNodeInput, GraphEngine, GStatus } from "./engine";
@@ -48,7 +49,7 @@ export function courseHub(c: CourseLike): GNodeInput {
     id: courseHubId(c.id),
     kind: "hub",
     label: c.code || short(c.title),
-    sub: c.code ? short(c.title.replace(/^.*?·\s*/, "")) : undefined,
+    sub: c.code ? short(courseTitle(c)) : undefined,
     r: 7,
   };
 }

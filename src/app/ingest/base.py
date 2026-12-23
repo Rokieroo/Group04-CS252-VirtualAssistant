@@ -107,3 +107,8 @@ def split_text(text: str, limit: int = PAGE_CHARS) -> list[str]:
     if text:
         pieces.append(text)
     return pieces
+
+
+def unreadable_page_numbers(pages: list[str]) -> list[int]:
+    """Return 1-based page/slide numbers whose extracted text is empty."""
+    return [index for index, page in enumerate(pages, start=1) if not (page or "").strip()]

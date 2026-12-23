@@ -69,6 +69,7 @@ def test_three_page_pdf_stores_three_numbered_pages(client, app, headers, course
         "created_at": "2030-01-07T00:00:00Z",
         "status": "processed",
         "warning": None,
+        "unreadable_pages": [],
         "mapping_job_id": None,  # no roadmap yet: nothing to map onto
         "provider": "offline",
         "fallback_reason": "not_configured",
@@ -121,13 +122,15 @@ def test_rejects_files_over_20_mb(client, app, headers, course):
 
 
 def test_mostly_empty_pdf_is_stored_with_scanned_warning(client, app, headers, course):
-    # Exactly 80% empty is not "more than 80%".
+    # Exactly 80% empty warns about unreadable pages without triggering scanned_pdf.
     border = upload(client, headers, course, make_pdf("", "", "", "", "title"))
-    assert border.json()["warning"] is None
+    assert border.json()["warning"] == "unreadable_pages"
+    assert border.json()["unreadable_pages"] == [1, 2, 3, 4]
     response = upload(client, headers, course, make_pdf("", "", "", "", "", "title"))
     assert response.status_code == 201
     assert response.json()["pages"] == 6
     assert response.json()["warning"] == "scanned_pdf"
+    assert response.json()["unreadable_pages"] == [1, 2, 3, 4, 5]
     assert len(rows(app, course)) == 6  # empty pages kept so numbers match the file
 
 

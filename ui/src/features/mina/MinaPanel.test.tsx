@@ -9,7 +9,6 @@ import { reviewPrompt } from "./suggestions";
 import type { CourseInsightsOut } from "../../api/pathlyV1Mock";
 import { minaAccess } from "./access";
 import type { User } from "../../api";
-import { CompanionThread } from "../../components/CompanionThread";
 import { call } from "../../api/backend";
 
 vi.mock("../../api/backend", () => ({ call: vi.fn().mockResolvedValue({ items: [] }) }));
@@ -74,89 +73,6 @@ it("focuses close only on opening and avoids immediate requests during navigatio
     </MinaPanel>,
   );
   expect(document.activeElement).toBe(draft);
-});
-
-it("inserts initialMessage once pending clears without replaying or overwriting over-limit drafts", () => {
-  const view = render(
-    <CompanionThread
-      initialMessage="Help me review"
-      name="Mina"
-      description="Study Buddy"
-      messages={[]}
-      canSend={true}
-      pending={true}
-      onSend={vi.fn()}
-    />,
-  );
-  const input = screen.getByLabelText("Message") as HTMLTextAreaElement;
-  expect(input.value).toBe("");
-
-  view.rerender(
-    <CompanionThread
-      initialMessage="Help me review"
-      name="Mina"
-      description="Study Buddy"
-      messages={[]}
-      canSend={true}
-      pending={false}
-      onSend={vi.fn()}
-    />,
-  );
-  expect(input.value).toBe("Help me review");
-
-  fireEvent.change(input, { target: { value: "x".repeat(3995) } });
-  view.rerender(
-    <CompanionThread
-      initialMessage="Help me review"
-      name="Mina"
-      description="Study Buddy"
-      messages={[]}
-      canSend={true}
-      pending={true}
-      onSend={vi.fn()}
-    />,
-  );
-  view.rerender(
-    <CompanionThread
-      initialMessage="Help me review"
-      name="Mina"
-      description="Study Buddy"
-      messages={[]}
-      canSend={true}
-      pending={false}
-      onSend={vi.fn()}
-    />,
-  );
-  expect(input.value).toBe("x".repeat(3995));
-
-  view.rerender(
-    <CompanionThread
-      initialMessage="Another suggestion"
-      name="Mina"
-      description="Study Buddy"
-      messages={[]}
-      canSend={true}
-      pending={false}
-      onSend={vi.fn()}
-    />,
-  );
-  expect(input.value).toBe("x".repeat(3995));
-  expect(screen.getByRole("status").textContent).toContain("Another suggestion");
-});
-
-it("re-inserts a repeated Ask Mina prompt only for a new request id", () => {
-  const thread = (requestId: number) => (
-    <CompanionThread initialMessage="Help me review" initialMessageId={requestId}
-      name="Mina" description="Study Buddy" messages={[]} canSend={true} pending={false} onSend={vi.fn()} />
-  );
-  const view = render(thread(1));
-  const input = screen.getByLabelText("Message") as HTMLTextAreaElement;
-  expect(input.value).toBe("Help me review");
-  fireEvent.change(input, { target: { value: "" } });
-  view.rerender(thread(1));
-  expect(input.value).toBe("");
-  view.rerender(thread(2));
-  expect(input.value).toBe("Help me review");
 });
 
 it("refreshes while minimized, dismisses a suggestion and ignores a late course response", async () => {

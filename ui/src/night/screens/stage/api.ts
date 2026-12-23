@@ -4,8 +4,8 @@ import type { RoadmapNode, Syllabus } from "../../../api/types";
 
 /**
  * Stage endpoints of docs/contracts/pathly-v1.md §5.1–5.2 that src/api has no wrapper for yet
- * (manual progress, open tracking, stage check, Ask, hints). Kept here so the Night stage owns
- * them; move to src/api when the classic panels adopt them.
+ * (manual progress, open tracking, stage check, Ask, hints). Kept here because only
+ * the stage uses them.
  */
 const node = (id: string) => `/roadmap-nodes/${encodeURIComponent(id)}`;
 
@@ -27,6 +27,7 @@ export function recordOpen(nodeId: string) {
  * text kinds (`fill_blank`, `short_answer`) submit `answer_text`.
  */
 export type QuestionKind = "multiple_choice" | "true_false" | "fill_blank" | "short_answer";
+export type QuestionLevel = "recall" | "apply" | "analyze";
 /** Marks the blank in a fill_blank prompt, e.g. "Merging two halves takes ____ time." */
 export const BLANK = /_{3,}/;
 export const kindOf = (q: { kind?: QuestionKind | null; choices?: string[] }): QuestionKind =>
@@ -36,6 +37,7 @@ export type StageQuestion = {
   id: string;
   /** Absent: multiple choice. */
   kind?: QuestionKind | null;
+  level?: QuestionLevel | null;
   prompt: string;
   /** Empty for fill_blank and short_answer. */
   choices: string[];
@@ -51,10 +53,14 @@ export type StageAssessment = {
   title: string;
   threshold_pct: number;
   time_limit_seconds?: number;
+  provider?: "llm" | "offline";
+  check_tier?: "full" | "basic";
+  fallback_reason?: string | null;
   questions: StageQuestion[];
 };
 export type QuestionResult = {
   question_id: string;
+  level?: QuestionLevel | null;
   correct: boolean;
   selected_index?: number | null;
   correct_index?: number | null;
@@ -62,6 +68,7 @@ export type QuestionResult = {
   answer_text?: string | null;
   expected_answer?: string | null;
   explanation: string;
+  choice_explanations?: string[];
   source_ref: string;
   source_page?: number | null;
   quote: string;
@@ -100,8 +107,10 @@ export const submitAssessment = (nodeId: string, answers: StageAnswer[]) =>
 
 /** An ungraded AI question: it carries its answer, since practice never changes progress (#600). */
 export type PracticeQuestion = {
+  level?: QuestionLevel | null;
   prompt: string;
   choices: string[];
+  choice_explanations?: string[];
   correct_index: number;
   explanation: string;
   origin?: "ai_formative";
@@ -114,6 +123,7 @@ export type PracticeQuestion = {
 export type PracticeOut = {
   node_id: string;
   provider: "llm" | "offline";
+  check_tier?: "full" | "basic";
   fallback_reason: string | null;
   questions: PracticeQuestion[];
 };

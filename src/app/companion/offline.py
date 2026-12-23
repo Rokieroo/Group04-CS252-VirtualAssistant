@@ -162,11 +162,13 @@ def _progress_note(snapshot: dict | None, language: MinaLanguage) -> str:
         done = " (đã xong)" if language == "vi" else " (done)"
         word = "lúc" if language == "vi" else "at"
         items = ", ".join(
-            f"{item['title']} {word} {item['local_time']}"
+            f" {word} ".join(str(part) for part in named)
             + (done if item.get("status") == "completed" else "")
             for item in today[:3]
+            if (named := [part for part in (item.get("title"), item.get("local_time")) if part])
         )
-        parts.append(f"Hôm nay: {items}." if language == "vi" else f"Today: {items}.")
+        if items:
+            parts.append(f"Hôm nay: {items}." if language == "vi" else f"Today: {items}.")
     return (" " + " ".join(parts)) if parts else ""
 
 

@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
+from app.formative.text import tokenize_content
 from app.llm.blocks import BLOCKS
+from app.materials import count_bilingual_hits
+
+if TYPE_CHECKING:
+    from app.formative.verifier import LevelMix
 
 QUESTION_KINDS = ("multiple_choice", "true_false", "fill_blank", "short_answer")
+QUESTION_LEVELS = ("recall", "apply", "analyze")
 
 
 class _PromptPassageLike(Protocol):
@@ -25,22 +32,29 @@ _SUBJECT_MATTER_RULE = (
 _RIGOR_RULE = (
     "Test real understanding, reasoning, application, or common misconceptions rather than "
     "trivial word matching. "
-    "Target mostly apply and analyze items (at most about one quarter plain recall): "
-    "present short scenarios, compare two ideas or methods, or ask the learner to spot a "
-    "wrong step or flaw. Craft multiple-choice distractors as distinct, plausible "
-    "misconceptions of the same grammatical and conceptual type and similar length as the "
-    "right choice. Never use placeholder options (e.g. 'N/A', 'Option A') or "
-    "position-dependent options (e.g. 'All of the above', 'None of the above', 'Both A and "
-    "B', in English or Vietnamese). Avoid length "
-    "giveaways where the right choice is noticeably the longest, and avoid lexical giveaways "
-    "where only the right choice repeats key words from the prompt. Every answer must still "
-    "be supported by the verbatim quote and source_page. Include a concise teaching "
-    "explanation stating why the correct answer is right. "
+    "Assign each item a difficulty level: 'recall', 'apply', or 'analyze'. "
+    "Target mostly apply and analyze items (at most 1 recall item in 5 when the source "
+    "supports it): present short scenarios, worked-out numerical calculations, broken "
+    "preconditions, comparisons of two ideas or methods, or ask the learner to spot a "
+    "wrong step or flaw. Worked-out reasoning answers are encouraged when the verbatim "
+    "quote and source_page anchor the rule and the explanation shows the step-by-step "
+    "derivation. Craft multiple-choice distractors from real student misconceptions about "
+    "the topic — distinct, plausible options of the same grammatical and conceptual type "
+    "and similar length as the right choice. Include choice_explanations (one short "
+    "sentence per choice, same length and order as choices) stating why the right choice "
+    "holds and why each wrong choice is wrong. Never use placeholder options (e.g. 'N/A', "
+    "'Option A') or position-dependent options (e.g. 'All of the above', 'None of the "
+    "above', 'Both A and B', in English or Vietnamese). Avoid length giveaways where the "
+    "right choice is noticeably the longest, and avoid lexical giveaways where only the "
+    "right choice repeats key words from the prompt. Every answer must still be supported "
+    "by the verbatim quote and source_page. Include a concise teaching explanation stating "
+    "why the correct answer is right. "
 )
 
 _USER_RIGOR_HINT = (
-    " Prefer apply/analyze items (scenarios, comparisons, wrong step) with balanced distractors"
-    " (no all/none of the above or giveaways), backed by verbatim source_page and quote."
+    " Prefer apply/analyze items (scenarios, worked-out steps, comparisons, wrong step)"
+    " with misconception-based distractors, per-choice choice_explanations (no all/none of"
+    " the above or giveaways), backed by verbatim source_page and quote."
 )
 
 FORMATIVE_SYSTEM_PROMPT = (
@@ -90,8 +104,10 @@ FORMATIVE_JSON_SCHEMA = {
             "items": {
                 "type": "object",
                 "properties": {
+                    "level": {"type": "string", "enum": list(QUESTION_LEVELS)},
                     "prompt": {"type": "string"},
                     "choices": {"type": "array", "items": {"type": "string"}},
+                    "choice_explanations": {"type": "array", "items": {"type": "string"}},
                     "correct_index": {"type": "integer"},
                     "source_ref": {"type": "string"},
                     "source_page": {"type": ["integer", "null"]},
@@ -99,12 +115,15 @@ FORMATIVE_JSON_SCHEMA = {
                     "explanation": {"type": "string"},
                 },
                 "required": [
+                    "level",
                     "prompt",
                     "choices",
+                    "choice_explanations",
                     "correct_index",
                     "source_ref",
                     "source_page",
                     "quote",
+                    "explanation",
                 ],
             },
         }
@@ -121,8 +140,10 @@ FORMATIVE_MIXED_JSON_SCHEMA = {
                 "type": "object",
                 "properties": {
                     "kind": {"type": "string", "enum": list(QUESTION_KINDS)},
+                    "level": {"type": "string", "enum": list(QUESTION_LEVELS)},
                     "prompt": {"type": "string"},
                     "choices": {"type": "array", "items": {"type": "string"}},
+                    "choice_explanations": {"type": "array", "items": {"type": "string"}},
                     "correct_index": {"type": ["integer", "null"]},
                     "expected_answer": {"type": ["string", "null"]},
                     "source_ref": {"type": "string"},
@@ -132,17 +153,101 @@ FORMATIVE_MIXED_JSON_SCHEMA = {
                 },
                 "required": [
                     "kind",
+                    "level",
                     "prompt",
                     "choices",
+                    "choice_explanations",
                     "source_ref",
                     "source_page",
                     "quote",
+                    "explanation",
                 ],
             },
         }
     },
     "required": ["questions"],
 }
+
+
+def _mix_hint(
+    difficulty_profile: str,
+    target_mix: LevelMix | None,
+    higher_order_only: bool,
+) -> str:
+    if higher_order_only:
+        return (
+            " Level requirement: author ONLY apply and analyze items (0 recall), "
+            "each backed by verbatim source_page and quote. "
+            "Use multi-step calculations, broken-precondition scenarios, or flaw analysis."
+        )
+    if target_mix is not None:
+        tc = target_mix.target_counts
+        profile_note = (
+            " K-12 pacing: use clear, concrete scenarios suited to high-school learners."
+            if difficulty_profile == "k12"
+            else (
+                " Retake escalation: learner already scored >= 80%, focus on harder analysis and edge cases."
+                if difficulty_profile == "advanced"
+                else ""
+            )
+        )
+        return (
+            f" Level mix target (profile={difficulty_profile}): at most {target_mix.max_recall} recall,"
+            f" at least {target_mix.min_higher} apply/analyze"
+            f" (aim for recall={tc.get('recall', 0)}, apply={tc.get('apply', 0)}, analyze={tc.get('analyze', 0)})."
+            f"{profile_note}"
+        )
+    return ""
+
+
+# A line, or up to 200 characters of a longer one (a PDF paragraph without line breaks).
+_LINE_PART = re.compile(r".{1,200}(?:\s|$)|.{1,200}")
+
+
+def select_topic_excerpt(text: str, topic_title: str, *, max_chars: int = 1200) -> str:
+    """Return a verbatim slice of ``text`` centered on lines most relevant to ``topic_title`` (#634).
+
+    Never alters text, so every quote copied from the returned excerpt remains verbatim
+    in the original page text (ADR 004).
+    """
+    raw = text or ""
+    if len(raw) <= max_chars:
+        return raw
+    topic_tokens = tokenize_content(topic_title or "")
+    lines = [
+        (part.start(), part.end(), part.group().strip())
+        for part in _LINE_PART.finditer(raw)
+        if part.group().strip()
+    ]
+    if not lines:
+        return raw[:max_chars]
+
+    scores = [
+        (len(topic_tokens & tokenize_content(seg)) * 2 + count_bilingual_hits(topic_title or "", seg))
+        if topic_title
+        else 0
+        for _, _, seg in lines
+    ]
+    if max(scores, default=0) <= 0:
+        cut = raw.rfind("\n", 0, max_chars + 1)
+        if cut >= max_chars - 200:
+            return raw[:cut].rstrip()
+        return raw[:max_chars]
+
+    # Pick the single best line anchor, then expand outward with adjacent lines up to max_chars.
+    best_idx = max(range(len(lines)), key=lambda i: (scores[i], -i))
+    lo = hi = best_idx
+    while True:
+        expanded = False
+        if hi + 1 < len(lines) and (lines[hi + 1][1] - lines[lo][0]) <= max_chars:
+            hi += 1
+            expanded = True
+        if lo - 1 >= 0 and (lines[hi][1] - lines[lo - 1][0]) <= max_chars:
+            lo -= 1
+            expanded = True
+        if not expanded:
+            break
+    return raw[lines[lo][0] : lines[hi][1]].strip()
 
 
 def build_llm_prompt(
@@ -154,9 +259,13 @@ def build_llm_prompt(
     mode: str,
     anchor: tuple[_PromptPassageLike, str] | None = None,
     avoid_prompts: Sequence[str] = (),
+    difficulty_profile: str = "standard",
+    target_mix: LevelMix | None = None,
+    higher_order_only: bool = False,
 ) -> tuple[str, dict, str]:
     """Return ``(system_prompt, json_schema, user_prompt)`` for formative item generation."""
     lang_label = "Vietnamese (vi)" if language == "vi" else "English (en)"
+    level_hint = _mix_hint(difficulty_profile, target_mix, higher_order_only)
     avoid_hint = (
         " The learner has already seen these questions, so ask about other aspects:\n"
         + BLOCKS.wrap("page_text", "\n".join(f"- {prompt}" for prompt in avoid_prompts))
@@ -171,7 +280,7 @@ def build_llm_prompt(
             f"{lang_label}"
             + (", one true_false and the rest multiple_choice" if mode == "mixed" else
                ", all multiple_choice")
-            + f".{_USER_RIGOR_HINT}{avoid_hint}\n\n"
+            + f".{_USER_RIGOR_HINT}{level_hint}{avoid_hint}\n\n"
             + f"[page={passage.source_page} ref={passage.source_ref}]\n"
             + BLOCKS.wrap("page_text", line)
         )
@@ -179,7 +288,8 @@ def build_llm_prompt(
         return FORMATIVE_OUTLINE_SYSTEM_PROMPT, schema, instruction
     shown = passages[:6]
     wrapped = "\n".join(
-        f"[page={p.source_page} ref={p.source_ref}]\n{BLOCKS.wrap('page_text', p.text[:900])}"
+        f"[page={p.source_page} ref={p.source_ref}]\n"
+        f"{BLOCKS.wrap('page_text', select_topic_excerpt(p.text, topic_title, max_chars=1200))}"
         for p in shown
     )
     header = f"Topic: {topic_title}\nLanguage: {lang_label}\nTarget items: {count}\n"
@@ -193,9 +303,9 @@ def build_llm_prompt(
         instruction = (
             f"Author {count} formative items spanning multiple_choice, true_false, fill_blank, "
             f"and short_answer strictly from the passages below. Keep every prompt, choice, "
-            f"expected_answer, and explanation strictly in {lang_label}; never mix English and "
-            "Vietnamese. Every JSON item must include kind, source_page, and an exact quote "
-            f"copied verbatim from the corresponding passage.{_USER_RIGOR_HINT}{spread_hint}{avoid_hint}"
+            f"choice_explanation, expected_answer, and explanation strictly in {lang_label}; never mix English and "
+            "Vietnamese. Every JSON item must include kind, level, source_page, choice_explanations, and an exact quote "
+            f"copied verbatim from the corresponding passage.{_USER_RIGOR_HINT}{level_hint}{spread_hint}{avoid_hint}"
         )
         return (
             FORMATIVE_MIXED_SYSTEM_PROMPT,
@@ -204,9 +314,9 @@ def build_llm_prompt(
         )
     instruction = (
         f"You must generate {count} formative multiple-choice questions strictly from the passages "
-        f"below. Keep every prompt, choice, and explanation strictly in {lang_label}; never mix "
-        "English and Vietnamese. Each JSON item must include source_page and an exact quote "
-        f"copied verbatim from the corresponding passage.{_USER_RIGOR_HINT}{spread_hint}{avoid_hint}"
+        f"below. Keep every prompt, choice, choice_explanation, and explanation strictly in {lang_label}; never mix "
+        "English and Vietnamese. Each JSON item must include level, choice_explanations, source_page, and an exact quote "
+        f"copied verbatim from the corresponding passage.{_USER_RIGOR_HINT}{level_hint}{spread_hint}{avoid_hint}"
     )
     return FORMATIVE_SYSTEM_PROMPT, FORMATIVE_JSON_SCHEMA, f"{header}{instruction}\n\n{wrapped}"
 

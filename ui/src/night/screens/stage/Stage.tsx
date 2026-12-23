@@ -97,6 +97,7 @@ function StageView({
   );
   const [exCount, setExCount] = useState<number | null>(null);
   const [fileCount, setFileCount] = useState<number | null>(null);
+  const [materialsVersion, setMaterialsVersion] = useState(0);
 
   const { focus } = living;
   useEffect(() => {
@@ -105,8 +106,8 @@ function StageView({
   }, [node.id, focus]);
 
   const sources = useStageSources(node.id, preview);
-  const exercises = useAsync(() => fetchNodeExercises(node.id).catch(() => null), [node.id]);
-  const files = useAsync(() => nodeMaterials(node.id).catch(() => []), [node.id]);
+  const exercises = useAsync(() => fetchNodeExercises(node.id, 50).catch(() => null), [node.id, materialsVersion]);
+  const files = useAsync(() => nodeMaterials(node.id).catch(() => []), [node.id, materialsVersion]);
   const syllabus = useAsync(courseId ? () => fetchSyllabus(courseId).catch(() => null) : null, [courseId]);
 
   // Each progress write (Mark as studied, Undo, a stage check) bumps this; a reply from an
@@ -147,7 +148,7 @@ function StageView({
   const then = edges.filter((e) => e.parent_id === node.id).map((e) => byId.get(e.child_id)).filter((n): n is RoadmapNode => Boolean(n));
 
   const exList = exercises.data?.exercises ?? [];
-  const practiceN = exCount ?? exList.length;
+  const practiceN = exCount ?? exercises.data?.total ?? exList.length;
   const filesN = fileCount ?? countStageFiles(files.data ?? []);
 
   const mark = async (next: "self_marked" | "in_progress") => {
@@ -274,11 +275,36 @@ function StageView({
           </div>
           <div role="tabpanel" aria-label={L.tabs.practice} hidden={tab !== "practice"}>
             {opened.has("practice") && (
-              <Practice nodeId={node.id} locked={locked} startCheck={checkStart} onResult={onResult} onOpenSource={openSource} onCount={setExCount} onShowSources={() => openTab("sources")} sources={sources.items} />
+              <Practice
+                nodeId={node.id}
+                locked={locked}
+                startCheck={checkStart}
+                onResult={onResult}
+                onOpenSource={openSource}
+                onCount={setExCount}
+                onShowSources={() => openTab("sources")}
+                onMaterialsChanged={() => {
+                  sources.reload();
+                  files.reload();
+                  setMaterialsVersion((n) => n + 1);
+                }}
+                materialsVersion={materialsVersion}
+                sources={sources.items}
+              />
             )}
           </div>
           <div role="tabpanel" aria-label={L.tabs.files} hidden={tab !== "files"}>
-            {opened.has("files") && <MyFiles nodeId={node.id} onCount={setFileCount} onChanged={sources.reload} />}
+            {opened.has("files") && (
+              <MyFiles
+                nodeId={node.id}
+                version={materialsVersion}
+                onCount={setFileCount}
+                onChanged={() => {
+                  sources.reload();
+                  setMaterialsVersion((n) => n + 1);
+                }}
+              />
+            )}
           </div>
         </div>
         <aside className="stack">

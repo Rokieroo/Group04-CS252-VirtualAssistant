@@ -839,3 +839,192 @@ it("enables Mark as studied on soft gating and keeps it disabled on strict gatin
   const strictBtn = (await screen.findByRole("button", { name: "Mark as studied" })) as HTMLButtonElement;
   expect(strictBtn.disabled).toBe(true);
 });
+
+it("shows basic check notice, level badge, and wrong-choice explanation (#632)", async () => {
+  setup((m, p) => {
+    if (m === "GET" && p === "/roadmap-nodes/n1/assessment") {
+      return {
+        node_id: "n1",
+        title: "Binary search",
+        threshold_pct: 80,
+        provider: "offline",
+        check_tier: "basic",
+        questions: [
+          {
+            id: "q_bs",
+            kind: "multiple_choice",
+            level: "apply",
+            prompt: "A sorted array has 1,000,000 items. About how many comparisons at most?",
+            choices: ["10", "20", "1,000", "500,000"],
+            origin: "ai_formative",
+            source_id: "s1",
+            source_ref: "Slides · p.1",
+            source_page: 1,
+            quote: "Binary search halves a sorted array in O(log n) worst-case comparisons.",
+          },
+        ],
+      };
+    }
+    if (m === "POST" && p === "/roadmap-nodes/n1/assessment:submit") {
+      return {
+        score_pct: 0,
+        best_test_score: 0,
+        passed: false,
+        threshold_pct: 80,
+        new_status: "in_progress",
+        recommended_level: "basic",
+        question_results: [
+          {
+            question_id: "q_bs",
+            level: "apply",
+            correct: false,
+            selected_index: 2,
+            correct_index: 1,
+            explanation: "Binary search takes about log2(1,000,000) ≈ 20 comparisons.",
+            choice_explanations: [
+              "2^10 is only 1,024, far too small.",
+              "2^20 is about 1,048,576, so ~20 steps suffice.",
+              "1,000 confuses log2(n) with sqrt(n).",
+              "500,000 is the average for a linear scan, not binary search.",
+            ],
+            source_ref: "Slides · p.1",
+            source_page: 1,
+            quote: "Binary search halves a sorted array in O(log n) worst-case comparisons.",
+          },
+        ],
+      };
+    }
+    return undefined;
+  });
+
+  fireEvent.click(await screen.findByRole("button", { name: "Test me" }));
+  expect(await screen.findByTestId("basic-check-notice")).toBeTruthy();
+  expect(screen.getByTestId("question-level-badge").textContent).toBe("Apply");
+  fireEvent.click(screen.getByLabelText(/1,000/));
+  fireEvent.click(screen.getByRole("button", { name: "Submit answers" }));
+  const result = await screen.findByTestId("check-result");
+  expect(within(result).getByTestId("wrong-choice-explanation").textContent).toContain(
+    "1,000 confuses log2(n) with sqrt(n).",
+  );
+});
+
+it("offers attach for suggested files with exercises, paginates, removes/restores quotes, and shows specific AI reasons (#634)", async () => {
+  let attached = false;
+  let removed = false;
+  let exFetchCount = 0;
+  const exItem = (i: number) => ({
+    id: `ex-${i}`,
+    origin: "user_material",
+    location: `Q${i}.`,
+    type: "short",
+    prompt: `Question ${i}?`,
+    choices: [],
+    citation: { source_id: "s1", resource_id: null, title: "exam25.pdf", page: 1, url: null, institution: null, license: "private" },
+  });
+  const calls = setup((m, p) => {
+    if (m === "GET" && p === "/roadmap-nodes/n1/materials") {
+      return {
+        node_id: "n1",
+        files: [
+          {
+            file_name: "exam25.pdf",
+            status: attached ? "attached" : "suggested",
+            exercise_count: 25,
+            pages: [{ source_id: "s1", page: 1, confidence: attached ? 1 : 0.3, method: attached ? "manual" : "auto" }],
+          },
+        ],
+      };
+    }
+    if (m === "PUT" && p === "/roadmap-nodes/n1/materials/s1") {
+      attached = true;
+      exFetchCount = 0;
+      return { source_id: "s1", page: 1, confidence: 1, method: "manual" };
+    }
+    if (m === "GET" && p === "/roadmap-nodes/n1/exercises") {
+      if (!attached) return { node_id: "n1", count: 0, total: 0, exercises: [] };
+      const all = Array.from({ length: 2 }, (_, idx) => exItem(idx + 1)).filter((e) => !(removed && e.id === "ex-1"));
+      if (removed) return { node_id: "n1", count: all.length, total: all.length, exercises: all };
+      // First load after attach (Stage + Practice) returns item 1 of 2; clicking Load more returns item 2 of 2.
+      exFetchCount++;
+      if (exFetchCount >= 3) return { node_id: "n1", count: 1, total: 2, exercises: [all[1]] };
+      return { node_id: "n1", count: 1, total: 2, exercises: [all[0]] };
+    }
+    if (m === "GET" && p === "/roadmap-nodes/n1/exercises:review") {
+      return {
+        node_id: "n1",
+        exercises: attached
+          ? [{ ...exItem(1), answer: "42", removed }]
+          : [],
+      };
+    }
+    if (m === "PUT" && p === "/roadmap-nodes/n1/exercises/ex-1/review") {
+      removed = !removed;
+      exFetchCount = 0;
+      return { ...exItem(1), answer: "42", removed };
+    }
+    if (m === "POST" && p === "/roadmap-nodes/n1/practice:generate") {
+      return { node_id: "n1", provider: "offline", check_tier: "basic", fallback_reason: "provider_rate_limit", questions: [] };
+    }
+    return undefined;
+  });
+
+  // My files was opened first: it must follow what the learner then attaches from Practice.
+  fireEvent.click(await screen.findByRole("tab", { name: /My files/ }));
+  const files = screen.getByRole("tabpanel", { name: /My files/ });
+  expect(await within(files).findByRole("button", { name: "Attach" })).toBeTruthy();
+  fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
+  const banner = await screen.findByTestId("suggested-exercises-banner");
+  expect(banner.textContent).toContain("25 exercises found in exam25.pdf, attach?");
+  fireEvent.click(within(banner).getByRole("button", { name: "Attach" }));
+  await waitFor(() => expect(calls.some((c) => c.method === "PUT" && c.path === "/roadmap-nodes/n1/materials/s1")).toBe(true));
+
+  await waitFor(() => expect(within(files).queryByRole("button", { name: "Attach", hidden: true })).toBeNull());
+
+  // Pagination button loads remaining exercise
+  const moreBtn = await screen.findByTestId("load-more-exercises");
+  expect(moreBtn.textContent).toContain("1 of 2");
+  fireEvent.click(moreBtn);
+  expect((await screen.findAllByText(/Question 2\?/)).length).toBeGreaterThan(0);
+
+  // Remove wrong quote in Night and restore it
+  fireEvent.click(screen.getAllByTestId("remove-quote-btn")[0]);
+  await waitFor(() => expect(calls.some((c) => c.method === "PUT" && c.path === "/roadmap-nodes/n1/exercises/ex-1/review")).toBe(true));
+  const removedDetails = await screen.findByTestId("removed-quotes");
+  fireEvent.click(within(removedDetails).getByRole("button", { name: "Restore" }));
+  await waitFor(() => expect(screen.queryByTestId("removed-quotes")).toBeNull());
+
+  // Specific fallback reason in AI practice
+  fireEvent.click(screen.getByRole("button", { name: "Create practice questions" }));
+  expect((await screen.findByTestId("ai-practice-empty")).textContent).toContain("The AI has too many requests");
+});
+
+it("keeps an answer being typed when another quote is removed (#634)", async () => {
+  let removed = false;
+  const item = (id: string) => ({
+    id,
+    origin: "user_material",
+    location: id,
+    type: "short",
+    prompt: `Question ${id}?`,
+    choices: [],
+    citation: { source_id: "s1", resource_id: null, title: "exam.pdf", page: 1, url: null, institution: null, license: "private" },
+  });
+  setup((m, p) => {
+    if (m === "GET" && p === "/roadmap-nodes/n1/exercises") {
+      const exercises = removed ? [item("b")] : [item("a"), item("b")];
+      const reply = { node_id: "n1", count: exercises.length, total: exercises.length, exercises };
+      return removed ? new Promise((r) => setTimeout(() => r(reply), 30)) : reply;
+    }
+    if (m === "PUT" && p === "/roadmap-nodes/n1/exercises/a/review") {
+      removed = true;
+      return { ...item("a"), answer: null, removed };
+    }
+    return undefined;
+  });
+  fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
+  await waitFor(() => expect(screen.getAllByLabelText("Your answer")).toHaveLength(2));
+  fireEvent.change(screen.getAllByLabelText("Your answer")[1], { target: { value: "half done" } });
+  fireEvent.click(screen.getAllByTestId("remove-quote-btn")[0]);
+  await waitFor(() => expect(screen.getAllByLabelText("Your answer")).toHaveLength(1));
+  expect((screen.getByLabelText("Your answer") as HTMLInputElement).value).toBe("half done");
+});

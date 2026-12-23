@@ -23,6 +23,7 @@ from app.roadmap import (
 
 from .catalog_models import RoadmapEdge
 from .models import (
+    NODE_TASK_ORDER,
     Availability,
     BusyBlock,
     Goal,
@@ -423,10 +424,12 @@ def schedule_roadmap(
     existing = {
         task.roadmap_node_id: task
         for task in db.scalars(
-            select(Task).where(
+            select(Task)
+            .where(
                 Task.owner_id == user.id,
                 Task.roadmap_node_id.in_([node.id for node in nodes]),
             )
+            .order_by(*NODE_TASK_ORDER)
         )
     }
     base_term = term_start or now
@@ -464,6 +467,8 @@ def schedule_roadmap(
             )
             db.add(task)
         tasks.append(task)
+    if not tasks:
+        return [], [], PlanOut(committed=False, entries=[], unscheduled=[])
     db.flush()
 
     start = max(starts_at or now, now)

@@ -20,6 +20,7 @@ from app.companion.persona import (
 )
 
 from .catalog_models import ExerciseAttempt, Placement, PointerReview, RoadmapEdge
+from .companion_service import learner_today
 from .dependencies import DB, CurrentUser
 from .library_repository import library_items
 from .models import (
@@ -192,9 +193,12 @@ def issue_session(db, user, request):
 @router.post("/auth/register", response_model=TokenOut, status_code=201)
 async def register(data: Register, request: Request):
     now = request.app.state.now()
-    is_under_18 = now.year - data.birth_year < 18
-    if is_under_18 and not data.parental_consent:
-        raise HTTPException(422, "Parental consent is required for learners under 18")
+    # We store only birth_year, so anyone turning 18 this calendar year may still be 17 (#628).
+    may_be_minor = now.year - data.birth_year <= 18
+    if may_be_minor and not data.parental_consent:
+        raise HTTPException(
+            422, "Parental consent is required if you turn 18 this year or are younger"
+        )
 
     # Run Argon2id off the event loop and before checking out a DB connection (#233).
     password_hash = await hash_password_async(data.password)
@@ -335,7 +339,7 @@ def logout(request: Request, db: DB, user: CurrentUser):
 @router.get("/me", response_model=CompanionProfile)
 def profile(request: Request, user: CurrentUser):
     enabled = request.app.state.settings.girlfriend_enabled
-    today = request.app.state.now().date()
+    today = learner_today(user, request.app.state.now())
     access = girlfriend_access_state(user, today, enabled)
     fields = UserOut.model_validate(user).model_dump()
     fields["companion_mode"] = companion_mode(user, today, enabled)
@@ -345,7 +349,7 @@ def profile(request: Request, user: CurrentUser):
 @router.post("/me/confirm-adult", status_code=204)
 def confirm_adult(request: Request, user: CurrentUser, db: DB):
     if not request.app.state.settings.girlfriend_enabled or not girlfriend_age_eligible(
-        user, request.app.state.now().date()
+        user, learner_today(user, request.app.state.now())
     ):
         raise HTTPException(403, "This account is ineligible for adult confirmation")
     user.adult_verified = 1
@@ -358,7 +362,7 @@ def update_profile(data: ProfilePatch, request: Request, user: CurrentUser, db: 
     changes = data.model_dump(exclude_unset=True)
     if changes.get("companion_mode") == "girlfriend" and not (
         request.app.state.settings.girlfriend_enabled
-        and girlfriend_mode_allowed(user, request.app.state.now().date())
+        and girlfriend_mode_allowed(user, learner_today(user, request.app.state.now()))
     ):
         raise HTTPException(403, "This companion mode needs a verified adult account")
     for key, value in changes.items():
@@ -706,8 +710,10 @@ def _cascade_delete_user(database, user_id: str) -> None:
 
         owned_team_ids = select(Team.id).where(Team.owner_id == user_id)
         tx.execute(delete(ScheduleEntry).where(ScheduleEntry.user_id == user_id))
+        tx.execute(delete(Task).where(Task.owner_id == user_id))
+        # A task someone else owns is their data: hand it back to them (#638).
         tx.execute(
-            delete(Task).where((Task.owner_id == user_id) | (Task.assignee_id == user_id))
+            update(Task).where(Task.assignee_id == user_id).values(assignee_id=Task.owner_id)
         )
         # Other members' tasks in a team this user owned are their data: keep them, drop the team.
         tx.execute(

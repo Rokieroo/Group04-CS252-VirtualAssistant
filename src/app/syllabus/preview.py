@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import math
-import unicodedata
 from collections.abc import Callable
 
 from app.ingest.pdf import GARBLED_MIN as _GARBLED_MIN
@@ -47,7 +46,7 @@ from app.syllabus.preview_models import (
     SyllabusPreview,
     SyllabusTooLong,
     Warning,
-    _check_pages,
+    _checked_pages,
     _contains,
     _key,
     find_anchors,
@@ -208,8 +207,7 @@ def preview_syllabus(
     A client is always explicit: offline extraction never silently invokes a provider.
     Provider errors propagate for the caller to retry; invalid JSON fails atomically.
     """
-    _check_pages(pages)
-    pages = [unicodedata.normalize("NFC", page) for page in pages]  # some PDFs split accents off
+    pages = _checked_pages(pages)
     anchors = find_anchors(pages)
     offline_courses, offline_edges = extract_program_courses(pages)
     fallback = _line_extract(pages) if client is None else None

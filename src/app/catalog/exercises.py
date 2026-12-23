@@ -11,6 +11,7 @@ page, and an answer key printed after the questions answers them by number.
 import hashlib
 import json
 import re
+import unicodedata
 from bisect import bisect_right
 from collections import defaultdict
 from itertools import pairwise
@@ -18,21 +19,41 @@ from uuid import NAMESPACE_URL, uuid5
 
 from sqlalchemy import bindparam, text
 
-# A numbered question at the start of a line: "Câu 1", "Bài tập 2.3:", "Exercise 4",
-# "1a)", "2.". Lettered parts ("a)", "b.") stay inside the question they belong to.
+# Line starts below skip spaces only, never line breaks: "^\s*" would rescan every blank
+# line of a run from each of them.
+# A numbered question at the start of a line: "Câu 1", "Câu 1:Tính", "Bài tập 2.3:",
+# "Exercise 4", "Q1.", "1/", "1a)", "2.". Lettered parts ("a)", "b.") stay inside
+# the question they belong to. Decimals ("1.5"), fractions ("2/3"), dates ("1/12/2026"),
+# and prose ("Q1 revenue") are excluded.
 NUMBER = re.compile(
-    r"(?im)^\s*((?:câu|bài(?:\s+tập)?|exercise|problem|question)\s+\d+(?:\.\d+)*[a-z]?[.:)]?"
-    r"|\d+[a-z]?[.)])\s+"
+    r"(?im)^[^\S\n]*("
+    r"(?:câu|bài(?:\s+tập)?|exercise|problem|question)\s*\d+(?:\.\d+)*[a-z]?(?:[:)/]|\.(?!\d)|(?=\s))"
+    r"|q\.?\s*\d+(?:\.\d+)*[a-z]?(?:[:)/]|\.(?!\d))"
+    r"|\d+[a-z]?(?:[.)](?=\s)|/(?=\s*[^\d\s]))"
+    r")\s*"
 )
-# A bare "2." is a question only when it asks one or follows a heading like these,
-# e.g. "Exercises", "Bài tập", "ĐỀ KIỂM TRA GIỮA KỲ", "Final exam".
+# Unambiguous exercise headings vs ambiguous "Questions" / "Câu hỏi" headings (which can
+# also introduce a meeting/lecture agenda).
 SECTION = re.compile(
-    r"(?im)^\s*(?:exercises|problems|questions|bài tập|câu hỏi|đề thi|đề kiểm tra"
-    r"|bài kiểm tra|(?:mid-?term|final)?\s*exam|quiz)\b[^\n]{0,60}$"
+    r"(?im)^[^\S\n]*(?:exercises|problems|bài tập|đề thi|đề kiểm tra"
+    r"|bài kiểm tra|(?:mid-?term|final)?[^\S\n]*exam|quiz)\b[^\n]{0,60}$"
 )
-ANSWER = re.compile(r"(?im)^\s*(?:answer|đáp án|solution|lời giải)\s*[:.]\s*")
+_AMBIGUOUS_SECTION = re.compile(
+    r"(?im)^[^\S\n]*(?:questions|câu hỏi)\b[^\n]{0,60}$"
+)
+_EXERCISE_CUE = re.compile(
+    r"(?i)(?:[=∑∫^]|<=|>=|\bO\s*\(|\bf\s*\()"
+    r"|\b(?:compute|calculate|solve|find|prove|show|explain|describe|compare|contrast"
+    r"|analy[sz]e|define|list|identify|determine|evaluate|write|implement|design|construct"
+    r"|trace|convert|state|verify|derive|sketch|give|name|choose|select|what|which|why|how"
+    r"|when|where|tính|giải|tìm|chứng minh|chứng tỏ|giải thích|mô tả|so sánh|phân tích"
+    r"|trình bày|viết|cài đặt|thiết kế|xác định|đánh giá|cho|hãy|nêu|chọn|lập"
+    r"|vì sao|tại sao|như thế nào|là gì|draw|distinguish|justify|summari[sz]e"
+    r"|vẽ|phân biệt|liệt kê|kể tên|định nghĩa|phát biểu|biểu diễn|sắp xếp|xây dựng|áp dụng)\b"
+)
+ANSWER = re.compile(r"(?im)^[^\S\n]*(?:answer|đáp án|solution|lời giải)\s*[:.]\s*")
 # The answer key printed after the questions, under a heading of its own.
-KEY = re.compile(r"(?im)^\s*(?:bảng\s+)?(?:đáp án|answer key|answers)\s*:?\s*$")
+KEY = re.compile(r"(?im)^[^\S\n]*(?:bảng\s+)?(?:đáp án|answer key|answers)\s*:?\s*$")
 # One key entry: "1. B", "Câu 2: C", "3) 12", "1a | True"; several may share a line.
 KEY_ENTRY = re.compile(
     r"(?i)(?:^|(?<=\s)|(?<=\|))(?:câu\s*)?(\d+(?:\.\d+)*[a-z]?)\s*[.:)|\-–]\s*"
@@ -46,7 +67,7 @@ LABEL = re.compile(r"(?i)\d+(?:\.\d+)*[a-z]?")
 FURNITURE = re.compile(
     r"(?i)^\s*(?:(?:trang|page)\s+\d+(?:\s*(?:/|of|trên)\s*\d+)?|-\s*\d+\s*-|\d+\s*/\s*\d+)\s*$"
 )
-CHOICE = re.compile(r"(?m)^\s*[A-H][.)]\s+")
+_CHOICE_CANDIDATE = re.compile(r"(?m)(?:^[^\S\n]*|(?<=\s))([A-H])[.)]\s+")
 PROOF = re.compile(r"(?i)\b(?:prove|show that|chứng minh)\b")
 CODE = re.compile(
     r"(?i)\b(?:write|implement|viết|cài đặt)\b.{0,30}\b(?:program|function|code|"
@@ -66,7 +87,7 @@ BLOOM_RANK = {"remember": 1, "understand": 2, "apply": 3, "analyze": 4, "evaluat
 
 
 def collapse(value):
-    return re.sub(r"\s+", " ", value).strip()
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFC", value)).strip()
 
 
 def classify(prompt, choices=(), answer=None):
@@ -111,7 +132,11 @@ def quote_hash(prompt, choices=(), answer=None):
 
 
 def exact(item, source_text):
-    text = collapse(source_text)
+    return _quoted(item, collapse(source_text))
+
+
+def _quoted(item, text):
+    """:func:`exact` for a source already collapsed: a whole file is collapsed only once."""
     parts = [item.get("prompt"), *(item.get("choices") or []), item.get("answer")]
     return bool(item.get("prompt")) and all(
         isinstance(p, str) and collapse(p) in text for p in parts if p is not None
@@ -189,40 +214,92 @@ def _key_section(source_text):
     return len(source_text), {}
 
 
+def _find_choice_marks(block):
+    """The A, B, C... marks of a block's choices: one per line, inline, or a mix of both."""
+    marks = defaultdict(list)
+    for mark in _CHOICE_CANDIDATE.finditer(block):
+        marks[mark.group(1)].append(mark)
+
+    def before(mark):
+        return block[max(0, mark.start(1) - 2) : mark.start(1)]
+
+    def set_apart(mark):  # at a line start, or after a tab or a wide gap
+        gap = before(mark)
+        return gap.isspace() or gap[-1:] in ("", "\n", "\t")
+
+    best = []
+    for start in marks["A"]:
+        if not set_apart(start) and before(start)[0] not in "?:":
+            continue
+        run = [start]
+        for letter in "BCDEFGH":
+            later = [mark for mark in marks[letter] if mark.start() >= run[-1].end()]
+            # The initial in "A. J. B. Smith" never wins over a "B." that is set apart.
+            following = next(filter(set_apart, later), None) or next(
+                (m for m in later if "\n" not in block[run[-1].end() : m.start(1)]), None
+            )
+            if following is None:
+                break
+            run.append(following)
+        if len(run) >= 2 and len(run) > len(best):
+            best = run
+            if set_apart(start):
+                break
+    return best
+
+
 def extract_numbered(source_text):
     """Every numbered exercise ``source_text`` prints, with its offsets in that text."""
+    source_text = unicodedata.normalize("NFC", source_text)
     body_end, key = _key_section(source_text)
     body = source_text[:body_end]
+    collapsed = collapse(source_text)
     matches = list(NUMBER.finditer(body))
-    heading = SECTION.search(body)
+    # With "Câu 1" questions in the file, the key answers those: a bare "1." it also
+    # matches is a chapter heading, not a question.
+    labelled = any(not match.group(1)[0].isdigit() for match in matches)
+    strong, ambiguous = SECTION.search(body), _AMBIGUOUS_SECTION.search(body)
     result = []
     for index, match in enumerate(matches):
         end = matches[index + 1].start() if index + 1 < len(matches) else len(body)
         block = body[match.end() : end].strip()
-        if (
-            match.group(1)[0].isdigit()
-            and "?" not in block
-            and not (heading and heading.start() < match.start())
-        ):
-            continue
         answer = None
         answer_mark = ANSWER.search(block)
         if answer_mark:
             answer = block[answer_mark.end() :].strip() or None
             block = block[: answer_mark.start()].rstrip()
-        choice_marks = list(CHOICE.finditer(block))
-        choices = [
-            block[
-                m.end() : choice_marks[i + 1].start()
-                if i + 1 < len(choice_marks)
-                else len(block)
-            ].strip()
-            for i, m in enumerate(choice_marks)
-        ]
+        choice_marks = _find_choice_marks(block)
+        inline_single_line = bool(
+            choice_marks
+            and "\n" not in block[choice_marks[0].start(1) : choice_marks[-1].end()]
+        )
+        choices = []
+        for i, m in enumerate(choice_marks):
+            if i + 1 < len(choice_marks):
+                choice_end = choice_marks[i + 1].start()
+            elif inline_single_line:
+                nl = block.find("\n", m.end())
+                choice_end = nl if nl != -1 else len(block)
+            else:
+                choice_end = len(block)
+            choices.append(block[m.end() : choice_end].strip())
         prompt = block[: choice_marks[0].start()].strip() if choice_marks else block
         location = match.group(1).strip()
+        asks = "?" in block or len(choices) >= 2 or answer is not None
         if answer is None:
             answer = key.get(LABEL.search(location).group().lower())
+            asks = asks or (answer is not None and not labelled)
+        if (
+            match.group(1)[0].isdigit()
+            and not asks
+            and not (strong and strong.start() < match.start())
+            and not (
+                ambiguous
+                and ambiguous.start() < match.start()
+                and _EXERCISE_CUE.search(prompt)
+            )
+        ):
+            continue
         item = {
             **classify(prompt, choices, answer),
             "prompt": prompt,
@@ -233,7 +310,7 @@ def extract_numbered(source_text):
             "quote_start": match.start(1),
             "quote_end": match.end() + len(body[match.end() : end].rstrip()),
         }
-        if prompt and exact(item, source_text):
+        if prompt and _quoted(item, collapsed):
             item["quote_hash"] = quote_hash(prompt, choices, answer)
             result.append(item)
     return result
@@ -243,6 +320,7 @@ def without_answers(pages):
     """A file's ``pages`` without the answers :func:`extract_numbered` would read from
     them: each "Answer:" up to the next question, and the answer key (#279). The pages
     are read as one text, so an answer may run onto the next page."""
+    pages = [unicodedata.normalize("NFC", page) for page in pages]
     document = "\n".join(pages)
     body_end = _key_section(document)[0]
     starts = [match.start() for match in NUMBER.finditer(document, 0, body_end)] + [body_end]
@@ -270,7 +348,7 @@ def document_text(pages):
     and the offset where each page starts in it."""
     parts, starts, offset = [], [], 0
     for number, page in enumerate(pages, start=1):
-        lines = page.splitlines()
+        lines = unicodedata.normalize("NFC", page).splitlines()
         while lines and _furniture(lines[0], number):
             lines.pop(0)
         while lines and _furniture(lines[-1], number):
@@ -315,7 +393,8 @@ def store_private(db, course_id, file_name, owner_id):
     """Quote every numbered exercise of one file of the owner's material.
 
     Model-free and idempotent: an exercise's ID comes from its page and its words, so
-    a rerun inserts only what is new and keeps what the learner removed on review.
+    a rerun inserts only what is new and keeps what the learner removed on review. A
+    question an older parser misread is corrected in its own row, attempts kept (#634).
     """
     owner = db.scalar(text("SELECT owner_id FROM courses WHERE id=:id"), {"id": course_id})
     if owner != owner_id:
@@ -331,25 +410,31 @@ def store_private(db, course_id, file_name, owner_id):
     if not items:
         return []
 
-    candidates = []
+    # (page, where the question starts) -> its row. The page's text never changes under
+    # its ID (a new upload makes new pages), so the same place is the same question.
+    stored = {}
+    lookup_stmt = text(
+        "SELECT id, source_id, quote_start, quote_hash FROM exercises "
+        "WHERE origin='user_material' AND source_id IN :ids"
+    ).bindparams(bindparam("ids", expanding=True))
+    page_ids = [page["id"] for page in pages]
+    for start in range(0, len(page_ids), 500):
+        for row in db.execute(lookup_stmt, {"ids": page_ids[start : start + 500]}):
+            stored[row.source_id, row.quote_start] = row
+    existing = {row.id for row in stored.values()}
+
+    page_hashes = {}
+    insert_rows, corrected_rows, candidates = [], [], []
     for item in items:
         page = pages[item["page"] - 1]
         identifier = str(uuid5(NAMESPACE_URL, page["id"] + ":" + item["quote_hash"]))
+        choices = json.dumps(item["choices"], ensure_ascii=False)
+        old = stored.get((page["id"], item["quote_start"]))
+        if old is not None and (old.quote_hash == item["quote_hash"] or identifier not in existing):
+            identifier = old.id
+            if old.quote_hash != item["quote_hash"]:
+                corrected_rows.append({**item, "id": identifier, "choices": choices})
         candidates.append((identifier, page, item))
-    candidate_ids = list({identifier for identifier, _, _ in candidates})
-
-    lookup_stmt = text("SELECT id FROM exercises WHERE id IN :ids").bindparams(
-        bindparam("ids", expanding=True)
-    )
-    existing: set[str] = set()
-    for start in range(0, len(candidate_ids), 500):
-        existing.update(
-            db.scalars(lookup_stmt, {"ids": candidate_ids[start : start + 500]})
-        )
-
-    page_hashes = {}
-    insert_rows = []
-    for identifier, page, item in candidates:
         if identifier in existing:
             continue
         existing.add(identifier)
@@ -363,10 +448,19 @@ def store_private(db, course_id, file_name, owner_id):
                 "page": page["page"],
                 "owner_id": owner_id,
                 "source_hash": page_hashes[page["id"]],
-                "choices": json.dumps(item["choices"], ensure_ascii=False),
+                "choices": choices,
             }
         )
 
+    if corrected_rows:
+        db.execute(
+            text(
+                "UPDATE exercises SET type=:type, prompt=:prompt, choices=:choices, answer=:answer, "
+                "location=:location, quote_hash=:quote_hash, quote_end=:quote_end, "
+                "difficulty=:difficulty, bloom_level=:bloom_level WHERE id=:id"
+            ),
+            corrected_rows,
+        )
     if insert_rows:
         db.execute(
             text(

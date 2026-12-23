@@ -1,12 +1,13 @@
-import { checkFile, type Concept, type Graph, type Prereq } from "../concepts";
+import { checkFile } from "../concepts";
 import { BackendError, call, session } from "./backend";
 
-// Spec 8.1–8.2 on the real backend. The demo's stand-in is demo/courses.ts.
+// Spec 8.1–8.2 on the real backend.
 export type UploadResult = {
   file_name: string;
   pages: number;
   status: "processing" | "processed" | "error";
-  warning?: "scanned_pdf";
+  warning?: "scanned_pdf" | "unreadable_pages" | null;
+  unreadable_pages?: number[];
 };
 type Code =
   | "not_pdf"
@@ -33,33 +34,6 @@ export class ApiError extends Error {
   constructor(public code: Code) {
     super(code);
   }
-}
-
-/** A cited practice question (spec 10.2), stored as a draft for the course owner to review. */
-export type Item = {
-  id: string;
-  type: "mcq" | "short";
-  prompt: string;
-  choices: string[];
-  answer: string;
-  rubric: string[];
-  source_id: string;
-  page: number;
-  file_name: string;
-  status: string;
-};
-
-/** What the course materials page needs; the backend and the demo each provide one. */
-export interface CourseService {
-  /** True when every file is extracted and concepts are stored, so questions can be written. */
-  readonly live: boolean;
-  uploadSource(course: string, file: File): Promise<UploadResult>;
-  /** Concepts of the whole course after extracting ``fileName``. */
-  proposeConcepts(course: string, fileName: string): Promise<Graph>;
-  /** Writes new questions for a stored concept and returns all of its questions. */
-  generateItems(course: string, conceptId: string): Promise<Item[]>;
-  /** Deletes an uploaded file with its pages, node links and quoted exercises (#114). */
-  deleteSource(course: string, fileName: string): Promise<void>;
 }
 
 // shortcut: one fixed course until the course list (S2) lets the user pick one.
@@ -101,18 +75,6 @@ export function courseId(title: string): Promise<string> {
   return id;
 }
 
-export async function generateItems(
-  course: string,
-  conceptId: string,
-  selectedCourseId?: string,
-): Promise<Item[]> {
-  const id = selectedCourseId || (await courseId(course));
-  return backend<Item[]>(
-    `/courses/${id}/concepts/${encodeURIComponent(conceptId)}/items:find`,
-    { method: "POST" },
-  );
-}
-
 export type ApiMaterialKind = "slides" | "textbook" | "past_exam" | "other";
 
 export async function uploadSource(
@@ -135,54 +97,4 @@ export async function uploadSource(
     },
   );
   return { ...result, warning: result.warning ?? undefined };
-}
-
-export async function proposeConcepts(
-  course: string,
-  fileName: string,
-  selectedCourseId?: string,
-): Promise<Graph> {
-  const id = selectedCourseId || (await courseId(course));
-  const graph = await backend<{
-    concepts: Omit<Concept, "source_file">[];
-    prereqs: Prereq[];
-  }>(
-    `/courses/${id}/concepts:propose?file_name=${encodeURIComponent(fileName)}`,
-    { method: "POST" },
-  );
-  // shortcut: concepts carry no file name yet (see save_concepts); show pages only.
-  return {
-    concepts: graph.concepts.map((c) => ({ ...c, source_file: "" })),
-    prereqs: graph.prereqs,
-  };
-}
-
-export async function deleteSource(
-  course: string,
-  fileName: string,
-  selectedCourseId?: string,
-): Promise<void> {
-  await backend<void>(
-    `/courses/${selectedCourseId || (await courseId(course))}/sources/${encodeURIComponent(fileName)}`,
-    { method: "DELETE" },
-  );
-}
-
-export const backendCourses: CourseService = {
-  live: true,
-  uploadSource,
-  proposeConcepts,
-  generateItems,
-  deleteSource,
-};
-
-/** Bind materials to a course ID: titles are editable labels, not identifiers. */
-export function courseServiceFor(id: string): CourseService {
-  return {
-    live: true,
-    uploadSource: (title, file) => uploadSource(title, file, id),
-    proposeConcepts: (title, file) => proposeConcepts(title, file, id),
-    generateItems: (title, concept) => generateItems(title, concept, id),
-    deleteSource: (title, file) => deleteSource(title, file, id),
-  };
 }
