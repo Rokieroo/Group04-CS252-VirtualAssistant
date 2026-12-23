@@ -287,10 +287,8 @@ describe("Courses", () => {
     // An undated Final sits at its resolved_week, never at the raw week 1.
     expect(within(today).getByText("Week 15")).toBeTruthy();
     expect(within(today).queryByText("Week 1")).toBeNull();
-    expect(screen.getByText(/Getting started/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Hide" }));
     expect(screen.queryByText(/Getting started ·/)).toBeNull();
-    expect(localStorage.getItem("pathly.night.guide.hidden")).toBe("true");
+    expect(localStorage.getItem("pathly.night.guide.hidden")).toBeNull();
     expect(await screen.findByText("50%")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Data Structures" }));
     expect(location.hash).toBe("#roadmap");

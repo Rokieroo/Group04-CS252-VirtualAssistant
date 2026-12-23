@@ -16,6 +16,7 @@ import "./entry.css";
 type Activity = { title: string; minutes: number; reason: string; kind: "review" | "study"; node_id?: string | null };
 type Day = { day: string; total_minutes: number; free_minutes: number; items: Activity[]; deferred: Activity[] };
 
+const SHOW_GETTING_STARTED_GUIDE = false;
 const GUIDE_KEY = "pathly.night.guide.hidden";
 // Hidden courses stay in this browser until the API can hide or delete a course (backend gap #427).
 const HIDDEN_KEY = "pathly.night.hiddenCourses";
@@ -391,7 +392,7 @@ export default function Courses() {
         </div>
         <Button href={href("recap")}>{L.recap}</Button>
       </div>
-      {!guideHidden && guideCount < 4 && (
+      {SHOW_GETTING_STARTED_GUIDE && !guideHidden && guideCount < 4 && (
         <div className="card tight guide" aria-label={L.guide}>
           <span className="kicker">
             {L.guide} · {L.of(guideCount, 4)}
