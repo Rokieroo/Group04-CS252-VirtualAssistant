@@ -467,23 +467,24 @@ def store_private(db, course_id, file_name, owner_id, *, leaving=(), drop_unprin
                 "source_hash": hashes[page["id"]],
             }
         )
-    # The file's own exercises, and quotes the learner removed from the course's other files.
-    stored, removed_elsewhere = [], set()
+    # The file's own exercises, and every quote the learner removed in the course.
+    stored, removed = [], set()
     for row in db.execute(
         text(
             "SELECT e.id, e.source_id, e.page, e.quote_hash, e.source_hash, e.location, "
-            "e.prompt, e.choices, e.quote_start, e.quote_end, s.file_name "
+            "e.prompt, e.choices, e.quote_start, e.quote_end, e.verification_status, s.file_name "
             "FROM exercises e JOIN sources s ON s.id=e.source_id "
             "WHERE s.course_id=:course_id AND e.owner_id=:owner_id "
             "AND (s.file_name=:file_name OR e.verification_status='rejected') "
-            "ORDER BY s.page, e.quote_start, e.id"
+            # Its own page number: the file's rows may already have their new ones.
+            "ORDER BY e.page, e.quote_start, e.id"
         ),
         {"course_id": course_id, "owner_id": owner_id, "file_name": file_name},
     ).mappings():
         if row["file_name"] == file_name:
             stored.append({**row, "choices": json.loads(row["choices"] or "[]")})
-        else:
-            removed_elsewhere.add(row["quote_hash"])
+        if row["verification_status"] == "rejected":
+            removed.add(row["quote_hash"])
 
     printed = once_per_page(items)
     matched = match_quotes(stored, printed)
@@ -526,7 +527,7 @@ def store_private(db, course_id, file_name, owner_id, *, leaving=(), drop_unprin
                 **item,
                 "owner_id": owner_id,
                 "choices": json.dumps(item["choices"], ensure_ascii=False),
-                "status": "rejected" if item["quote_hash"] in removed_elsewhere else "verified",
+                "status": "rejected" if item["quote_hash"] in removed else "verified",
             }
         )
     if fresh:

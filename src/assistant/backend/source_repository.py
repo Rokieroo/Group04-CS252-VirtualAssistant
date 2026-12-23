@@ -8,6 +8,7 @@ has. ``plan_upload`` says beforehand what that would cost, so the learner can be
 
 import hashlib
 import json
+from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -33,6 +34,9 @@ class UploadPlan:
 
     kept: dict[int, Source] = field(default_factory=dict)  # new page number -> its row
     gone: list[Source] = field(default_factory=list)
+    same: bool = False  # every page has the words it had
+    # (ID of the page a question was on, number of the new page that prints it)
+    moves: list[tuple[str, int]] = field(default_factory=list)
     # Work the learner would lose, as the API reports it (see _lost_work).
     lost: dict | None = None
 
@@ -67,22 +71,31 @@ def plan_upload(
     kept = {new + 1: stored[old] for new, old in matched.items()}
     kept_ids = {row.id for row in kept.values()}
     gone = [row for row in stored if row.id not in kept_ids]
-    unprinted = _unprinted(db, course, file_name, texts, kept) if kind == "material" else None
-    lost = _lost_work(db, course, file_name, {row.id for row in gone}, unprinted)
-    return UploadPlan(kept=kept, gone=gone, lost=lost)
+    if len(kept) == len(stored) == len(texts) and all(
+        row.page == number and page_key(row.text) == page_key(texts[number - 1])
+        for number, row in kept.items()
+    ):
+        # Nothing is lost: a question that only a newer parser skips is still printed there.
+        return UploadPlan(kept=kept, same=True)
+    unprinted, moves = (
+        _requoted(db, course, file_name, texts, kept) if kind == "material" else (None, [])
+    )
+    lost = _lost_work(db, course, file_name, {row.id for row in gone}, unprinted, moves)
+    return UploadPlan(kept=kept, gone=gone, moves=moves, lost=lost)
 
 
-def _unprinted(db, course, file_name, texts, kept) -> list[Exercise]:
-    """The file's stored exercises that its new pages no longer print."""
+def _requoted(db, course, file_name, texts, kept) -> tuple[list[Exercise], list[tuple[str, int]]]:
+    """The file's stored exercises that its new pages no longer print, and where the
+    others move to (``UploadPlan.moves``)."""
     stored = db.scalars(
         select(Exercise)
         .join(Source, Source.id == Exercise.source_id)
         .where(_of_file(course.id, file_name), Exercise.owner_id == course.owner_id)
-        .order_by(Source.page, Exercise.quote_start, Exercise.id)
+        .order_by(Exercise.page, Exercise.quote_start, Exercise.id)  # as in store_private
         .execution_options(populate_existing=True)
     ).all()
     if not stored:
-        return []
+        return [], []
     hashes = [hashlib.sha256(text.encode()).hexdigest() for text in texts]
     # A new page has no row yet; its number stands for it.
     items = once_per_page(
@@ -107,10 +120,17 @@ def _unprinted(db, course, file_name, texts, kept) -> list[Exercise]:
         }
         for row in stored
     ]
-    return [stored[index] for index in match_quotes(rows, items).gone]
+    matched = match_quotes(rows, items)
+    moves = [
+        (stored[old].source_id, items[new]["page"])
+        for old, new in matched.same + matched.reread
+        if stored[old].source_id != items[new]["source_id"]
+        and stored[old].verification_status != REMOVED
+    ]
+    return [stored[index] for index in matched.gone], moves
 
 
-def _lost_work(db, course, file_name, gone_pages: set[str], unprinted) -> dict | None:
+def _lost_work(db, course, file_name, gone_pages: set[str], unprinted, moves) -> dict | None:
     """Count what hangs on the pages and exercises a new version drops; None when nothing.
 
     ``unprinted`` None: the file stops being material, so all its exercises go.
@@ -142,14 +162,15 @@ def _lost_work(db, course, file_name, gone_pages: set[str], unprinted) -> dict |
         .join(Source, Source.id == NodeMaterial.source_id)
         .where(of_file, NodeMaterial.method == "manual", NodeMaterial.confidence >= REVIEW)
     ).all()
-    # A pin, hide or note on the file is kept under the ID of its first page on the stage.
+    # A pin, hide or note on the file is kept under the ID of one of its pages.
     marks = db.scalars(
         select(PersonalSource.source_key)
         .join(Source, Source.id == PersonalSource.source_key)
         .where(of_file, (PersonalSource.state != "none") | (PersonalSource.note != ""))
     )
-    # A stage that keeps another page of the file has not lost the file.
-    staying = {node_id for page, node_id, _ in links if page not in gone_pages}
+    # A stage keeps the file while it has another page of it, or a question that moves to one.
+    leaving = gone_pages - {page for page, _ in moves}
+    staying = {node_id for page, node_id, _ in links if page not in leaving}
     lost = {
         "answers": sum(count for exercise_id, count in answers if exercise_id in dropped),
         "removed_quotes": sum(row.verification_status == REMOVED for row in unprinted),
@@ -176,9 +197,11 @@ def save_upload(
     kind: str,
     material_kind: str | None,
     now: datetime,
-) -> tuple[bool, list[dict]]:
-    """Store the new version as planned: (whether it differs, the exercises it prints)."""
+) -> tuple[bool, list[dict], list[str]]:
+    """Store the new version as planned: (whether it differs, the exercises it prints, the
+    IDs of pages that need a place on the roadmap)."""
     changed = bool(plan.gone) or len(plan.kept) < len(texts)
+    unplaced = []
     for number, row in plan.kept.items():
         if row.page != number:
             changed = True
@@ -187,19 +210,21 @@ def save_upload(
         row.page += 2 * _ASIDE
     db.flush()
     for number, row in plan.kept.items():
-        text = texts[number - 1]
+        text, note = texts[number - 1], notes[number - 1] or None
         words = page_key(text)
         if words != page_key(row.text):
             changed = True
             row.created_at = now  # a stage check written from the old page is stale
+            unplaced.append(row.id)
         elif not words:
             changed = True  # only a picture: another one would look the same from here
-        row.page, row.text = number, text
-        row.visual_notes = notes[number - 1] or None
+            if note != row.visual_notes:
+                unplaced.append(row.id)
+        row.page, row.text, row.visual_notes = number, text, note
         row.material_kind = material_kind or row.material_kind
     db.flush()
-    db.add_all(
-        Source(
+    added = {
+        number: Source(
             course_id=course.id,
             file_name=file_name,
             page=number,
@@ -211,14 +236,18 @@ def save_upload(
         )
         for number, (text, note) in enumerate(zip(texts, notes, strict=True), start=1)
         if number not in plan.kept
-    )
+    }
+    db.add_all(added.values())
     db.flush()
+    unplaced += [row.id for row in added.values()]
+    rows = plan.kept | added
+    _follow_questions(db, course.id, file_name, {(old, rows[new].id) for old, new in plan.moves})
     gone_ids = [row.id for row in plan.gone]
     # Before the old pages go: a question that is printed on another page now takes its
     # answers there. The learner has agreed to lose what is no longer printed.
     exercises = (
         store_private(
-            db, course.id, file_name, course.owner_id, leaving=gone_ids, drop_unprinted=True
+            db, course.id, file_name, course.owner_id, leaving=gone_ids, drop_unprinted=not plan.same
         )
         if kind == "material"
         else []
@@ -227,4 +256,33 @@ def save_upload(
         chunk = gone_ids[start : start + 500]
         db.execute(delete(PersonalSource).where(PersonalSource.source_key.in_(chunk)))
         db.execute(delete(Source).where(Source.id.in_(chunk)))
-    return changed, exercises
+    return changed, exercises, unplaced
+
+
+def _follow_questions(db, course_id: str, file_name: str, moves: set[tuple[str, str]]) -> None:
+    """A question that moves to another page takes its stages along, unless the learner
+    took that page off them."""
+    if not moves:
+        return
+    links = defaultdict(dict)  # page ID -> stage ID -> link
+    for link in db.scalars(
+        select(NodeMaterial)
+        .join(Source, Source.id == NodeMaterial.source_id)
+        .where(_of_file(course_id, file_name))
+    ):
+        links[link.source_id][link.node_id] = link
+    attached = {
+        page: [(link.node_id, link.confidence, link.method) for link in stages.values()
+               if link.confidence >= REVIEW]
+        for page, stages in links.items()
+    }
+    for old, new in sorted(moves):
+        for node_id, confidence, method in attached.get(old, ()):
+            there = links[new].get(node_id)
+            if there is None:
+                there = links[new][node_id] = NodeMaterial(node_id=node_id, source_id=new)
+                db.add(there)
+            elif there.method == "manual" or there.confidence >= confidence:
+                continue
+            there.confidence, there.method = confidence, method
+    db.flush()

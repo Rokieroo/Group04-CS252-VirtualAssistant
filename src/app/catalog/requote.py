@@ -9,14 +9,12 @@ now. Pure functions; the backend stores the result.
 import re
 import unicodedata
 from bisect import bisect_right
-from collections import defaultdict
+from collections import defaultdict, deque
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 _NUMBER = re.compile(r"(?i)\d+(?:\.\d+)*[a-z]?")
 _MARKER = re.compile(r"(?<!\w)[A-H][.)]")
-# Shorter openings ("Tính:", "True or false?") start too many different questions.
-_OPENING = 12
 
 
 def page_key(text: str) -> str:
@@ -86,40 +84,30 @@ def match_quotes(stored: Sequence[Mapping], items: Sequence[Mapping]) -> Requote
     after = [_keys(item) for item in items]
     free, left = dict.fromkeys(range(len(stored))), dict.fromkeys(range(len(items)))
 
-    def pair(into, key, fits=None):
-        waiting = defaultdict(list)
+    def pair(into, key):
+        waiting = defaultdict(deque)
         for old in free:
             waiting[key(before[old])].append(old)
         for index in list(left):
-            candidates = waiting.get(key(after[index]), [])
-            for old in candidates:
-                if fits is None or fits(before[old]["words"], after[index]["words"]):
-                    into.append((old, index))
-                    candidates.remove(old)
-                    del free[old], left[index]
-                    break
+            if candidates := waiting.get(key(after[index])):
+                old = candidates.popleft()
+                into.append((old, index))
+                del free[old], left[index]
 
+    # On its own page first, or another copy of a question would take its row.
     pair(result.same, lambda e: (e["page"], e["hash"]))
-    pair(result.same, lambda e: e["hash"])
     # The same place in the same text: only the way it is read has changed.
     pair(result.reread, lambda e: e["place"])
     pair(result.reread, lambda e: (e["page"], e["number"], e["words"]))
+    pair(result.same, lambda e: e["hash"])
     pair(result.reread, lambda e: (e["number"], e["words"]))
-    # An answer or an option may now be read apart from the text around it: on one page,
-    # the same number with the same opening words is the same question.
-    pair(result.reread, lambda e: (e["page"], e["number"]), _opens_alike)
     result.new, result.gone = list(left), list(free)
     return result
 
 
-def _opens_alike(before: str, after: str) -> bool:
-    short, long = sorted((before, after), key=len)
-    return len(short) >= _OPENING and long.startswith(short)
-
-
 def _keys(exercise: Mapping) -> dict:
     label = _NUMBER.search(exercise["location"] or "")
-    # The question's letters and digits, options included, however the options were split.
+    # All that is printed but the spacing, however the options were split: 7 - 3 is not 7 + 3.
     text = " ".join([exercise["prompt"] or "", *(exercise["choices"] or [])])
     text = unicodedata.normalize("NFC", _MARKER.sub(" ", text)).casefold()
     return {
@@ -127,5 +115,5 @@ def _keys(exercise: Mapping) -> dict:
         "place": (exercise["source_id"], exercise["source_hash"], exercise["quote_start"]),
         "hash": exercise["quote_hash"],
         "number": label.group().lower() if label else "",
-        "words": "".join(ch for ch in text if ch.isalnum()),
+        "words": "".join(text.split()),
     }

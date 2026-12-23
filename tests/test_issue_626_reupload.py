@@ -8,7 +8,9 @@ from conftest import make_pdf, register
 from sqlalchemy import event, func, select
 from sqlalchemy.dialects import postgresql
 
+from app.catalog import exercises
 from app.catalog.requote import match_pages, match_quotes
+from assistant.backend import source_repository
 from assistant.backend.catalog_models import (
     Concept,
     Exercise,
@@ -16,6 +18,7 @@ from assistant.backend.catalog_models import (
     Item,
     NodeMaterial,
 )
+from assistant.backend.jobs import run_once
 from assistant.backend.models import Job, PersonalSource, ReviewCard, Source
 
 API = "/api/v1"
@@ -236,6 +239,144 @@ def test_an_upload_locks_its_course_against_another_upload(app, client, headers,
 
     # A shared lock lets two uploads in; FOR UPDATE also stops rows that refer to the course.
     assert locks == ["NO KEY UPDATE"]
+
+
+def map_pages(app):
+    """Run the queued mapping jobs, offline: without a model they only suggest."""
+    while run_once(app.state.database.sessions, app.state.now()):
+        pass
+
+
+def test_pages_that_stay_keep_the_stage_the_model_gave_them(app, client, headers, stage):
+    course, node = stage
+    exam = question(1).replace("Câu", "Question")
+    old = make_pdf(exam, "")  # the second page is a picture, never "unchanged"
+    upload(client, headers, course, old, name="deck.pdf")
+    map_pages(app)
+    with app.state.database.sessions() as db:
+        first = db.scalar(select(Source).where(Source.page == 1))
+        db.merge(NodeMaterial(node_id=node, source_id=first.id, confidence=0.85, method="auto"))
+        db.commit()
+    before = practised(client, headers, node)
+    assert before
+
+    for new in (old, make_pdf(exam, "", "Summary slide")):
+        assert upload(client, headers, course, new, name="deck.pdf").status_code == 201
+        map_pages(app)
+        assert practised(client, headers, node) == before
+
+
+def test_a_question_that_moves_to_a_new_page_stays_on_its_stage(client, headers, stage):
+    course, node = stage
+    upload(client, headers, course, document(question(1) + "\n" + question(2)))
+    attach(client, headers, course, node)
+    answer(client, headers, node, quotes(client, headers, node)["Câu 2."])
+
+    assert upload(client, headers, course, document(question(1), question(2))).status_code == 201
+
+    assert practised(client, headers, node) == {"Câu 1.", "Câu 2."}
+
+
+def test_a_stage_follows_its_question_off_a_page_that_goes(client, headers, stage, milestone_roadmap):
+    course, node = stage
+    other = milestone_roadmap["nodes"][1]["id"]
+    upload(client, headers, course, document("Intro\n" + question(1), question(2)))
+    pages = {s["page"]: s["id"] for s in get(client, headers, f"/courses/{course}/sources")}
+    for target, page in ((node, 1), (other, 2)):
+        client.post(f"{API}/roadmap-nodes/{target}/materials", headers=headers,
+                    json={"source_id": pages[page]})
+
+    joined = upload(client, headers, course, document("Intro\n" + question(1) + "\n" + question(2)))
+
+    assert joined.status_code == 201, joined.text  # no stage loses the file, so nothing is asked
+    assert "Câu 2." in practised(client, headers, other)
+
+
+@pytest.mark.parametrize("new", [("Cover", "Merge sort", "Quick sort"), ("Quick sort", "Merge sort")])
+def test_a_pin_stays_when_another_page_comes_first(client, headers, stage, new):
+    course, node = stage
+    upload(client, headers, course, document("Merge sort", "Quick sort"))
+    attach(client, headers, course, node)
+
+    def shown():
+        [source] = [s for s in get(client, headers, f"/concepts/{node}/sources")["sources"]
+                    if s["kind"] == "user_material"]
+        return source
+
+    pinned = client.patch(f"{API}/concepts/{node}/library", headers=headers,
+                          json={"source_key": shown()["id"], "state": "pinned"})
+    assert pinned.status_code == 204
+
+    assert upload(client, headers, course, document(*new)).status_code == 201
+    attach(client, headers, course, node)
+
+    assert (shown()["personal_state"], len(shown()["pages"])) == ("pinned", len(new))
+
+
+def test_the_answered_copy_of_a_repeated_question_is_the_one_kept(client, headers, stage):
+    course, node = stage
+    upload(client, headers, course,
+           document("Phần một\n" + question(1), question(5), "Phần ba\n" + question(1)))
+    pages = {s["page"]: s["id"] for s in get(client, headers, f"/courses/{course}/sources")}
+    client.post(f"{API}/roadmap-nodes/{node}/materials", headers=headers,
+                json={"source_id": pages[1]})
+    answer(client, headers, node, quotes(client, headers, node)["Câu 1."])
+    attach(client, headers, course, node)
+
+    # Page 2 is now first, so the rows are renumbered before the questions are matched.
+    new = document(question(5), question(6), "Phần mới\n" + question(1))
+    assert upload(client, headers, course, new).status_code == 201
+
+    kept = get(client, headers, f"/roadmap-nodes/{node}/exercises/attempts")["attempts"]
+    assert len(kept) == 1
+
+
+def test_a_removed_quote_that_is_printed_again_stays_removed(client, headers, stage, worked):
+    course, node = stage
+    assert upload(client, headers, course, document(*EXAM, "Ôn lại\n" + question(3))).status_code == 201
+    attach(client, headers, course, node)
+    assert practised(client, headers, node) == {"Câu 1.", "Câu 2."}
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("Câu 1. Tính 7 + 3?\nĐáp án: 10", "Câu 1. Tính 7 - 3?\nĐáp án: 4"),
+        ("Câu 1. What is the output?\nĐáp án: 5",
+         "Câu 1. What is the output of print(2 * 4)?\nĐáp án: 8"),
+        ("Câu 1. Giới hạn là?\nA. +1\nB. -1\nĐáp án: A", "Câu 1. Giới hạn là?\nA. -1\nB. +1\nĐáp án: B"),
+    ],
+)
+def test_an_answer_never_moves_to_a_question_that_says_something_else(
+    client, headers, stage, old, new
+):
+    course, node = stage
+    upload(client, headers, course, document(old))
+    attach(client, headers, course, node)
+    answer(client, headers, node, quotes(client, headers, node)["Câu 1."], "A")
+
+    refused = upload(client, headers, course, document(new))
+
+    assert (refused.status_code, refused.json()["detail"]["answers"]) == (409, 1)
+
+
+def test_an_identical_file_loses_nothing_to_a_parser_that_skips_a_question(
+    client, headers, stage, monkeypatch
+):
+    course, node = stage
+    file = document(question(1), question(2))
+    upload(client, headers, course, file)
+    attach(client, headers, course, node)
+    answer(client, headers, node, quotes(client, headers, node)["Câu 2."])
+    read = exercises.extract_document
+    for module in (exercises, source_repository):
+        monkeypatch.setattr(module, "extract_document", lambda pages: read(pages)[:1])
+
+    again = upload(client, headers, course, file)
+
+    assert (again.status_code, again.json()["unchanged"]) == (201, True)
+    kept = get(client, headers, f"/roadmap-nodes/{node}/exercises/attempts")["attempts"]
+    assert len(kept) == 1
 
 
 def test_a_stage_that_loses_the_file_is_named(app, client, headers, stage, milestone_roadmap):

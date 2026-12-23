@@ -97,14 +97,17 @@ def latest_roadmap(db, course_id: str) -> Roadmap | None:
     ).first()
 
 
-def enqueue_mapping(db, course: Course, now: datetime, *, file_name=None) -> Job | None:
-    """Queue a mapping run when there is both material and a roadmap to map it onto."""
+def enqueue_mapping(
+    db, course: Course, now: datetime, *, file_name=None, source_ids=None
+) -> Job | None:
+    """Queue a mapping run when there is both material and a roadmap to map it onto.
+    With ``source_ids`` it places only these pages; the others keep their stages."""
     query = select(Source.id).where(Source.course_id == course.id, Source.kind == "material")
     if file_name is not None:
         query = query.where(Source.file_name == file_name)
     if db.scalar(query.limit(1)) is None or latest_roadmap(db, course.id) is None:
         return None
-    payload = {"course_id": course.id, "file_name": file_name}
+    payload = {"course_id": course.id, "file_name": file_name, "source_ids": source_ids}
     return enqueue(db, MAP_JOB, payload, now=now, user_id=course.owner_id)
 
 
@@ -143,16 +146,21 @@ def map_materials(db, payload: dict, now: datetime) -> dict:
     files = defaultdict(list)
     for source in db.scalars(query.order_by(Source.file_name, Source.page)):
         files[source.file_name].append(source)
+    only = payload.get("source_ids")
     raw_llm, embedding = get_client(), get_embedding_encoder()
     llm = raw_llm if can_invoke_llm(raw_llm) else None
     counts = {"status": "done", "files": len(files), "attached": 0, "suggested": 0}
     with track_llm_usage(db, "map_materials", now, keep_empty=False):
         for file_name, sources in files.items():
+            # The whole file is read for context, also when only some pages need a place.
+            unplaced = sources if only is None else [s for s in sources if s.id in only]
+            if not unplaced:
+                continue  # a later upload replaced them, and has its own run
             # Vision notes carry what the text layer misses (diagrams, photos).
             pages = [f"{s.text}\n{s.visual_notes or ''}" for s in sources]
             matches = map_pages(pages, nodes, embedding=embedding, llm=llm)
-            tag_pages(db, sources, llm=llm)
-            for match in _save(db, sources, matches):
+            tag_pages(db, unplaced, llm=llm)
+            for match in _save(db, unplaced, matches):
                 counts["attached" if match.confidence >= REVIEW else "suggested"] += 1
             store_private(db, course.id, file_name, course.owner_id)
         db.commit()  # first the mapping: a usage row that fails to save rolls back
@@ -175,8 +183,8 @@ def _save(db, sources, matches):
     by_page = {source.page: source for source in sources}
     saved = []
     for match in matches:
-        source = by_page[match.page]
-        if source.id in confirmed or (match.node_id, source.id) in decided:
+        source = by_page.get(match.page)
+        if source is None or source.id in confirmed or (match.node_id, source.id) in decided:
             continue
         db.add(
             NodeMaterial(

@@ -320,13 +320,16 @@ def upload_source(
         if db.scalar(row) is None:
             raise HTTPException(404, "Course not found")  # deleted in the meantime
         plan = _agreed_plan(db, course, name, pages, kind, confirm_loss)
-        changed, exercises = save_upload(
+        changed, exercises, unplaced = save_upload(
             db, course, name, pages, notes, plan, kind=kind, material_kind=material_kind, now=now
         )
-        # The same pages again keep the suggestions they already have.
+        # Pages that say what they said keep the stages they already have.
+        mapped = is_mapped(db, course_id, name)
         job = (
-            enqueue_mapping(db, course, now, file_name=name)
-            if kind == "material" and (changed or not is_mapped(db, course_id, name))
+            enqueue_mapping(
+                db, course, now, file_name=name, source_ids=unplaced if mapped else None
+            )
+            if kind == "material" and (unplaced or not mapped)
             else None
         )
         db.commit()
