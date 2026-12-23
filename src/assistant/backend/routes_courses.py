@@ -44,6 +44,7 @@ from app.llm import (
 
 from .catalog_models import Concept, ExerciseAttempt, Item, Placement, PointerReview
 from .dependencies import DB, CurrentUser
+from .llm_usage import track_llm_usage
 from .material_repository import delete_material, enqueue_mapping
 from .models import (
     Course,
@@ -62,6 +63,8 @@ from .models import (
     Task,
 )
 from .rate_limit import (
+    CONCEPTS_PROPOSE_PER_DAY,
+    CONCEPTS_PROPOSE_PER_MINUTE,
     SOURCE_VISION_PER_DAY,
     SOURCE_VISION_PER_MINUTE,
     enforce_rate_limit,
@@ -273,9 +276,10 @@ def upload_source(
                 now_fn=request.app.state.now,
                 units=vision_units,
             )
-            notes, upload_provider, upload_fallback = read_visuals_with_status(
-                vision, pdf, len(pages), _previous_notes(db, course_id, name, len(pages))
-            )
+            with track_llm_usage(db, "source_upload", request.app.state.now()):
+                notes, upload_provider, upload_fallback = read_visuals_with_status(
+                    vision, pdf, len(pages), _previous_notes(db, course_id, name, len(pages))
+                )
     else:
         notes = _previous_notes(db, course_id, name, len(pages)) if pdf else [""] * len(pages)
         upload_provider = "offline"
@@ -352,9 +356,14 @@ def _previous_notes(db, course_id: str, name: str, page_count: int) -> list[str]
     return previous
 
 
-@router.post("/courses/{course_id}/concepts:propose", response_model=ConceptGraphOut)
+@router.post(
+    "/courses/{course_id}/concepts:propose",
+    response_model=ConceptGraphOut,
+    responses=rate_limit_response("Concept proposal rate limit reached"),
+)
 def propose_concepts(
     course_id: str,
+    request: Request,
     db: DB,
     user: CurrentUser,
     llm: Annotated[LLMClient, Depends(get_client)],
@@ -365,6 +374,7 @@ def propose_concepts(
     Proposals never touch roadmap nodes, so ``origin = "syllabus"`` topics stay as imported (#321).
     """
     owned_course(db, course_id, user.id)
+    now = request.app.state.now()
     query = select(Source.file_name, Source.text, Source.visual_notes).where(
         Source.course_id == course_id)
     if file_name is not None:
@@ -376,26 +386,37 @@ def propose_concepts(
         notes.append(note or "")
     if not decks:
         raise HTTPException(404, "no_sources")
+    if can_invoke_llm(llm):
+        enforce_rate_limit(
+            db,
+            user.id,
+            "concepts_propose",
+            per_minute=CONCEPTS_PROPOSE_PER_MINUTE,
+            per_day=CONCEPTS_PROPOSE_PER_DAY,
+            detail="Concept proposal rate limit reached",
+            now=now,
+        )
     # A re-run revises what was proposed before rather than starting over.
     previous = [decode_concept(row) for row in db.execute(text(
                     "SELECT slug, title, summary, source_pages, source_refs FROM concepts "
                     "WHERE course_id = :course_id"), {"course_id": course_id}).mappings()]
-    for name, (pages, notes) in decks.items():
-        # Each deck revises only what it cites; other decks' concepts stay known by name.
-        deck_previous = [{**c, "source_pages": pages_in(c, name)} for c in previous]
-        failed: list[list[int]] = []
-        concepts = extract_concepts(llm, pages, notes, deck_previous, failed)
-        # A syllabus or agenda legitimately holds no concept and must not stop the other
-        # files; an empty result after a failed LLM call (quota, network, bad JSON) is
-        # reported rather than shown as an empty deck.
-        if not concepts and failed:
-            raise HTTPException(503, "concepts_unavailable")
-        save_concepts(db, course_id, concepts, name)
-    try:
-        db.commit()
-    except IntegrityError:  # a concurrent proposal inserted the same slug
-        db.rollback()
-        raise HTTPException(409, "proposal_in_progress") from None
+    with track_llm_usage(db, "concepts_propose", now):
+        for name, (pages, notes) in decks.items():
+            # Each deck revises only what it cites; other decks' concepts stay known by name.
+            deck_previous = [{**c, "source_pages": pages_in(c, name)} for c in previous]
+            failed: list[list[int]] = []
+            concepts = extract_concepts(llm, pages, notes, deck_previous, failed)
+            # A syllabus or agenda legitimately holds no concept and must not stop the other
+            # files; an empty result after a failed LLM call (quota, network, bad JSON) is
+            # reported rather than shown as an empty deck.
+            if not concepts and failed:
+                raise HTTPException(503, "concepts_unavailable")
+            save_concepts(db, course_id, concepts, name)
+        try:
+            db.commit()
+        except IntegrityError:  # a concurrent proposal inserted the same slug
+            db.rollback()
+            raise HTTPException(409, "proposal_in_progress") from None
     rows = db.execute(text(
         "SELECT id, slug, title, summary, bloom_level, source_pages, confirmed FROM concepts "
         "WHERE course_id = :course_id"), {"course_id": course_id}).mappings()

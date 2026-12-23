@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.llm import get_client
+from app.llm import can_invoke_llm, get_client
 from app.onboarding.goal_mapper import GoalNotCoveredError
 
 from .catalog_models import Placement
@@ -14,12 +14,19 @@ from .diagnostic_repository import (
     start_onboarding_diagnostic,
     submit_onboarding_diagnostic,
 )
+from .llm_usage import track_llm_usage
 from .models import Course, Roadmap
 from .placement_repository import (
     StaleAnswer,
     answer_placement,
     set_known,
     start_placement,
+)
+from .rate_limit import (
+    DIAGNOSTIC_START_PER_DAY,
+    DIAGNOSTIC_START_PER_MINUTE,
+    enforce_rate_limit,
+    rate_limit_response,
 )
 from .routes_core import _owned_roadmap
 from .routes_learning import AttemptOut, ExerciseOut, _node
@@ -128,9 +135,27 @@ def known(node_id: str, body: KnownIn, db: DB, user: CurrentUser):
     return {"node_id": node.id, "known": node.known, "changed": changed}
 
 
-@router.post("/onboarding/diagnostic:start", response_model=DiagnosticStartOut)
-def onboarding_diagnostic_start(data: DiagnosticStartIn, db: DB, user: CurrentUser):
+@router.post(
+    "/onboarding/diagnostic:start",
+    response_model=DiagnosticStartOut,
+    responses=rate_limit_response("Diagnostic start rate limit reached"),
+)
+def onboarding_diagnostic_start(
+    data: DiagnosticStartIn, request: Request, db: DB, user: CurrentUser
+):
     """Map learner goal onto domain courses and start a 5-8 question cited diagnostic (#330)."""
+    llm = get_client()
+    now = request.app.state.now()
+    if can_invoke_llm(llm):
+        enforce_rate_limit(
+            db,
+            user.id,
+            "diagnostic_start",
+            per_minute=DIAGNOSTIC_START_PER_MINUTE,
+            per_day=DIAGNOSTIC_START_PER_DAY,
+            detail="Diagnostic start rate limit reached",
+            now=now,
+        )
     # Release the DB connection back to the pool before synchronous LLM goal mapping;
     # the session is reopened only to store the started diagnostic.
     explicit_weekly_hours = "weekly_hours" in data.model_fields_set
@@ -147,20 +172,24 @@ def onboarding_diagnostic_start(data: DiagnosticStartIn, db: DB, user: CurrentUs
     _ = (user.id, user.account_level, user.weekly_hours)
     db.expunge(user)
     db.close()
-    try:
-        return start_onboarding_diagnostic(
-            user,
-            track=data.track,
-            goal_text=data.goal_text,
-            self_level=data.self_level,
-            weekly_hours=effective_weekly_hours,
-            target_deadline=data.target_deadline,
-            save_weekly_hours=should_save_weekly_hours,
-            llm=get_client(),
-            db=db,
-        )
-    except GoalNotCoveredError:
-        raise HTTPException(422, "goal_not_covered") from None
+    with track_llm_usage(db, "diagnostic_start", now):
+        try:
+            started = start_onboarding_diagnostic(
+                user,
+                track=data.track,
+                goal_text=data.goal_text,
+                self_level=data.self_level,
+                weekly_hours=effective_weekly_hours,
+                target_deadline=data.target_deadline,
+                save_weekly_hours=should_save_weekly_hours,
+                llm=llm,
+                db=db,
+            )
+        except GoalNotCoveredError:
+            started = None  # raised below: the model answered, so its call is still logged
+    if started is None:
+        raise HTTPException(422, "goal_not_covered")
+    return started
 
 
 @router.post(

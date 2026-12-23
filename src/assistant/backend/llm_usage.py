@@ -24,6 +24,14 @@ FEATURES = (
     "exercise_gen",
     "practice_gen",
     "roadmap_generate",
+    "concepts_propose",
+    "diagnostic_start",
+    "roadmap_propose",
+    "program_import",
+    "program_prereqs",
+    "source_upload",
+    "map_materials",
+    "assessment_grade",
 )
 
 

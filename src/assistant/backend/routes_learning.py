@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from app.llm import can_invoke_llm, get_client
 from app.qa import answer_question, exercise_hint
 from app.roadmap import (
     should_repropose_after_score,
@@ -42,6 +43,12 @@ from .models import (
     Source,
 )
 from .pointer_repository import pointers_for_node, review_pointer
+from .rate_limit import (
+    ASK_PER_DAY,
+    ASK_PER_MINUTE,
+    enforce_rate_limit,
+    rate_limit_response,
+)
 from .roadmap_repository import (
     owned_node,
 )
@@ -560,14 +567,29 @@ class HintOut(BaseModel):
     citation: ExerciseCitationOut
 
 
-@router.post("/roadmap-nodes/{node_id}/ask", response_model=AnswerOut)
+@router.post(
+    "/roadmap-nodes/{node_id}/ask",
+    response_model=AnswerOut,
+    responses=rate_limit_response("Ask rate limit reached"),
+)
 def ask(node_id: str, body: AskIn, db: DB, user: CurrentUser, request: Request):
     """Answer from the learner's own pages, every claim quoted verbatim (issue #163)."""
     node, roadmap, course = _node(db, node_id, user.id)
+    now = request.app.state.now()
+    if can_invoke_llm(get_client()):
+        enforce_rate_limit(
+            db,
+            user.id,
+            "ask",
+            per_minute=ASK_PER_MINUTE,
+            per_day=ASK_PER_DAY,
+            detail="Ask rate limit reached",
+            now=now,
+        )
     # shortcut: BM25 is rebuilt from every page of the course per question; index
     # the pages once per upload if courses grow past a few thousand pages.
     pages = db.scalars(select(Source).where(Source.course_id == course.id)).all()
-    with track_llm_usage(db, "ask", request.app.state.now()):
+    with track_llm_usage(db, "ask", now):
         answer = answer_question(body.question, pages)
     reading = (
         []
