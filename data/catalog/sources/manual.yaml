@@ -3629,3 +3629,776 @@ resources:
   subjects:
   - se
   - ct.requirements
+- title: 'Computer Networks: A Systems Approach — 1.3 Architecture'
+  url: https://book.systemsapproach.org/foundation/architecture.html
+  license: CC-BY-4.0
+  kind: book
+  subjects:
+  - net.protocols
+- title: 'Computer Networks: A Systems Approach — 9.1 Traditional Applications'
+  url: https://book.systemsapproach.org/applications/traditional.html
+  license: CC-BY-4.0
+  kind: book
+  subjects:
+  - net.protocols
+- title: 'Computer Networks: A Systems Approach — 9.3 Infrastructure Applications (DNS)'
+  url: https://book.systemsapproach.org/applications/infrastructure.html
+  license: CC-BY-4.0
+  kind: book
+  subjects:
+  - net.protocols
+- title: 'Computer Networks: A Systems Approach — 5.1 Simple Demultiplexor (UDP)'
+  url: https://book.systemsapproach.org/e2e/udp.html
+  license: CC-BY-4.0
+  kind: book
+  subjects:
+  - net.protocols
+- title: 'Computer Networks: A Systems Approach — 5.2 Reliable Byte Stream (TCP)'
+  url: https://book.systemsapproach.org/e2e/tcp.html
+  license: CC-BY-4.0
+  kind: book
+  subjects:
+  - net.protocols
+- title: 'Computer Networks: A Systems Approach — 6.3 TCP Congestion Control'
+  url: https://book.systemsapproach.org/congestion/tcpcc.html
+  license: CC-BY-4.0
+  kind: book
+  subjects:
+  - net.protocols
+- title: 'Computer Networks: A Systems Approach — 6.4 Advanced Congestion Control'
+  url: https://book.systemsapproach.org/congestion/avoidance.html
+  license: CC-BY-4.0
+  kind: book
+  subjects:
+  - net.protocols
+- title: 'Computer Networks: A Systems Approach — 3.4 Routing'
+  url: https://book.systemsapproach.org/internetworking/routing.html
+  license: CC-BY-4.0
+  kind: book
+  subjects:
+  - net.protocols
+- title: 'Computer Networks: A Systems Approach — 2.4 Error Detection'
+  url: https://book.systemsapproach.org/direct/error.html
+  license: CC-BY-4.0
+  kind: book
+  subjects:
+  - net.link
+- title: 'Computer Networks: A Systems Approach — 2.6 Multi-Access Networks (Ethernet)'
+  url: https://book.systemsapproach.org/direct/ethernet.html
+  license: CC-BY-4.0
+  kind: book
+  subjects:
+  - net.link
+- title: 'Computer Networks: A Systems Approach — 2.7 Wireless Networks'
+  url: https://book.systemsapproach.org/direct/wireless.html
+  license: CC-BY-4.0
+  kind: book
+  subjects:
+  - net.link
+- title: High Performance Browser Networking — HTTP/2
+  url: https://hpbn.co/http2/
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - net.protocols
+- title: High Performance Browser Networking — Building Blocks of TCP
+  url: https://hpbn.co/building-blocks-of-tcp/
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - net.protocols
+- title: 'OSTEP: Introduction to Operating Systems'
+  url: https://pages.cs.wisc.edu/~remzi/OSTEP/intro.pdf
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - os
+- title: 'OSTEP: Limited Direct Execution (System Calls and Context Switches)'
+  url: https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-mechanisms.pdf
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - os.process
+- title: 'OSTEP: Segmentation'
+  url: https://pages.cs.wisc.edu/~remzi/OSTEP/vm-segmentation.pdf
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - os.memory
+- title: 'OSTEP: Address Translation'
+  url: https://pages.cs.wisc.edu/~remzi/OSTEP/vm-mechanism.pdf
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - os.memory
+- title: 'OSTEP: Redundant Arrays of Inexpensive Disks (RAID)'
+  url: https://pages.cs.wisc.edu/~remzi/OSTEP/file-raid.pdf
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - os.files
+- title: 'OSTEP: Hard Disk Drives and Disk Scheduling'
+  url: https://pages.cs.wisc.edu/~remzi/OSTEP/file-disks.pdf
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - os.files
+- title: pipe(7) — Linux manual page
+  url: https://man7.org/linux/man-pages/man7/pipe.7.html
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - os.process
+- title: OWASP Top 10
+  url: https://owasp.org/projects/top-ten
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - sec
+- title: OWASP Password Storage Cheat Sheet
+  url: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+  license: CC-BY-SA-4.0
+  kind: reading
+  subjects:
+  - sec.access
+- title: OWASP Authentication Cheat Sheet
+  url: https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
+  license: CC-BY-SA-4.0
+  kind: reading
+  subjects:
+  - sec.access
+- title: OWASP OAuth 2.0 Protocol Cheat Sheet
+  url: https://cheatsheetseries.owasp.org/cheatsheets/OAuth2_Cheat_Sheet.html
+  license: CC-BY-SA-4.0
+  kind: reading
+  subjects:
+  - sec.access
+- title: OWASP Injection Prevention Cheat Sheet
+  url: https://cheatsheetseries.owasp.org/cheatsheets/Injection_Prevention_Cheat_Sheet.html
+  license: CC-BY-SA-4.0
+  kind: reading
+  subjects:
+  - sec
+- title: OWASP Cross Site Scripting Prevention Cheat Sheet
+  url: https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html
+  license: CC-BY-SA-4.0
+  kind: reading
+  subjects:
+  - sec
+- title: OWASP Threat Modeling Cheat Sheet
+  url: https://cheatsheetseries.owasp.org/cheatsheets/Threat_Modeling_Cheat_Sheet.html
+  license: CC-BY-SA-4.0
+  kind: reading
+  subjects:
+  - sec
+- title: 'UC Berkeley CS161: Symmetric-Key Cryptography'
+  url: https://textbook.cs161.org/crypto/symmetric.html
+  license: CC-BY-SA-4.0
+  kind: book
+  subjects:
+  - sec.crypto
+- title: 'UC Berkeley CS161: Public-Key Encryption'
+  url: https://textbook.cs161.org/crypto/public-key.html
+  license: CC-BY-SA-4.0
+  kind: book
+  subjects:
+  - sec.crypto
+- title: 'UC Berkeley CS161: Cryptographic Hashes'
+  url: https://textbook.cs161.org/crypto/hashes.html
+  license: CC-BY-SA-4.0
+  kind: book
+  subjects:
+  - sec.crypto
+- title: 'UC Berkeley CS161: Message Authentication Codes (MACs)'
+  url: https://textbook.cs161.org/crypto/macs.html
+  license: CC-BY-SA-4.0
+  kind: book
+  subjects:
+  - sec.crypto
+- title: 'UC Berkeley CS161: Digital Signatures'
+  url: https://textbook.cs161.org/crypto/signatures.html
+  license: CC-BY-SA-4.0
+  kind: book
+  subjects:
+  - sec.crypto
+- title: 'UC Berkeley CS161: Certificates'
+  url: https://textbook.cs161.org/crypto/certificates.html
+  license: CC-BY-SA-4.0
+  kind: book
+  subjects:
+  - sec.crypto
+- title: 'UC Berkeley CS161: TLS'
+  url: https://textbook.cs161.org/network/tls.html
+  license: CC-BY-SA-4.0
+  kind: book
+  subjects:
+  - sec.crypto
+- title: 'UC Berkeley CS161: Firewalls'
+  url: https://textbook.cs161.org/network/firewalls.html
+  license: CC-BY-SA-4.0
+  kind: book
+  subjects:
+  - sec
+- title: 'UC Berkeley CS161: Intrusion Detection'
+  url: https://textbook.cs161.org/network/intrusion-detection.html
+  license: CC-BY-SA-4.0
+  kind: book
+  subjects:
+  - sec
+- title: 'UC Berkeley CS161: Security Principles'
+  url: https://textbook.cs161.org/principles/principles.html
+  license: CC-BY-SA-4.0
+  kind: book
+  subjects:
+  - sec
+- title: 'Kubernetes Documentation: Pods'
+  url: https://kubernetes.io/docs/concepts/workloads/pods/
+  license: CC-BY-4.0
+  kind: reading
+  subjects:
+  - cloud.virtual
+- title: 'Kubernetes Documentation: Service'
+  url: https://kubernetes.io/docs/concepts/services-networking/service/
+  license: CC-BY-4.0
+  kind: reading
+  subjects:
+  - cloud.virtual
+- title: 'Kubernetes Documentation: Deployments'
+  url: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+  license: CC-BY-4.0
+  kind: reading
+  subjects:
+  - cloud.virtual
+- title: 'Kubernetes Documentation: Ingress'
+  url: https://kubernetes.io/docs/concepts/services-networking/ingress/
+  license: CC-BY-4.0
+  kind: reading
+  subjects:
+  - cloud.virtual
+- title: What is Terraform? (Infrastructure as Code)
+  url: https://developer.hashicorp.com/terraform/intro
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - cloud.services
+- title: Understanding GitHub Actions
+  url: https://docs.github.com/en/actions/get-started/understand-github-actions
+  license: CC-BY-4.0
+  kind: reading
+  subjects:
+  - cloud.services
+- title: Prometheus Overview
+  url: https://prometheus.io/docs/introduction/overview/
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - cloud.services
+- title: 'OpenTelemetry: Traces (Distributed Tracing)'
+  url: https://opentelemetry.io/docs/concepts/signals/traces/
+  license: CC-BY-4.0
+  kind: reading
+  subjects:
+  - cloud.services
+- title: What is Virtualization? (AWS)
+  url: https://aws.amazon.com/what-is/virtualization/
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - cloud.virtual
+- title: What is Object Storage? (Google Cloud)
+  url: https://cloud.google.com/learn/what-is-object-storage
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - cloud.services
+- title: Review Your Storage Options (Azure Architecture Center)
+  url: https://learn.microsoft.com/en-us/azure/architecture/guide/technology-choices/storage-options
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - cloud.services
+- title: What is Scrum? (Atlassian Agile Coach)
+  url: https://www.atlassian.com/agile/scrum
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - se.process
+- title: Gitflow Workflow (Atlassian Git Tutorial)
+  url: https://www.atlassian.com/git/tutorials/comparing-workflows/gitflow-workflow
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - se.process
+- title: User Stories with Examples and a Template (Atlassian)
+  url: https://www.atlassian.com/agile/project-management/user-stories
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - se.process
+  - ct.requirements
+- title: Trunk Based Development
+  url: https://trunkbaseddevelopment.com/
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - se.process
+- title: 'Google Engineering Practices: Code Review'
+  url: https://google.github.io/eng-practices/review/
+  license: CC-BY-3.0
+  kind: reading
+  subjects:
+  - se.process
+- title: Test Driven Development (Martin Fowler)
+  url: https://martinfowler.com/bliki/TestDrivenDevelopment.html
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - se.testing
+- title: 'The Practical Test Pyramid: Test Automation'
+  url: https://martinfowler.com/articles/practical-test-pyramid.html
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - se.testing
+- title: 'Mocks Aren''t Stubs: Mocking in Tests'
+  url: https://martinfowler.com/articles/mocksArentStubs.html
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - se.testing
+- title: Continuous Integration (Martin Fowler)
+  url: https://martinfowler.com/articles/continuousIntegration.html
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - se.process
+- title: Technical Debt (Martin Fowler)
+  url: https://martinfowler.com/bliki/TechnicalDebt.html
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - se.process
+- title: Code Smells (Refactoring Guru)
+  url: https://refactoring.guru/refactoring/smells
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - se.process
+- title: Behaviour-Driven Development (Cucumber)
+  url: https://cucumber.io/docs/bdd/
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - se.testing
+- title: 'Load Test Types: Performance Testing (Grafana k6)'
+  url: https://grafana.com/docs/k6/latest/testing-guides/test-types/
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - se.testing
+- title: 'Branch Coverage Measurement: Code Coverage (Coverage.py)'
+  url: https://coverage.readthedocs.io/en/latest/branch.html
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - se.testing
+- title: 'scikit-learn User Guide: Linear Models (Linear Regression, Ridge, Lasso)'
+  url: https://scikit-learn.org/stable/modules/linear_model.html
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - ml.supervised
+- title: 'scikit-learn User Guide: Support Vector Machines'
+  url: https://scikit-learn.org/stable/modules/svm.html
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - ml.supervised
+- title: 'scikit-learn User Guide: Ensembles (Gradient Boosting, Random Forests, Bagging)'
+  url: https://scikit-learn.org/stable/modules/ensemble.html
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - ml.supervised
+- title: 'scikit-learn User Guide: Decision Trees'
+  url: https://scikit-learn.org/stable/modules/tree.html
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - ml.supervised
+- title: 'Google Machine Learning: Matrix Factorization for Recommender Systems'
+  url: https://developers.google.com/machine-learning/recommendation/collaborative/matrix
+  license: CC-BY-4.0
+  kind: course
+  subjects:
+  - ml
+- title: 'Google Machine Learning Crash Course: Overfitting'
+  url: https://developers.google.com/machine-learning/crash-course/overfitting/overfitting
+  license: CC-BY-4.0
+  kind: course
+  subjects:
+  - ml
+- title: 'Google Machine Learning Crash Course: Production ML Systems'
+  url: https://developers.google.com/machine-learning/crash-course/production-ml-systems
+  license: CC-BY-4.0
+  kind: course
+  subjects:
+  - ml
+- title: Dive into Deep Learning — Adam
+  url: https://d2l.ai/chapter_optimization/adam.html
+  license: CC-BY-SA-4.0
+  kind: book
+  subjects:
+  - ml.neural
+  - math.optimization
+- title: Dive into Deep Learning — Gradient Descent
+  url: https://d2l.ai/chapter_optimization/gd.html
+  license: CC-BY-SA-4.0
+  kind: book
+  subjects:
+  - math.optimization
+- title: 'UC Berkeley CS188: Informed Search (Heuristics, Greedy Search, A*)'
+  url: https://inst.eecs.berkeley.edu/~cs188/textbook/search/informed.html
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - ai.search
+- title: 'UC Berkeley CS188: Logic (Propositional Logic and Inference)'
+  url: https://inst.eecs.berkeley.edu/~cs188/textbook/logic/
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - ai.logic
+- title: 'Artificial Intelligence 3E: Reasoning with Constraints'
+  url: https://artint.info/3e/html/ArtInt3e.Ch4.html
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - ai.search
+- title: 'Artificial Intelligence 3E: Propositions and Inference'
+  url: https://artint.info/3e/html/ArtInt3e.Ch5.html
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - ai.logic
+- title: 'Discrete Mathematics: An Open Introduction — Propositional Logic'
+  url: https://discrete.openmathbooks.org/dmoi3/sec_propositional.html
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - math.discrete
+- title: 'Discrete Mathematics: An Open Introduction — Sets'
+  url: https://discrete.openmathbooks.org/dmoi3/sec_intro-sets.html
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - math.discrete
+- title: 'Discrete Mathematics: An Open Introduction — Functions'
+  url: https://discrete.openmathbooks.org/dmoi3/sec_intro-functions.html
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - math.discrete
+- title: 'Discrete Mathematics: An Open Introduction — Mathematical Induction'
+  url: https://discrete.openmathbooks.org/dmoi3/sec_seq-induction.html
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - math.discrete
+- title: 'Discrete Mathematics: An Open Introduction — Combinations and Permutations'
+  url: https://discrete.openmathbooks.org/dmoi3/sec_counting-combperm.html
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - math.discrete
+- title: 'Discrete Mathematics: An Open Introduction — Solving Recurrence Relations'
+  url: https://discrete.openmathbooks.org/dmoi3/sec_recurrence.html
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - math.discrete
+- title: 'Discrete Mathematics: An Open Introduction — Trees'
+  url: https://discrete.openmathbooks.org/dmoi3/sec_trees.html
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - math.discrete
+- title: 'Discrete Mathematics: An Open Introduction — Graph Theory Definitions'
+  url: https://discrete.openmathbooks.org/dmoi3/sec_gt-intro.html
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - math.discrete
+- title: 'Random: Probability, Statistics — Conditional Probability'
+  url: https://www.randomservices.org/random/prob/Conditional.html
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - math.probability
+- title: 'Random: Probability, Statistics — The Central Limit Theorem'
+  url: https://www.randomservices.org/random/sample/CLT.html
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - math.stats
+  - math.probability
+- title: 'Online Statistics Education: Sampling Distribution of the Mean'
+  url: https://onlinestatbook.com/2/sampling_distributions/samp_dist_mean.html
+  license: PUBLIC-DOMAIN
+  kind: book
+  subjects:
+  - math.stats
+- title: 'Online Statistics Education: Confidence Interval for the Mean'
+  url: https://onlinestatbook.com/2/estimation/mean.html
+  license: PUBLIC-DOMAIN
+  kind: book
+  subjects:
+  - math.stats
+- title: 'Online Statistics Education: Basic Concepts in Probability'
+  url: https://onlinestatbook.com/2/probability/basic.html
+  license: PUBLIC-DOMAIN
+  kind: book
+  subjects:
+  - math.probability
+- title: 'Seeing Theory: Compound Probability (Brown University)'
+  url: https://seeing-theory.brown.edu/compound-probability/index.html
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - math.probability
+- title: Convex Optimization (Boyd and Vandenberghe)
+  url: https://web.stanford.edu/~boyd/cvxbook/
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - math.optimization
+- title: 'Stanford CS107: Guide to x86-64 Machine Programming'
+  url: https://web.stanford.edu/class/cs107/guide/x86-64.html
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - prog.systems
+- title: 'Dive Into Systems: Functions and Procedures in Assembly'
+  url: https://diveintosystems.org/book/C7-x86_64/functions.html
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - prog.systems
+- title: 'Dive Into Systems: Arrays in Assembly'
+  url: https://diveintosystems.org/book/C7-x86_64/arrays.html
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - prog.systems
+- title: 'Dive Into Systems: Assembly Basics'
+  url: https://diveintosystems.org/book/C7-x86_64/basics.html
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - prog.systems
+- title: 'Dive Into Systems: The Memory Hierarchy'
+  url: https://diveintosystems.org/book/C11-MemHierarchy/mem_hierarchy.html
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - prog.systems
+- title: 'Dive Into Systems: Floating-Point Representation'
+  url: https://diveintosystems.org/book/C4-Binary/floating_point.html
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - prog.systems
+- title: The Floating-Point Guide
+  url: https://floating-point-gui.de/
+  license: CC-BY-3.0
+  kind: reading
+  subjects:
+  - prog.systems
+- title: 'UC Berkeley CS186: Relational Algebra'
+  url: https://cs186berkeley.net/notes/note6/
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - db.sql
+- title: 'UC Berkeley CS186: Query Optimization'
+  url: https://cs186berkeley.net/notes/note10/
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - db.sql
+- title: 'Princeton Algorithms: Bags, Queues, and Stacks'
+  url: https://algs4.cs.princeton.edu/13stacks/
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - ds.lists
+- title: 'Princeton Algorithms: Hash Tables'
+  url: https://algs4.cs.princeton.edu/34hash/
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - ds.algorithms
+- title: 'Princeton Algorithms: Quicksort'
+  url: https://algs4.cs.princeton.edu/23quicksort/
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - ds.algorithms
+- title: 'Princeton Algorithms: Analysis of Algorithms'
+  url: https://algs4.cs.princeton.edu/14analysis/
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - ds.algorithms
+- title: Introduction to Dynamic Programming (CP-Algorithms)
+  url: https://cp-algorithms.com/dynamic_programming/intro-to-dp.html
+  license: CC-BY-SA-4.0
+  kind: reading
+  subjects:
+  - ds.algorithms
+- title: Greedy Algorithm (Programiz)
+  url: https://www.programiz.com/dsa/greedy-algorithm
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - ds.algorithms
+- title: Divide and Conquer Algorithm (Programiz)
+  url: https://www.programiz.com/dsa/divide-and-conquer
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - ds.algorithms
+- title: 'Princeton Algorithms: Intractability (P, NP, and NP-Completeness)'
+  url: https://algs4.cs.princeton.edu/66intractability/
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - ds.algorithms
+- title: 'NLTK Book: Categorizing and Tagging Words'
+  url: https://www.nltk.org/book/ch05.html
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - ai.nlp
+- title: How Do Transformers Work? (Hugging Face)
+  url: https://huggingface.co/learn/llm-course/chapter1/4
+  license: ALL-RIGHTS-RESERVED
+  kind: course
+  subjects:
+  - ai.nlp
+  - ml.neural
+- title: Catalog of Patterns of Distributed Systems
+  url: https://martinfowler.com/articles/patterns-of-distributed-systems/
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - cloud.distributed
+- title: The Raft Consensus Algorithm
+  url: https://raft.github.io/
+  license: CC-BY-3.0
+  kind: reading
+  subjects:
+  - cloud.distributed
+- title: 'Google SRE Book: Distributed Consensus and the CAP Theorem'
+  url: https://sre.google/sre-book/managing-critical-state/
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - cloud.distributed
+- title: 'Database Design (2nd Edition): Normalization'
+  url: https://opentextbc.ca/dbdesign01/chapter/chapter-12-normalization/
+  license: CC-BY-4.0
+  kind: book
+  subjects:
+  - db.design
+- title: 'Database Design (2nd Edition): The Entity Relationship Data Model'
+  url: https://opentextbc.ca/dbdesign01/chapter/chapter-8-entity-relationship-model/
+  license: CC-BY-4.0
+  kind: book
+  subjects:
+  - db.design
+- title: 'scikit-learn User Guide: Clustering'
+  url: https://scikit-learn.org/stable/modules/clustering.html
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - ml.clustering
+- title: 'Interactive Linear Algebra: Matrix Multiplication'
+  url: https://textbooks.math.gatech.edu/ila/matrix-multiplication.html
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - math.linear
+- title: 'Interactive Linear Algebra: Eigenvalues and Eigenvectors'
+  url: https://textbooks.math.gatech.edu/ila/eigenvectors.html
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - math.linear
+- title: 'Python Numerical Methods: Newton-Raphson Method'
+  url: https://pythonnumericalmethods.studentorg.berkeley.edu/notebooks/chapter19.04-Newton-Raphson-Method.html
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - math.numerical
+- title: 'Python Numerical Methods: Numerical Integration'
+  url: https://pythonnumericalmethods.studentorg.berkeley.edu/notebooks/chapter21.00-Numerical-Integration.html
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - math.numerical
+- title: Authentication vs. Authorization (Auth0 Docs)
+  url: https://auth0.com/docs/get-started/identity-fundamentals/authentication-and-authorization
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - sec.access
+- title: The C4 Model for Visualising Software Architecture
+  url: https://c4model.com/
+  license: CC-BY-4.0
+  kind: reading
+  subjects:
+  - ct.architecture
+- title: Microservice Architecture Pattern
+  url: https://microservices.io/patterns/microservices.html
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - ct.architecture
+  - cloud.distributed
+- title: What Is the Cloud? (Cloudflare Learning Center)
+  url: https://www.cloudflare.com/learning/cloud/what-is-the-cloud/
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - cloud
+- title: What Is a LAN? (Cloudflare Learning Center)
+  url: https://www.cloudflare.com/learning/network-layer/what-is-a-lan/
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - net.link
+- title: The Twelve-Factor App
+  url: https://12factor.net/
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - ct.deployment
+- title: 'NLTK Book: Accessing Text Corpora and Lexical Resources'
+  url: https://www.nltk.org/book/ch02.html
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - ai.nlp
+- title: 'NLTK Book: Analyzing Sentence Structure (Grammar and Parsing)'
+  url: https://www.nltk.org/book/ch08.html
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - ai.nlp
+- title: 'NLTK Book: Analyzing the Meaning of Sentences (Semantics)'
+  url: https://www.nltk.org/book/ch10.html
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - ai.nlp
