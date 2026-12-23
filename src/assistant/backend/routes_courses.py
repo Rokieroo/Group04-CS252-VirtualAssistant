@@ -45,6 +45,7 @@ from .catalog_models import Concept, ExerciseAttempt, Item, Placement, PointerRe
 from .dependencies import DB, CurrentUser
 from .llm_usage import track_llm_usage
 from .material_repository import (
+    course_materials,
     delete_material,
     enqueue_mapping,
     is_mapped,
@@ -84,6 +85,7 @@ from .schemas import (
     ConceptGraphOut,
     CourseCreate,
     CourseInsightsOut,
+    CourseMaterialsOut,
     CourseOut,
     CoursePrereqIn,
     CoursePrereqOut,
@@ -221,6 +223,12 @@ def _sanitize_file_name(raw: str | None) -> str:
         return sanitize_file_name(raw)
     except InvalidFileName as exc:
         raise HTTPException(422, exc.code) from None
+
+
+@router.get("/courses/{course_id}/materials", response_model=CourseMaterialsOut)
+def list_course_materials(course_id: str, db: DB, user: CurrentUser):
+    """The course's material files, each with its stages and how many exercises it has."""
+    return course_materials(db, owned_course(db, course_id, user.id))
 
 
 @router.post(

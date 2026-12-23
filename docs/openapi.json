@@ -634,6 +634,54 @@
         }
       }
     },
+    "/api/v1/courses/{course_id}/materials": {
+      "get": {
+        "tags": [
+          "Courses and sources"
+        ],
+        "summary": "List Course Materials",
+        "description": "The course's material files, each with its stages and how many exercises it has.",
+        "operationId": "list_course_materials_api_v1_courses__course_id__materials_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseMaterialsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/courses/{course_id}/sources/{file_name}": {
       "delete": {
         "tags": [
@@ -9470,6 +9518,152 @@
           "message_en"
         ],
         "title": "CourseInsightsOut"
+      },
+      "CourseMaterialOut": {
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "title": "Source Id"
+          },
+          "file_name": {
+            "type": "string",
+            "title": "File Name"
+          },
+          "material_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "slides",
+                  "textbook",
+                  "past_exam",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Kind"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "unreadable_pages": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Unreadable Pages"
+          },
+          "exercise_count": {
+            "type": "integer",
+            "title": "Exercise Count",
+            "default": 0
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/CourseMaterialStageOut"
+            },
+            "type": "array",
+            "title": "Stages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_id",
+          "file_name",
+          "pages"
+        ],
+        "title": "CourseMaterialOut"
+      },
+      "CourseMaterialStageOut": {
+        "properties": {
+          "node_id": {
+            "type": "string",
+            "title": "Node Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "week": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "attached",
+              "suggested"
+            ],
+            "title": "Status"
+          },
+          "pages": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Pages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id",
+          "title",
+          "status",
+          "pages"
+        ],
+        "title": "CourseMaterialStageOut",
+        "description": "The pages of one file on one stage: attached, or suggested and awaiting one tap."
+      },
+      "CourseMaterialsOut": {
+        "properties": {
+          "course_id": {
+            "type": "string",
+            "title": "Course Id"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/CourseMaterialOut"
+            },
+            "type": "array",
+            "title": "Files"
+          },
+          "reserved_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reserved Names"
+          }
+        },
+        "type": "object",
+        "required": [
+          "course_id",
+          "files"
+        ],
+        "title": "CourseMaterialsOut"
       },
       "CourseOut": {
         "properties": {

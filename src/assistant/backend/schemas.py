@@ -660,6 +660,34 @@ class UploadOut(Output):
     fallback_reason: str | None = None
 
 
+class CourseMaterialStageOut(Output):
+    """The pages of one file on one stage: attached, or suggested and awaiting one tap."""
+
+    node_id: str
+    title: str
+    week: int | None = None
+    status: Literal["attached", "suggested"]
+    pages: list[int]
+
+
+class CourseMaterialOut(Output):
+    source_id: str  # its first page, to open the file at
+    file_name: str
+    material_kind: MaterialKind | None = None
+    created_at: Timestamp | None = None
+    pages: int
+    unreadable_pages: list[int] = Field(default_factory=list)  # stored without any text
+    exercise_count: int = 0
+    stages: list[CourseMaterialStageOut] = Field(default_factory=list)
+
+
+class CourseMaterialsOut(Output):
+    course_id: str
+    files: list[CourseMaterialOut]
+    # Syllabus files: material uploaded under one of these names would replace its pages.
+    reserved_names: list[str] = Field(default_factory=list)
+
+
 class ConceptOut(Output):
     id: str
     slug: str

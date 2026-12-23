@@ -17,7 +17,7 @@ from collections import defaultdict
 from collections.abc import Collection
 from datetime import datetime
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 
 from app.catalog.exercises import extract_document, store_private
 from app.catalog.taxonomy import ensure_taxonomy, tag_resource
@@ -270,6 +270,70 @@ def _count_exercises(db, files) -> None:
             group["exercise_count"] = sum(source_id in ids for source_id in found)
         else:
             group["exercise_count"] = sum(stored[source_id].count("verified") for source_id in ids)
+
+
+def course_materials(db, course: Course) -> dict:
+    """Every material file of a course with the stages its pages are on (#635).
+
+    One read of each table, whatever the number of topics: opening "My materials" used to
+    ask for every stage in turn. Stages are those of the roadmap the learner follows.
+    """
+    files, names = {}, {}
+    no_text = (func.length(func.trim(Source.text)) == 0) & Source.visual_notes.is_(None)
+    for source_id, name, page, kind, material_kind, created_at, blank in db.execute(
+        select(Source.id, Source.file_name, Source.page, Source.kind, Source.material_kind,
+               Source.created_at, no_text)
+        .where(Source.course_id == course.id)
+        .order_by(Source.file_name, Source.page)
+    ):
+        if kind != "material":
+            names[name] = None
+            continue
+        file = files.setdefault(
+            name,
+            {"source_id": source_id, "file_name": name, "material_kind": material_kind,
+             "created_at": created_at, "pages": 0, "unreadable_pages": [],
+             "exercise_count": 0, "stages": []},
+        )
+        file["pages"] += 1
+        if created_at and (file["created_at"] is None or created_at > file["created_at"]):
+            file["created_at"] = created_at
+        if blank:
+            file["unreadable_pages"].append(page)
+    for name, count in db.execute(
+        select(Source.file_name, func.count(Exercise.id))
+        .join(Exercise, Exercise.source_id == Source.id)
+        .where(Source.course_id == course.id, Source.kind == "material",
+               Exercise.owner_id == course.owner_id, Exercise.verification_status == "verified")
+        .group_by(Source.file_name)
+    ):
+        if name in files:  # not one uploaded since the first read
+            files[name]["exercise_count"] = count
+    roadmap = latest_roadmap(db, course.id) if files else None
+    stages = {}
+    for node_id, title, week, name, page, confidence in (
+        db.execute(
+            select(RoadmapNode.id, RoadmapNode.title, RoadmapNode.week, Source.file_name,
+                   Source.page, NodeMaterial.confidence)
+            .join(NodeMaterial, NodeMaterial.node_id == RoadmapNode.id)
+            .join(Source, Source.id == NodeMaterial.source_id)
+            .where(RoadmapNode.roadmap_id == roadmap.id, Source.course_id == course.id,
+                   Source.kind == "material", NodeMaterial.confidence > REJECTED)
+            .order_by(RoadmapNode.week.asc().nulls_last(), RoadmapNode.title, Source.page)
+        )
+        if roadmap
+        else ()
+    ):
+        if name not in files:
+            continue
+        status = "attached" if confidence >= REVIEW else "suggested"
+        if (name, node_id, status) not in stages:
+            stages[name, node_id, status] = {
+                "node_id": node_id, "title": title, "week": week, "status": status, "pages": []
+            }
+            files[name]["stages"].append(stages[name, node_id, status])
+        stages[name, node_id, status]["pages"].append(page)
+    return {"course_id": course.id, "files": list(files.values()), "reserved_names": list(names)}
 
 
 def keyword_pages(
