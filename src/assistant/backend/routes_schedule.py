@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 
-from app.planner import merge, minutes
+from app.planner import merge, minutes, most_weekly_hours
 
 from .dependencies import DB, CurrentUser
 from .models import (
@@ -334,8 +334,19 @@ def learning_preferences(user: CurrentUser):
 
 @router.patch("/me/learning-preferences", response_model=LearningPreferences)
 def update_learning_preferences(data: PreferenceUpdate, db: DB, user: CurrentUser):
-    for field, value in data.model_dump(exclude_none=True).items():
+    changes = data.model_dump(exclude_none=True)
+    sets_budget = not changes.keys().isdisjoint({"weekly_hours", "max_daily_minutes"})
+    if sets_budget:
+        # Two requests that each change one of the pair must not both pass.
+        db.refresh(user, with_for_update=True)
+    for field, value in changes.items():
         setattr(user, field, int(value))
+    if (
+        sets_budget
+        and None not in (user.weekly_hours, user.max_daily_minutes)
+        and user.weekly_hours > most_weekly_hours(user.max_daily_minutes)
+    ):
+        raise HTTPException(422, "weekly_hours_over_daily_limit")
     db.commit()
     return learning_preferences(user)
 

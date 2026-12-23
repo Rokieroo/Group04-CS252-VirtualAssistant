@@ -580,6 +580,34 @@ def test_hide_and_delete_course_cascade_and_ownership(client, app, headers, head
         assert db.get(Course, c2["id"]) is not None
 
 
+def test_learning_preferences_refuse_a_week_that_its_days_cannot_hold(app, client, headers):
+    """#678: weekly hours above 7 times the daily limit are refused, whichever field is sent."""
+    path = "/api/v1/me/learning-preferences"
+
+    def save(**fields):
+        return client.patch(path, headers=headers, json=fields)
+
+    both = save(weekly_hours=30, max_daily_minutes=30)
+    assert (both.status_code, both.json()["detail"]) == (422, "weekly_hours_over_daily_limit")
+    saved = client.get(path, headers=headers).json()
+    assert saved["weekly_hours"] is saved["max_daily_minutes"] is None
+
+    assert save(weekly_hours=7, max_daily_minutes=60).status_code == 200  # exactly 7 x 60 min
+    assert save(weekly_hours=8).status_code == 422
+    assert save(max_daily_minutes=59).status_code == 422
+    saved = client.get(path, headers=headers).json()
+    assert (saved["weekly_hours"], saved["max_daily_minutes"]) == (7, 60)
+
+    # An account from before the check still changes its other preferences.
+    with app.state.database.sessions() as db:
+        user = db.get(User, client.get("/api/v1/me", headers=headers).json()["id"])
+        user.weekly_hours, user.max_daily_minutes = 30, 30
+        db.commit()
+    assert save(weekly_reminder=False).status_code == 200
+    assert save(weekly_hours=20).status_code == 422
+    assert save(max_daily_minutes=300).status_code == 200
+
+
 def test_learning_preferences_study_budget_and_planner_defaults(client, headers):
     # Invalid bounds rejected (weekly_hours 2-30, max_daily_minutes 30-480)
     assert (

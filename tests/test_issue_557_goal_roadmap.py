@@ -229,6 +229,26 @@ def test_diagnostic_submit_keeps_weekly_hours_edited_in_another_tab(app):
         assert prefs.json()["weekly_hours"] == 9
 
 
+@pytest.mark.parametrize(("daily_minutes", "saved_hours"), [(30, 3), (50, 5), (480, 20), (None, 20)])
+def test_diagnostic_submit_saves_no_more_hours_than_the_daily_limit_allows(
+    app, daily_minutes, saved_hours
+):
+    """#678: the wizard caps the hours it saves instead of storing an impossible week."""
+    app.state.now = lambda: FIXED_NOW
+    with TestClient(app) as client:
+        tok, _ = _register(client, "capped_hours@example.com")
+        if daily_minutes:
+            prefs = client.patch(
+                "/api/v1/me/learning-preferences",
+                headers=_auth(tok),
+                json={"max_daily_minutes": daily_minutes},
+            )
+            assert prefs.status_code == 200, prefs.text
+        _submit_unsure(client, tok, _start_diagnostic(client, tok, weekly_hours=20))
+        prefs = client.get("/api/v1/me/learning-preferences", headers=_auth(tok)).json()
+        assert (prefs["weekly_hours"], prefs["max_daily_minutes"]) == (saved_hours, daily_minutes)
+
+
 # ---------------------------------------------------------------------------
 # 2. weekly_hours persistence, tier/prereq deadline scheduling & pacing warning
 # ---------------------------------------------------------------------------
