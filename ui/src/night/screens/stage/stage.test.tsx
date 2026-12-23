@@ -818,6 +818,83 @@ it("deduplicates repeated prompts newest-first in avoid across practice sets", a
   ]);
 });
 
+it.each(["materials", "exercises", "syllabus", "exercise-pointers", "attempts"])("can retry failed %s requests (#640)", async (route) => {
+  let failed = true;
+  setup((_m, path) => {
+    if (path.endsWith("/" + route) && failed) return Response.json({ detail: "temporarily unavailable" }, { status: 500 });
+  });
+  if (route === "exercise-pointers" || route === "attempts") fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
+  const message = await screen.findByText(/temporarily unavailable/);
+  failed = false;
+  fireEvent.click(message.closest('[role="alert"]')!.querySelector("button")!);
+  await waitFor(() => expect(screen.queryByText(/temporarily unavailable/)).toBeNull());
+});
+
+it("offers suggested files in Practice once a failed materials request is retried (#640)", async () => {
+  let failed = true;
+  setup((m, p) => {
+    if (m !== "GET" || p !== "/roadmap-nodes/n1/materials") return undefined;
+    if (failed) return Response.json({ detail: "materials unavailable" }, { status: 500 });
+    return { node_id: "n1", files: [{ file_name: "exam.pdf", status: "suggested", exercise_count: 3, pages: [{ source_id: "s1", page: 1, confidence: 0.3, method: "auto" }] }] };
+  });
+  fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
+  const message = await screen.findByText("materials unavailable");
+  failed = false;
+  fireEvent.click(within(message.closest('[role="alert"]') as HTMLElement).getByRole("button", { name: "Retry" }));
+  expect((await screen.findByTestId("suggested-exercises-banner")).textContent).toContain("exam.pdf");
+});
+
+it("offers a retry when the removed quotes cannot be read (#640)", async () => {
+  let failed = true;
+  setup((_m, p) => {
+    if (p !== "/roadmap-nodes/n1/exercises:review") return undefined;
+    if (failed) return Response.json({ detail: "quotes unavailable" }, { status: 500 });
+    return { node_id: "n1", exercises: [{ id: "e9", type: "short", prompt: "Wrong quote", choices: [], location: "p. 3", removed: true, citation: { source_id: "p1", title: "Week4_slides.pdf", page: 3 } }] };
+  });
+  fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
+  const message = await screen.findByText("quotes unavailable");
+  failed = false;
+  fireEvent.click(within(message.closest('[role="alert"]') as HTMLElement).getByRole("button", { name: "Retry" }));
+  expect(await screen.findByTestId("removed-quotes")).toBeTruthy();
+  expect(screen.queryByText("quotes unavailable")).toBeNull();
+});
+
+it("drops a late Load more reply once the exercise list was reset (#640)", async () => {
+  const item = (n: number) => ({ id: `e${n}`, type: "short", prompt: `Question ${n}?`, choices: [], origin: "user_material", citation: { source_id: "p1", title: "Week4_slides.pdf", page: n } });
+  let release!: (r: Response) => void;
+  const late = new Promise<Response>((resolve) => { release = resolve; });
+  let removed = false;
+  let lists = 0;
+  setup((m, p) => {
+    if (m === "PUT" && p === "/roadmap-nodes/n1/exercises/e1/review") {
+      removed = true;
+      return { ...item(1), removed };
+    }
+    if (p === "/roadmap-nodes/n1/exercises:review") return { node_id: "n1", exercises: [] };
+    if (p !== "/roadmap-nodes/n1/exercises") return undefined;
+    if (removed) return { node_id: "n1", count: 1, total: 1, exercises: [item(3)] };
+    // Stage and Practice each read the list once; the third read is Load more.
+    return ++lists === 3 ? late : { node_id: "n1", count: 1, total: 2, exercises: [item(1)] };
+  });
+  fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
+  fireEvent.click(await screen.findByTestId("load-more-exercises"));
+  await waitFor(() => expect(lists).toBe(3));
+  fireEvent.click(screen.getByTestId("remove-quote-btn"));
+  expect((await screen.findAllByText(/Question 3\?/)).length).toBeGreaterThan(0);
+  await act(async () => { release(Response.json({ node_id: "n1", count: 1, total: 2, exercises: [item(2)] })); });
+  expect(screen.queryByText(/Question 2\?/)).toBeNull();
+});
+
+it("shows no error for a goal-first course, which has no syllabus (#640)", async () => {
+  const calls = setup((_m, path) =>
+    path === "/courses/c1/syllabus" ? Response.json({ detail: "Syllabus not found" }, { status: 404 }) : undefined,
+  );
+  await screen.findByRole("heading", { level: 1, name: "Merge sort" });
+  await waitFor(() => expect(calls.some((c) => c.path === "/courses/c1/syllabus")).toBe(true));
+  await act(async () => {});
+  expect(screen.queryByText("Syllabus not found")).toBeNull();
+});
+
 it("enables Mark as studied on soft gating and keeps it disabled on strict gating (#588)", async () => {
   const softCalls = setup((_m, p) =>
     p === "/courses" ? [{ id: "c1", title: "Chess mastery", origin: "ai_draft", gating_mode: "soft" }] : undefined,

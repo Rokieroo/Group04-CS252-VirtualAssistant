@@ -40,6 +40,13 @@ afterEach(() => {
   dropDraft("c9");
 });
 
+it.each([false, true])("does not blame the 20 MB limit for a small file that unpacks too large (#640, vi=%s)", (vi) => {
+  const file = new File(["x"], "curriculum.docx");
+  const problem = describeProblem(new BackendError(413, "document_too_large"), { vi, file, curriculum: true });
+  expect(problem.kind).toBe("text");
+  expect(problem.title + problem.detail).not.toMatch(/MB/);
+});
+
 describe("curriculum import", () => {
   it("refuses text over the limit instead of sending only its start", async () => {
     const big = "CS101 Intro\n".repeat(20000); // 240,000 characters

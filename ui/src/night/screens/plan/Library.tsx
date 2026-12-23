@@ -549,7 +549,7 @@ function MyMaterials({
         };
         if (busy.length) poll();
       })
-      .catch((e) => active && setError(errorMessage(e, L("Could not load your files.", "Không tải được tệp của bạn."))));
+      .catch((e) => active && load === loads.current && setError(errorMessage(e, L("Could not load your files.", "Không tải được tệp của bạn."))));
     return () => {
       active = false;
       clearTimeout(timer);
@@ -570,34 +570,36 @@ function MyMaterials({
     const msgs: string[] = [];
     setNotice([]);
     let sent = false;
-    for (const file of files) {
-      // The selected name goes to the server as-is (its own checks need it); the backend-normalized
-      // key is only for comparing against stored names.
-      const name = replace ?? file.name;
-      const key = backendFileName(wireFileName(name));
-      if (inv.reservedNames.some((n) => backendFileName(n) === key)) {
-        msgs.push(L("A syllabus uses this filename. Choose a different name.", "Đề cương đang dùng tên tệp này. Hãy chọn tên khác."));
-        continue;
+    setBusy(true);
+    try {
+      for (const file of files) {
+        // The selected name goes to the server as-is (its own checks need it); the backend-normalized
+        // key is only for comparing against stored names.
+        const name = replace ?? file.name;
+        const key = backendFileName(wireFileName(name));
+        if (inv.reservedNames.some((n) => backendFileName(n) === key)) {
+          msgs.push(L("A syllabus uses this filename. Choose a different name.", "Đề cương đang dùng tên tệp này. Hãy chọn tên khác."));
+          continue;
+        }
+        if (replace && file.name.split(".").pop()?.toLowerCase() !== replace.split(".").pop()?.toLowerCase()) {
+          msgs.push(L("Choose a replacement with the same file format.", "Hãy chọn tệp thay thế cùng định dạng."));
+          continue;
+        }
+        if (!replace && inv.files.some((f) => backendFileName(f.name) === key) && !window.confirm(L(`Replace ${key} and its extracted exercises?`, `Thay ${key} và các bài tập đã trích xuất?`))) continue;
+        sent = true;
+        try {
+          const effectiveKind = matKind || toApiMaterialKind(guessKind(name));
+          const res = await uploadMaterial(id, file, name, effectiveKind);
+          rememberJob(path, key, res.mapping_job_id);
+          toast(res.unchanged ? labels.unchanged(key) : L("Uploaded. Pathly is indexing it page by page.", "Đã tải lên. Pathly đang lập chỉ mục từng trang."));
+          const bad = unreadablePages(res);
+          if (bad) msgs.push(unreadableNote({ [res.file_name || key]: bad }, labels));
+        } catch (e) {
+          msgs.push(errorMessage(e, L("Upload failed. Check the file and retry.", "Tải lên thất bại. Kiểm tra tệp và thử lại.")));
+        }
       }
-      if (replace && file.name.split(".").pop()?.toLowerCase() !== replace.split(".").pop()?.toLowerCase()) {
-        msgs.push(L("Choose a replacement with the same file format.", "Hãy chọn tệp thay thế cùng định dạng."));
-        continue;
-      }
-      if (!replace && inv.files.some((f) => backendFileName(f.name) === key) && !window.confirm(L(`Replace ${key} and its extracted exercises?`, `Thay ${key} và các bài tập đã trích xuất?`))) continue;
-      setBusy(true);
-      sent = true;
-      try {
-        const effectiveKind = matKind || toApiMaterialKind(guessKind(name));
-        const res = await uploadMaterial(id, file, name, effectiveKind);
-        rememberJob(path, key, res.mapping_job_id);
-        toast(res.unchanged ? labels.unchanged(key) : L("Uploaded. Pathly is indexing it page by page.", "Đã tải lên. Pathly đang lập chỉ mục từng trang."));
-        const bad = unreadablePages(res);
-        if (bad) msgs.push(unreadableNote({ [res.file_name || key]: bad }, labels));
-      } catch (e) {
-        msgs.push(errorMessage(e, L("Upload failed. Check the file and retry.", "Tải lên thất bại. Kiểm tra tệp và thử lại.")));
-      } finally {
-        setBusy(false);
-      }
+    } finally {
+      setBusy(false);
     }
     setReplace(undefined);
     setNotice(msgs);
@@ -636,6 +638,7 @@ function MyMaterials({
             ref={input}
             type="file"
             multiple
+            disabled={busy}
             hidden
             accept=".pdf,.docx,.pptx,.txt"
             aria-label={L("Upload materials", "Tải tài liệu lên")}

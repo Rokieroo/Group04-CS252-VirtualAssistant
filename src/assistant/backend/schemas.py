@@ -1507,6 +1507,7 @@ class DiagnosticQuestionOut(Output):
     source_ref: str
     source_page: int
     quote: str
+    quote_kind: Literal["verbatim", "summary"] = "verbatim"
 
 
 class DiagnosticStartOut(Output):

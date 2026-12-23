@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { BackendError, errorMessage } from "../../../api/backend";
 import {
   fetchExercisePointers,
@@ -7,9 +7,8 @@ import {
   reviewExercise,
   type ExerciseCitation,
   type ExerciseItem,
-  type ReviewExercise,
 } from "../../../api/exercises";
-import { decideMaterial, nodeMaterials, type MaterialFile } from "../../../api/materials";
+import { decideMaterial, type MaterialFile } from "../../../api/materials";
 import { DEFAULT_PASS_THRESHOLD_PCT } from "../../../api/types";
 import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
@@ -668,10 +667,13 @@ export function Practice({
   materialsVersion = 0,
   startCheck,
   sources,
+  files,
 }: {
   nodeId: string;
   /** The stage's sources, best first, as its Sources tab lists them. */
   sources: SourceItem[];
+  /** The learner's files on this stage; the stage page loads them and reports a failure. */
+  files: MaterialFile[];
   onShowSources: () => void;
   onMaterialsChanged?: () => void;
   materialsVersion?: number;
@@ -692,28 +694,20 @@ export function Practice({
   useEffect(() => {
     if (startCheck && !locked) setChecking(true);
   }, [startCheck, locked]);
+  // Bumped with each fresh list, so a late "load more" reply for the old one is dropped.
+  const listRun = useRef(0);
   useEffect(() => {
+    listRun.current++;
     setExtraExercises([]);
   }, [nodeId, materialsVersion, reviewTick]);
-  const ex = useAsync(
-    () =>
-      fetchNodeExercises(nodeId, 50).then((r) => {
-        onCount?.(r.total ?? r.exercises.length);
-        return r;
-      }),
-    [nodeId, materialsVersion, reviewTick],
-  );
-  const materials = useAsync(
-    () => nodeMaterials(nodeId).catch(() => [] as MaterialFile[]),
-    [nodeId, materialsVersion, reviewTick],
-  );
-  const review = useAsync(
-    () => fetchExerciseReview(nodeId).catch(() => [] as ReviewExercise[]),
-    [nodeId, materialsVersion, reviewTick],
-  );
-  const pointers = useAsync(() => fetchExercisePointers(nodeId).catch(() => []), [nodeId]);
+  const ex = useAsync(() => fetchNodeExercises(nodeId, 50), [nodeId, materialsVersion, reviewTick]);
+  useEffect(() => {
+    if (ex.data && !ex.loading && !ex.error) onCount?.(ex.data.total ?? ex.data.exercises.length);
+  }, [ex.data, ex.loading, ex.error, onCount]);
+  const review = useAsync(() => fetchExerciseReview(nodeId), [nodeId, materialsVersion, reviewTick]);
+  const pointers = useAsync(() => fetchExercisePointers(nodeId), [nodeId]);
   // Past "Test me" checks (#524 R3); read again after each check ends.
-  const history = useAsync(checking ? null : () => fetchAssessmentHistory(nodeId).catch(() => []), [nodeId, checking]);
+  const history = useAsync(checking ? null : () => fetchAssessmentHistory(nodeId), [nodeId, checking]);
   const { vi } = useApp();
 
   if (checking) return <StageCheck nodeId={nodeId} onDone={onResult} onExit={() => setChecking(false)} onOpenSource={onOpenSource} onShowSources={onShowSources} />;
@@ -723,7 +717,7 @@ export function Practice({
   const items = [...baseItems, ...extraExercises.filter((it) => !seenIds.has(it.id))];
   const totalExercises = ex.data?.total ?? items.length;
   const hasMore = items.length < totalExercises;
-  const suggestedWithExercises = (materials.data ?? []).filter(
+  const suggestedWithExercises = files.filter(
     (f) => f.status === "suggested" && (f.exercise_count ?? 0) > 0,
   );
   const removedQuotes = (review.data ?? []).filter((it) => it.removed);
@@ -731,10 +725,11 @@ export function Practice({
 
   const loadMore = async () => {
     if (loadingMore || !hasMore) return;
+    const run = listRun.current;
     setLoadingMore(true);
     try {
       const next = await fetchNodeExercises(nodeId, 50, items.length);
-      setExtraExercises((prev) => [...prev, ...next.exercises]);
+      if (run === listRun.current) setExtraExercises((prev) => [...prev, ...next.exercises]);
     } catch (e) {
       toast(errorMessage(e, L.retry));
     } finally {
@@ -831,7 +826,12 @@ export function Practice({
             {reading.length > 0 && <ReadingInstead nodeId={nodeId} sources={reading} onOpenSource={onOpenSource} onShowSources={onShowSources} />}
           </>
         )}
-        {removedQuotes.length > 0 && (
+        {review.error && (
+          <Alert tone="red" action={<Button sm onClick={review.reload}>{L.retry}</Button>}>
+            {review.error}
+          </Alert>
+        )}
+        {!review.error && removedQuotes.length > 0 && (
           <details style={{ marginTop: 12 }} data-testid="removed-quotes">
             <summary className="faint" style={{ cursor: "pointer", fontSize: 12.5 }}>
               {L.removedQuotesHeading(removedQuotes.length)}
@@ -866,7 +866,12 @@ export function Practice({
         </div>
       </Card>
       {!locked && <AiPractice nodeId={nodeId} onOpenSource={onOpenSource} />}
-      {(history.data ?? []).length > 0 && (
+      {history.error && (
+        <Alert tone="red" action={<Button sm onClick={history.reload}>{L.retry}</Button>}>
+          {history.error}
+        </Alert>
+      )}
+      {!history.error && (history.data ?? []).length > 0 && (
         <Card>
           <div className="kicker">{L.pastChecks}</div>
           {history.data!.map((a) => (
@@ -880,7 +885,12 @@ export function Practice({
           ))}
         </Card>
       )}
-      {(pointers.data ?? []).length > 0 && (
+      {pointers.error && (
+        <Alert tone="red" action={<Button sm onClick={pointers.reload}>{L.retry}</Button>}>
+          {pointers.error}
+        </Alert>
+      )}
+      {!pointers.error && (pointers.data ?? []).length > 0 && (
         <Card>
           <div className="kicker">{L.pointers}</div>
           {(pointers.data ?? []).map((p) => (

@@ -1,7 +1,7 @@
 import "./preview";
 import "./stage.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { errorMessage } from "../../../api/backend";
+import { BackendError, errorMessage } from "../../../api/backend";
 import { fetchNodeExercises } from "../../../api/exercises";
 import { nodeMaterials } from "../../../api/materials";
 import { DEFAULT_PASS_THRESHOLD_PCT, type RoadmapNode } from "../../../api/types";
@@ -11,7 +11,7 @@ import { checkKey, readUnsaved } from "../../data/unsaved";
 import { useLivingGraph } from "../../graph/LivingGraph";
 import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
-import { Button, Card, Cite, Empty, Skeleton, Tabs, useToast } from "../../ui/kit";
+import { Alert, Button, Card, Cite, Empty, Skeleton, Tabs, useToast } from "../../ui/kit";
 import { stageTone } from "../roadmap/model";
 import { fetchSyllabus, recordOpen, setStageProgress, type AssessmentResult } from "./api";
 import { useLabels } from "./labels";
@@ -106,9 +106,19 @@ function StageView({
   }, [node.id, focus]);
 
   const sources = useStageSources(node.id, preview);
-  const exercises = useAsync(() => fetchNodeExercises(node.id, 50).catch(() => null), [node.id, materialsVersion]);
-  const files = useAsync(() => nodeMaterials(node.id).catch(() => []), [node.id, materialsVersion]);
-  const syllabus = useAsync(courseId ? () => fetchSyllabus(courseId).catch(() => null) : null, [courseId]);
+  const exercises = useAsync(() => fetchNodeExercises(node.id, 50), [node.id, materialsVersion]);
+  const files = useAsync(() => nodeMaterials(node.id), [node.id, materialsVersion]);
+  // A goal-first course has a roadmap but no syllabus: 404 is an answer, not a failure.
+  const syllabus = useAsync(
+    courseId
+      ? () =>
+          fetchSyllabus(courseId).catch((e: unknown) => {
+            if (e instanceof BackendError && e.status === 404) return null;
+            throw e;
+          })
+      : null,
+    [courseId],
+  );
 
   // Each progress write (Mark as studied, Undo, a stage check) bumps this; a reply from an
   // older write that lands after a newer one is ignored instead of overwriting it.
@@ -233,6 +243,11 @@ function StageView({
 
   return (
     <>
+      {[exercises, files, syllabus].map((request, index) => request.error && (
+        <Alert key={index} tone="red" action={<Button sm onClick={request.reload}>{L.retry}</Button>}>
+          {request.error}
+        </Alert>
+      ))}
       <div className="stage-hero">
         <div>
           <span className="legend">
@@ -290,6 +305,7 @@ function StageView({
                 }}
                 materialsVersion={materialsVersion}
                 sources={sources.items}
+                files={files.data ?? []}
               />
             )}
           </div>

@@ -1102,3 +1102,26 @@ it("uses Vietnamese K-12 labels, distinct accessible Open button names, and h2 c
   expect(within(matGrid).getByText("1 tệp")).toBeTruthy();
   expect(within(matGrid).getByText("0 tệp")).toBeTruthy();
 });
+
+it("keeps the material picker locked until the last file settles (#640)", async () => {
+  let finish!: () => void;
+  const last = new Promise<void>((resolve) => { finish = resolve; });
+  let posts = 0;
+  renderNight(<Library arg="mine" />, {
+    route: "library",
+    api: api([], (m, p) => {
+      if (p !== "/courses/c1/sources") return undefined;
+      if (m !== "POST") return [];
+      if (++posts === 2) return last.then(() => ({ file_name: "b.pdf" }));
+      return { file_name: "a.pdf" };
+    }),
+  });
+  await screen.findByText("No materials yet");
+  const input = screen.getByLabelText("Upload materials", { selector: "input" }) as HTMLInputElement;
+  await userEvent.upload(input, ["a.pdf", "b.pdf"].map((name) => new File(["x"], name, { type: "application/pdf" })));
+  await waitFor(() => expect(posts).toBe(2));
+  expect(input.disabled).toBe(true);
+  expect((screen.getByRole("button", { name: "Uploading…" }) as HTMLButtonElement).disabled).toBe(true);
+  finish();
+  await waitFor(() => expect(input.disabled).toBe(false));
+});

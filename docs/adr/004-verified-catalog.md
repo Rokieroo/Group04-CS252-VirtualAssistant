@@ -52,6 +52,14 @@ Nguồn chuẩn là [`data/policy/catalog_sources.yaml`](../../data/policy/catal
 | `wikipedia` | CC BY-SA 4.0 | Tìm trực tiếp qua MediaWiki Action API (`action=query&list=search`), `vi` hoặc `en` | Gọi tuần tự theo API Etiquette → 1 req/s | User-Agent có địa chỉ liên hệ; `robots.txt` chặn crawler ở `/w/`, Action API là đường truy cập dành cho chương trình | Phase 4 (#157) |
 | `wikibooks` | CC BY-SA 4.0 | Như `wikipedia` | Như `wikipedia` | Như `wikipedia` | Phase 4 (#157) |
 | `openalex_works` | Theo từng bản mở (`best_oa_location.license`): chỉ CC0, CC BY, CC BY-SA, CC BY-NC-SA; bản không ghi giấy phép, NC, ND, `other-oa` bị loại | Tìm trực tiếp qua API `works`, lọc `is_oa` và giấy phép ngay trong truy vấn | Như `openalex` | — | Phase 4 (#157) |
+| `rfc_editor` | `IETF-TLP` (được phân phối nguyên bản, không sửa đổi ngoài quy trình IETF) | Thêm tay | Không truy cập tự động | Chỉ trích dẫn/link; cần 2 người duyệt (#631) | Diagnostic (#631) |
+| `nist` | `US-GOV-PUBLIC-DOMAIN` (17 U.S.C. § 105; lưu ý ngoại lệ SRD và bên thứ ba) | Thêm tay | Không truy cập tự động | Ghi công NIST; cần 2 người duyệt (#631) | Diagnostic (#631) |
+| `doe_handbooks` | `US-GOV-PUBLIC-DOMAIN` (công bố của Bộ Năng lượng Hoa Kỳ) | Thêm tay | Không truy cập tự động | Ghi công U.S. Department of Energy; cần 2 người duyệt (#631) | Diagnostic (#631) |
+| `scrum_guide` | CC BY-SA 4.0 | Thêm tay | Không truy cập tự động | Ghi công & link giấy phép; cần 2 người duyệt (#631) | Diagnostic (#631) |
+| `green_tea_press` | Theo từng sách: CC BY-NC 3.0 (*Think Python 2e*), CC BY-NC-SA 4.0 (*Little Book of Semaphores*) | Thêm tay | Không truy cập tự động | Phi thương mại, ghi công; cần 2 người duyệt (#631) | Diagnostic (#631) |
+| `dr_chuck` | Theo từng bản: CC BY 4.0 (`py4e.com`), CC BY-NC-SA 3.0 (`pythonlearn.pdf` p.2) | Thêm tay | Không truy cập tự động | Ghi công; cần 2 người duyệt (#631) | Diagnostic (#631) |
+| `w3c` | `W3C-DOCUMENT-LICENSE` (cho phép sao chép kèm thông báo, không tạo phái sinh) | Thêm tay | Không truy cập tự động | Giữ link & copyright notice; cần 2 người duyệt (#631) | Diagnostic (#631) |
+| `project_gutenberg` | `PUBLIC-DOMAIN` (văn bản phạm vi công cộng tại Mỹ; nhãn hiệu PG theo quy định riêng) | Thêm tay | Không truy cập tự động | Không dùng tên PG khi chỉnh sửa; cần 2 người duyệt (#631) | Diagnostic (#631) |
 
 Ghi chú khi đối chiếu với giả định ban đầu của issue:
 
