@@ -189,6 +189,12 @@ it("rejects incomplete document directories with a readable format error (#640)"
   await expect(docxText(file.slice(0, -10))).rejects.toMatchObject({ status: 415 });
 });
 
+it("rejects a directory that points outside the file (#640)", async () => {
+  const bytes = await (await zip("word/document.xml", "Hello")).arrayBuffer();
+  new DataView(bytes).setUint32(bytes.byteLength - 6, 0xffffff, true);
+  await expect(docxText(new Blob([bytes]))).rejects.toMatchObject({ status: 415 });
+});
+
 it("limits decoded document size (#640)", async () => {
   const file = await zip("word/document.xml", "a".repeat(5 * 1024 * 1024 + 1));
   await expect(docxText(file)).rejects.toMatchObject({ status: 413, code: "document_too_large" });
