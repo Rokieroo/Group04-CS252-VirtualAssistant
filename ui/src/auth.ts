@@ -18,7 +18,7 @@ function validBirthYear(year: number, currentYear: number) {
 export function isMinor(birthYear: string, now = new Date()) {
   const year = Number(birthYear);
   const currentYear = now.getUTCFullYear();
-  return validBirthYear(year, currentYear) && currentYear - year < 18;
+  return validBirthYear(year, currentYear) && currentYear - year <= 18;
 }
 
 /** Client-side checks for spec S1. Login only needs email + password. */
@@ -36,7 +36,7 @@ export function validateAuth(
     if (!validBirthYear(year, now.getUTCFullYear()))
       errors.birthYear = `Birth year must be between 1900 and ${now.getUTCFullYear()}.`;
     else if (isMinor(form.birthYear, now) && !form.parentalConsent)
-      errors.parentalConsent = "Under 18, a parent or guardian must agree before you register.";
+      errors.parentalConsent = "If you turn 18 this year or are younger, a parent or guardian must agree before you register.";
   }
   return errors;
 }
