@@ -66,6 +66,7 @@ __all__ = [
     "MOOD_NOTES_VI",
     "OFFLINE_SHORT_REPLIES",
     "ChatProvider",
+    "ChatProviderWithBackup",
     "Companion",
     "CompanionContext",
     "CompanionReply",
@@ -298,10 +299,37 @@ class ChatProvider:
         return content.strip()
 
 
+class ChatProviderWithBackup:
+    """Asks the main provider, and the backup only for a turn the main one fails."""
+
+    def __init__(self, main: ChatProvider, backup: ChatProvider):
+        self.main = main
+        self.backup = backup
+        self._last_asked = threading.local()
+
+    @property
+    def last_usage(self) -> tuple[int, int, float | None] | None:
+        return getattr(self._last_asked, "provider", self.main).last_usage
+
+    @contextmanager
+    def connection_pool(self):
+        with self.main.connection_pool(), self.backup.connection_pool():
+            yield
+
+    def complete(self, messages: list[dict]) -> str:
+        self._last_asked.provider = self.main
+        try:
+            return self.main.complete(messages)
+        except ProviderUnavailable as exc:
+            logger.warning("Main companion provider unavailable (%s); asking the backup", exc)
+        self._last_asked.provider = self.backup
+        return self.backup.complete(messages)
+
+
 class Companion:
     """Answers through the provider when one is configured, otherwise offline."""
 
-    def __init__(self, provider: ChatProvider | None = None):
+    def __init__(self, provider: ChatProvider | ChatProviderWithBackup | None = None):
         self.provider = provider
 
     def reply(self, context: CompanionContext, message: str, *, require_live: bool = False) -> CompanionReply:

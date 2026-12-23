@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.companion import ChatProvider, Companion
+from app.companion import ChatProvider, ChatProviderWithBackup, Companion
 from app.ingest import MAX_UPLOAD_BYTES
 
 from . import (
@@ -56,6 +56,17 @@ def create_app(settings: Settings | None = None, *, now=utcnow, ai_transport=Non
         if settings.llm_api_key and settings.llm_model
         else None
     )
+    if provider is not None and settings.llm_backup_model:
+        provider = ChatProviderWithBackup(
+            provider,
+            ChatProvider(
+                settings.llm_backup_base_url,
+                settings.llm_backup_api_key,
+                settings.llm_backup_model,
+                settings.llm_timeout_seconds,
+                ai_transport,
+            ),
+        )
 
     @asynccontextmanager
     async def lifespan(app):

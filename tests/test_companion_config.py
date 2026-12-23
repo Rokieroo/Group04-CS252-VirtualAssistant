@@ -61,3 +61,36 @@ def test_preview_sites_are_allowed_by_pattern_and_only_as_a_whole_origin(monkeyp
     assert allowed("https://pathly.example") and allowed(preview)
     assert not allowed(preview + ".evil.example")
     assert not allowed("https://evil.example/" + preview)
+
+
+BACKUP = {
+    "COMPANION_LLM_BACKUP_BASE_URL": "https://backup.example/v1",
+    "COMPANION_LLM_BACKUP_API_KEY": "backup-key",
+    "COMPANION_LLM_BACKUP_MODEL": "backup-model",
+}
+
+
+def test_backup_chat_model_is_used_only_beside_a_main_one(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "sqlite://")
+    for name, value in BACKUP.items():
+        monkeypatch.setenv(name, value + "\n")  # a pasted value often ends in a line break
+    monkeypatch.setenv("COMPANION_LLM_API_KEY", "")
+    monkeypatch.setenv("COMPANION_LLM_MODEL", "")
+    settings = Settings.from_env()
+    assert "backup-key" not in repr(settings)
+    assert create_app(settings).state.companion.provider is None
+
+    monkeypatch.setenv("COMPANION_LLM_API_KEY", "main-key")
+    monkeypatch.setenv("COMPANION_LLM_MODEL", "main-model")
+    provider = create_app(Settings.from_env()).state.companion.provider
+    assert (provider.main.model, provider.backup.model) == ("main-model", "backup-model")
+    assert provider.backup.url == "https://backup.example/v1/chat/completions"
+    assert provider.backup.api_key == "backup-key"
+
+
+@pytest.mark.parametrize("missing", BACKUP)
+def test_backup_chat_model_needs_all_three_settings(monkeypatch, missing):
+    for name, value in BACKUP.items():
+        monkeypatch.setenv(name, "" if name == missing else value)
+    with pytest.raises(ValueError, match="COMPANION_LLM_BACKUP_"):
+        Settings.from_env()

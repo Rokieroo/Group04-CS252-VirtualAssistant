@@ -8,11 +8,13 @@ import pytest
 
 from app.companion import (
     ChatProvider,
+    ChatProviderWithBackup,
     Companion,
     CompanionContext,
     NextSession,
     ProviderUnavailable,
 )
+from app.companion.chat import ProviderTimeout
 
 REPORT = {"completed_minutes": 45, "completed_tasks": 1, "total_tasks": 3}
 
@@ -248,6 +250,78 @@ def test_chat_provider_retries_transient_failure_within_original_budget(
         with pytest.raises(ProviderUnavailable, match=f"HTTP {status}"):
             provider.complete(messages)
         assert read_timeouts == [5]
+
+
+def _with_backup(main, backup):
+    """Two models behind one fake network; also returns the models asked, in order."""
+    asked = []
+
+    def send(request):
+        model = json.loads(request.content)["model"]
+        assert request.url.host == f"{model}.test"
+        assert request.headers["authorization"] == f"Bearer {model}-key"
+        asked.append(model)
+        answer = {"main": main, "backup": backup}[model]
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    transport = httpx.MockTransport(send)
+    providers = [
+        ChatProvider(f"https://{model}.test/v1", f"{model}-key", model, 5, transport)
+        for model in ("main", "backup")
+    ]
+    return ChatProviderWithBackup(*providers), asked
+
+
+def _answer(content, tokens):
+    return httpx.Response(
+        200,
+        json={
+            "choices": [{"message": {"content": content}}],
+            "usage": {"prompt_tokens": tokens, "completion_tokens": tokens},
+        },
+    )
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [httpx.Response(429), httpx.ReadTimeout("slow"), httpx.Response(200, json={"choices": []})],
+)
+def test_backup_model_answers_when_the_main_one_fails(failure):
+    provider, asked = _with_backup(failure, _answer("Good luck with your test.", 7))
+    reply = Companion(provider).reply(context(), "Wish me luck", require_live=True)
+    assert (reply.text, reply.provider) == ("Good luck with your test.", "llm")
+    assert (reply.input_tokens, reply.output_tokens) == (7, 7)
+    assert asked == ["main", "backup"]
+
+
+def test_backup_model_is_not_asked_while_the_main_one_answers():
+    provider, asked = _with_backup(_answer("Good luck with your test.", 3), _answer("No", 7))
+    provider.backup.complete([])  # its usage must not be mistaken for the next turn's
+    reply = Companion(provider).reply(context(), "Wish me luck")
+    assert (reply.text, reply.input_tokens) == ("Good luck with your test.", 3)
+    assert asked == ["backup", "main"]
+
+
+def test_backup_reply_passes_the_same_safety_check():
+    provider, _ = _with_backup(httpx.Response(429), _answer("I am a real human.", 7))
+    reply = Companion(provider).reply(context(mode="girlfriend"), "Are you human?")
+    assert reply.provider == "offline" and "real human" not in reply.text
+
+
+def test_both_models_failing_is_reported_or_answered_offline():
+    provider, _ = _with_backup(httpx.Response(429), httpx.ReadTimeout("slow"))
+    with pytest.raises(ProviderTimeout):
+        Companion(provider).reply(context(), "Wish me luck", require_live=True)
+    assert Companion(provider).reply(context(), "Hi").fallback_reason == "provider_unavailable"
+
+
+def test_connection_pool_covers_both_models():
+    provider, _ = _with_backup(_answer("Hi", 1), _answer("Hi", 1))
+    with provider.connection_pool():
+        clients = [provider.main._client, provider.backup._client]
+    assert all(client.is_closed for client in clients)
 
 
 @pytest.mark.parametrize(
