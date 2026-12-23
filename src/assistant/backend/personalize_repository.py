@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from weakref import WeakValueDictionary
 
 from fastapi import HTTPException
 from sqlalchemy import delete, event, func, select, update
@@ -25,6 +26,7 @@ from app.roadmap.personalize import (
 
 from .catalog_models import ExerciseAttempt
 from .models import (
+    NODE_TASK_ORDER,
     Availability,
     Course,
     ReviewCard,
@@ -66,7 +68,8 @@ def _as_utc(dt: datetime) -> datetime:
 # SQLite has no advisory locks, so a per-learner process lock stands in for
 # pg_advisory_xact_lock: it is held from admission until the session's outer
 # transaction ends, exactly like the PostgreSQL lock (#410).
-_LOCAL_PROPOSE_LOCKS: dict[str, threading.Lock] = {}
+# Weak, so a learner's lock goes away once no request holds or waits for it.
+_LOCAL_PROPOSE_LOCKS: WeakValueDictionary[str, threading.Lock] = WeakValueDictionary()
 _LOCAL_PROPOSE_LOCKS_GUARD = threading.Lock()
 _LOCAL_PROPOSE_LOCK_TIMEOUT_SECONDS = 60
 _HELD_PROPOSE_LOCKS_KEY = "_held_roadmap_propose_locks"
@@ -488,10 +491,12 @@ def accept_course_roadmap(
     tasks_by_node = {
         t.roadmap_node_id: t
         for t in db.scalars(
-            select(Task).where(
+            select(Task)
+            .where(
                 Task.assignee_id == user.id,
                 Task.roadmap_node_id.in_(list(nodes)),
             )
+            .order_by(*NODE_TASK_ORDER)
         )
         if t.roadmap_node_id
     }

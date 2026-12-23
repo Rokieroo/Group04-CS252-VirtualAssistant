@@ -1775,7 +1775,7 @@ class AnswerSubmitIn(Input):
 
 
 class AssessmentSubmitIn(Input):
-    answers: list[AnswerSubmitIn] = Field(default_factory=list)
+    answers: list[AnswerSubmitIn] = Field(default_factory=list, max_length=50)
 
 
 class QuestionResultOut(Output):
@@ -1917,7 +1917,7 @@ class ProgramImportIn(FlexibleInput):
     level: AccountLevel = "university"
     language: Literal["vi", "en"] = "vi"
     courses: list[ProgramImportCourseIn] = Field(default_factory=list)
-    edges: list[ProgramImportEdgeIn] = Field(default_factory=list)
+    edges: list[ProgramImportEdgeIn] = Field(default_factory=list, max_length=2000)
     auto_link_prereqs: bool = True
 
 

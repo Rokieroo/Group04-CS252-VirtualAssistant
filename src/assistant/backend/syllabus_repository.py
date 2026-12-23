@@ -32,6 +32,7 @@ from app.roadmap.update import NodeChange, milestone_covers, propose
 
 from .catalog_models import RoadmapEdge
 from .models import (
+    NODE_TASK_ORDER,
     Assessment,
     Course,
     CourseInfo,
@@ -616,6 +617,7 @@ def _tasks(
         for task in db.scalars(
             select(Task)
             .where(Task.owner_id == user.id, Task.roadmap_node_id.in_(node_ids))
+            .order_by(*NODE_TASK_ORDER)
             .execution_options(populate_existing=populate_existing)
         )
     }
