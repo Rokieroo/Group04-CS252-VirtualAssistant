@@ -31,6 +31,8 @@ def grade(kind, choices, answer, response):
         return None
     if kind == "mcq":
         key = _option(choices, answer)
+        if key is None:  # "B", then the reason or the next heading on the lines below
+            key = _option(choices, answer.strip().splitlines()[0])
         if key is not None:
             return _option(choices, response) == key
     elif kind == "numeric":

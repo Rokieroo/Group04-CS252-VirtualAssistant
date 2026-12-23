@@ -1,0 +1,10 @@
+ĐỀ TRẮC NGHIỆM NHANH
+Câu 1. Cấu trúc dữ liệu nào hoạt động theo nguyên tắc LIFO?
+A. Queue B. Stack C. Tree D. Graph
+Câu 2. Độ phức tạp trung bình của tìm kiếm trong bảng băm là gì?
+A) O(n) B) O(log n) C) O(1) D) O(n log n)
+Câu 3: 1+1 bằng? A. 1 B. 2 C. 3 D. 4
+Câu 4. Kiểu dữ liệu nào trong Python là bất biến?
+A. list B. tuple C. dict D. set Đáp án: B
+ĐÁP ÁN
+1-B 2-C 3-B

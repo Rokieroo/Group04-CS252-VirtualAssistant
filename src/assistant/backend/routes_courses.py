@@ -28,10 +28,9 @@ from app.ingest import (
     UnsupportedType,
     as_pdf,
     detect_media_type,
-    extract_pages,
     looks_scanned,
+    read_document,
     sanitize_file_name,
-    unreadable_page_numbers,
 )
 from app.items.find import find_items, save_items
 from app.llm import (
@@ -247,11 +246,12 @@ def upload_source(
         raise HTTPException(413, "file_too_large")
     try:
         media_type = detect_media_type(name, data)
-        pages = extract_pages(data, media_type)
+        document = read_document(data, media_type)
     except UnsupportedType:
         raise HTTPException(415, "unsupported_type") from None
     except InvalidDocument as exc:
         raise HTTPException(400, exc.code) from None
+    pages = document.pages
     # PDFs and photos have page images for the vision model to read.
     pdf = as_pdf(data, media_type)
     if pdf is not None and can_invoke_llm(vision):
@@ -314,7 +314,8 @@ def upload_source(
     except IntegrityError:
         db.rollback()
         raise HTTPException(409, "upload_in_progress") from None
-    unreadable = unreadable_page_numbers(pages)
+    # A page the vision model could describe is still read for stage checks.
+    unreadable = [page for page in document.unreadable if not notes[page - 1]]
     if pdf and looks_scanned(pages):
         warning = "scanned_pdf"
     elif unreadable:

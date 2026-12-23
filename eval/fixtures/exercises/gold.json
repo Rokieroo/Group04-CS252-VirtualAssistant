@@ -236,5 +236,243 @@
         "answer": null
       }
     ]
+  },
+  {
+    "file": "mcq_inline.txt",
+    "ocr": false,
+    "exercises": [
+      {
+        "location": "Câu 1.",
+        "page": 1,
+        "prompt": "Cấu trúc dữ liệu nào hoạt động theo nguyên tắc LIFO?",
+        "choices": [
+          "Queue",
+          "Stack",
+          "Tree",
+          "Graph"
+        ],
+        "answer": "B"
+      },
+      {
+        "location": "Câu 2.",
+        "page": 1,
+        "prompt": "Độ phức tạp trung bình của tìm kiếm trong bảng băm là gì?",
+        "choices": [
+          "O(n)",
+          "O(log n)",
+          "O(1)",
+          "O(n log n)"
+        ],
+        "answer": "C"
+      },
+      {
+        "location": "Câu 3:",
+        "page": 1,
+        "prompt": "1+1 bằng?",
+        "choices": [
+          "1",
+          "2",
+          "3",
+          "4"
+        ],
+        "answer": "B"
+      },
+      {
+        "location": "Câu 4.",
+        "page": 1,
+        "prompt": "Kiểu dữ liệu nào trong Python là bất biến?",
+        "choices": [
+          "list",
+          "tuple",
+          "dict",
+          "set"
+        ],
+        "answer": "B"
+      }
+    ]
+  },
+  {
+    "file": "mcq_two_per_line.txt",
+    "ocr": false,
+    "exercises": [
+      {
+        "location": "Câu 1.",
+        "page": 1,
+        "prompt": "Thuật toán nào tìm đường đi ngắn nhất trên đồ thị không trọng số?",
+        "choices": [
+          "DFS",
+          "BFS",
+          "Prim",
+          "Kruskal"
+        ],
+        "answer": "B"
+      },
+      {
+        "location": "Câu 2.",
+        "page": 1,
+        "prompt": "Hàm nào trong Python chuyển chuỗi số thành số nguyên?",
+        "choices": [
+          "str()",
+          "float()",
+          "int()",
+          "bool()"
+        ],
+        "answer": "C"
+      },
+      {
+        "location": "Câu 3.",
+        "page": 1,
+        "prompt": "Phép toán nào trả về phần dư trong Python?",
+        "choices": [
+          "/",
+          "//",
+          "%",
+          "**"
+        ],
+        "answer": "C"
+      }
+    ]
+  },
+  {
+    "file": "tight_vietnamese.txt",
+    "ocr": false,
+    "exercises": [
+      {
+        "location": "Câu 1:",
+        "page": 1,
+        "prompt": "Tính giá trị của 6 * 7.",
+        "choices": [
+          "36",
+          "42",
+          "48",
+          "54"
+        ],
+        "answer": "B"
+      },
+      {
+        "location": "Bài 2.",
+        "page": 1,
+        "prompt": "Tìm x biết 2x + 4 = 10.",
+        "choices": [],
+        "answer": "3"
+      },
+      {
+        "location": "Câu 3)",
+        "page": 1,
+        "prompt": "Cho biết độ phức tạp của tìm kiếm tuyến tính trên mảng n phần tử.",
+        "choices": [],
+        "answer": "O(n)"
+      },
+      {
+        "location": "Bài 4/",
+        "page": 1,
+        "prompt": "Giải thích sự khác nhau giữa ngăn xếp và hàng đợi.",
+        "choices": [],
+        "answer": null
+      }
+    ]
+  },
+  {
+    "file": "slash_numbering.txt",
+    "ocr": false,
+    "exercises": [
+      {
+        "location": "1/",
+        "page": 1,
+        "prompt": "Tính tổng các số nguyên từ 1 đến 5.",
+        "choices": [],
+        "answer": "15"
+      },
+      {
+        "location": "2/",
+        "page": 1,
+        "prompt": "Tìm x biết 3x - 2 = 10.",
+        "choices": [],
+        "answer": "4"
+      },
+      {
+        "location": "3/",
+        "page": 1,
+        "prompt": "Chọn cấu trúc dữ liệu vào trước ra trước (FIFO):",
+        "choices": [
+          "Stack",
+          "Tree",
+          "Queue",
+          "Heap"
+        ],
+        "answer": "C"
+      }
+    ]
+  },
+  {
+    "file": "q_numbering.txt",
+    "ocr": false,
+    "exercises": [
+      {
+        "location": "Q1.",
+        "page": 1,
+        "prompt": "Which data structure supports LIFO order?",
+        "choices": [
+          "Queue",
+          "Stack",
+          "Graph",
+          "Hash table"
+        ],
+        "answer": "B"
+      },
+      {
+        "location": "Q2:",
+        "page": 1,
+        "prompt": "Compute 2 to the power of 4.",
+        "choices": [],
+        "answer": "16"
+      },
+      {
+        "location": "Q.3",
+        "page": 1,
+        "prompt": "What is the time complexity of binary search on a sorted array of n items?",
+        "choices": [],
+        "answer": "O(log n)"
+      },
+      {
+        "location": "Q 4)",
+        "page": 1,
+        "prompt": "Explain why a hash table needs a collision strategy.",
+        "choices": [],
+        "answer": null
+      }
+    ]
+  },
+  {
+    "file": "vietnamese_nfd.txt",
+    "ocr": false,
+    "exercises": [
+      {
+        "location": "Câu 1.",
+        "page": 1,
+        "prompt": "Chọn đáp án đúng về độ phức tạp của sắp xếp trộn?",
+        "choices": [
+          "O(n)",
+          "O(n log n)",
+          "O(n^2)",
+          "O(log n)"
+        ],
+        "answer": "B"
+      },
+      {
+        "location": "Bài 2.",
+        "page": 1,
+        "prompt": "Tính tổng 10 + 15.",
+        "choices": [],
+        "answer": "25"
+      },
+      {
+        "location": "Câu 3.",
+        "page": 1,
+        "prompt": "Giải thích vì sao cây nhị phân tìm kiếm cần cân bằng.",
+        "choices": [],
+        "answer": null
+      }
+    ]
   }
 ]

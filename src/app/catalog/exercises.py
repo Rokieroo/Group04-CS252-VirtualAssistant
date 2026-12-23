@@ -12,7 +12,7 @@ import hashlib
 import json
 import re
 import unicodedata
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from itertools import pairwise
 from uuid import NAMESPACE_URL, uuid5
@@ -22,14 +22,15 @@ from sqlalchemy import bindparam, text
 # Line starts below skip spaces only, never line breaks: "^\s*" would rescan every blank
 # line of a run from each of them.
 # A numbered question at the start of a line: "Câu 1", "Câu 1:Tính", "Bài tập 2.3:",
-# "Exercise 4", "Q1.", "1/", "1a)", "2.". Lettered parts ("a)", "b.") stay inside
-# the question they belong to. Decimals ("1.5"), fractions ("2/3"), dates ("1/12/2026"),
-# and prose ("Q1 revenue") are excluded.
+# "Exercise 4", "Q1.", "Q.1", "1/", "1a)", "2.", "2.Tìm". Lettered parts ("a)", "b.") stay
+# inside the question they belong to. Decimals ("1.5"), fractions ("2/3"), dates
+# ("1/12/2026"), and prose ("Q1 revenue") are excluded.
 NUMBER = re.compile(
     r"(?im)^[^\S\n]*("
-    r"(?:câu|bài(?:\s+tập)?|exercise|problem|question)\s*\d+(?:\.\d+)*[a-z]?(?:[:)/]|\.(?!\d)|(?=\s))"
-    r"|q\.?\s*\d+(?:\.\d+)*[a-z]?(?:[:)/]|\.(?!\d))"
-    r"|\d+[a-z]?(?:[.)](?=\s)|/(?=\s*[^\d\s]))"
+    r"(?:câu|bài(?:[^\S\n]+tập)?|exercise|problem|question)[^\S\n]*"
+    r"\d+(?:\.\d+)*[a-z]?(?:[:)/]|\.(?!\d)|(?=\s))"
+    r"|q\.?\s*\d+(?:\.\d+)*[a-z]?(?:[:)/]|\.(?!\d))|q\.\s*\d+[a-z]?(?=\s)"
+    r"|\d+[a-z]?(?:[.)](?=\s|[^\W\d_])|/(?=\s*[^\d\s]))"
     r")\s*"
 )
 # Unambiguous exercise headings vs ambiguous "Questions" / "Câu hỏi" headings (which can
@@ -41,22 +42,38 @@ SECTION = re.compile(
 _AMBIGUOUS_SECTION = re.compile(
     r"(?im)^[^\S\n]*(?:questions|câu hỏi)\b[^\n]{0,60}$"
 )
+# A line that is only one of these, numbered or not, ends the exercises above it: the books
+# listed below "Tài liệu tham khảo" are not questions. "Topics: sorting" is no such line.
+_OTHER_SECTION = re.compile(
+    r"(?im)^[^\S\n]*(?:\d+(?:\.\d+)*[.)/]?[^\S\n]*)?"
+    r"(?:agenda|outline|(?:table of )?contents|announcements|summary|references|bibliography"
+    r"|overview|objectives|learning materials|nội dung|mục lục|tổng quan|tổng kết"
+    r"|tài liệu (?:tham khảo|học tập)|thông báo)"
+    r"(?:[^\S\n]*\([^()\n]{0,60}\))?[^\S\n]*(?::[^\S\n]*)?$"
+)
 _EXERCISE_CUE = re.compile(
     r"(?i)(?:[=∑∫^]|<=|>=|\bO\s*\(|\bf\s*\()"
     r"|\b(?:compute|calculate|solve|find|prove|show|explain|describe|compare|contrast"
     r"|analy[sz]e|define|list|identify|determine|evaluate|write|implement|design|construct"
     r"|trace|convert|state|verify|derive|sketch|give|name|choose|select|what|which|why|how"
-    r"|when|where|tính|giải|tìm|chứng minh|chứng tỏ|giải thích|mô tả|so sánh|phân tích"
+    r"|when|where|tính(?! (?:chất|năng|toán)\b)|giải(?! (?:thuật|pháp|tích)\b)|tìm(?! hiểu\b)"
+    r"|chứng minh|chứng tỏ|giải thích|mô tả|so sánh|phân tích"
     r"|trình bày|viết|cài đặt|thiết kế|xác định|đánh giá|cho|hãy|nêu|chọn|lập"
     r"|vì sao|tại sao|như thế nào|là gì|draw|distinguish|justify|summari[sz]e"
     r"|vẽ|phân biệt|liệt kê|kể tên|định nghĩa|phát biểu|biểu diễn|sắp xếp|xây dựng|áp dụng)\b"
 )
-ANSWER = re.compile(r"(?im)^[^\S\n]*(?:answer|đáp án|solution|lời giải)\s*[:.]\s*")
+# "Đáp án: B" on a line of its own, or, capitalized, after the last option of a line.
+ANSWER = re.compile(
+    r"(?m)^[^\S\n]*(?i:answer|đáp án|solution|lời giải)\s*[:.]\s*"
+    r"|(?<=\s)(?:Answer|ANSWER|Đáp án|ĐÁP ÁN)\s*:\s*"
+)
 # The answer key printed after the questions, under a heading of its own.
-KEY = re.compile(r"(?im)^[^\S\n]*(?:bảng\s+)?(?:đáp án|answer key|answers)\s*:?\s*$")
-# One key entry: "1. B", "Câu 2: C", "3) 12", "1a | True"; several may share a line.
+KEY = re.compile(r"(?im)^[^\S\n]*(?:bảng\s+)?(?:đáp án|answer key|answers)[^\S\n]*(?::[^\S\n]*)?$")
+# One key entry: "1. B", "Câu 2:C", "3) 12", "4/ B", "Q5: B", "1a | True"; several may share
+# a line. The answer itself may be "3.14" or "1/2".
 KEY_ENTRY = re.compile(
-    r"(?i)(?:^|(?<=\s)|(?<=\|))(?:câu\s*)?(\d+(?:\.\d+)*[a-z]?)\s*[.:)|\-–]\s*"
+    r"(?i)(?:^|(?<=\s)|(?<=\|))(?:(?:câu|bài|exercise|question|q\.?)\s*)?"
+    r"(\d+(?:\.\d+)*[a-z]?)\s*(?:[:)|\-–]|[./](?!\d))\s*"
 )
 # The same key as a table: a "Câu | 1 | 2" row above an "Đáp án | B | C" row.
 KEY_NUMBERS = re.compile(r"(?i)^câu\b\s*[|:]?\s*(.+)$")
@@ -132,10 +149,10 @@ def quote_hash(prompt, choices=(), answer=None):
 
 
 def exact(item, source_text):
-    return _quoted(item, collapse(source_text))
+    return quoted_in(item, collapse(source_text))
 
 
-def _quoted(item, text):
+def quoted_in(item, text):
     """:func:`exact` for a source already collapsed: a whole file is collapsed only once."""
     parts = [item.get("prompt"), *(item.get("choices") or []), item.get("answer")]
     return bool(item.get("prompt")) and all(
@@ -207,18 +224,19 @@ def _key_section(source_text):
     The last heading followed by entries wins, so a stray "Answers" line between the
     questions is never mistaken for the key.
     """
+    end = len(source_text)
     for heading in reversed(list(KEY.finditer(source_text))):
-        key = answer_key(source_text[heading.end() :])
-        if key:
+        # What follows the next heading was read already, and had no entries.
+        if key := answer_key(source_text[heading.end() : end]):
             return heading.start(), key
+        end = heading.start()
     return len(source_text), {}
 
 
 def _find_choice_marks(block):
     """The A, B, C... marks of a block's choices: one per line, inline, or a mix of both."""
-    marks = defaultdict(list)
-    for mark in _CHOICE_CANDIDATE.finditer(block):
-        marks[mark.group(1)].append(mark)
+    breaks = [found.start() for found in re.finditer("\n", block)]
+    marks, apart = defaultdict(list), defaultdict(list)  # letter -> its marks, in order
 
     def before(mark):
         return block[max(0, mark.start(1) - 2) : mark.start(1)]
@@ -227,25 +245,51 @@ def _find_choice_marks(block):
         gap = before(mark)
         return gap.isspace() or gap[-1:] in ("", "\n", "\t")
 
+    def after(found, end):
+        index = bisect_left(found, end, key=lambda mark: mark.start())
+        return found[index] if index < len(found) else None
+
+    for mark in _CHOICE_CANDIDATE.finditer(block):
+        marks[mark.group(1)].append(mark)
+        if set_apart(mark):
+            apart[mark.group(1)].append(mark)
     best = []
     for start in marks["A"]:
         if not set_apart(start) and before(start)[0] not in "?:":
             continue
         run = [start]
         for letter in "BCDEFGH":
-            later = [mark for mark in marks[letter] if mark.start() >= run[-1].end()]
+            end = run[-1].end()
             # The initial in "A. J. B. Smith" never wins over a "B." that is set apart.
-            following = next(filter(set_apart, later), None) or next(
-                (m for m in later if "\n" not in block[run[-1].end() : m.start(1)]), None
-            )
+            following = after(apart[letter], end)
             if following is None:
-                break
+                following = after(marks[letter], end)
+                if following is None or bisect_left(breaks, end) != bisect_left(
+                    breaks, following.start(1)
+                ):  # none, or only on a later line, inside a sentence
+                    break
             run.append(following)
         if len(run) >= 2 and len(run) > len(best):
             best = run
             if set_apart(start):
                 break
     return best
+
+
+def _sections(body):
+    """(where each heading starts, what the text below it is): exercises under SECTION,
+    perhaps under _AMBIGUOUS_SECTION, None otherwise. An exam's own "Câu hỏi" changes nothing."""
+    found = {}
+    for kind in (_AMBIGUOUS_SECTION, SECTION, _OTHER_SECTION):
+        found.update((heading.start(), kind) for heading in kind.finditer(body))
+    starts, sections, current = sorted(found), [], None
+    for start in starts:
+        if found[start] is _OTHER_SECTION:
+            current = None
+        elif current is not SECTION:
+            current = found[start]
+        sections.append(current)
+    return starts, sections
 
 
 def extract_numbered(source_text):
@@ -258,7 +302,7 @@ def extract_numbered(source_text):
     # With "Câu 1" questions in the file, the key answers those: a bare "1." it also
     # matches is a chapter heading, not a question.
     labelled = any(not match.group(1)[0].isdigit() for match in matches)
-    strong, ambiguous = SECTION.search(body), _AMBIGUOUS_SECTION.search(body)
+    headings, sections = _sections(body)
     result = []
     for index, match in enumerate(matches):
         end = matches[index + 1].start() if index + 1 < len(matches) else len(body)
@@ -289,17 +333,13 @@ def extract_numbered(source_text):
         if answer is None:
             answer = key.get(LABEL.search(location).group().lower())
             asks = asks or (answer is not None and not labelled)
-        if (
-            match.group(1)[0].isdigit()
-            and not asks
-            and not (strong and strong.start() < match.start())
-            and not (
-                ambiguous
-                and ambiguous.start() < match.start()
-                and _EXERCISE_CUE.search(prompt)
-            )
-        ):
-            continue
+        if match.group(1)[0].isdigit() and not asks:
+            above = bisect_right(headings, match.start())
+            section = sections[above - 1] if above else None
+            if section is not SECTION and not (
+                section is _AMBIGUOUS_SECTION and _EXERCISE_CUE.search(prompt)
+            ):
+                continue
         item = {
             **classify(prompt, choices, answer),
             "prompt": prompt,
@@ -310,7 +350,7 @@ def extract_numbered(source_text):
             "quote_start": match.start(1),
             "quote_end": match.end() + len(body[match.end() : end].rstrip()),
         }
-        if prompt and _quoted(item, collapsed):
+        if prompt and quoted_in(item, collapsed):
             item["quote_hash"] = quote_hash(prompt, choices, answer)
             result.append(item)
     return result
