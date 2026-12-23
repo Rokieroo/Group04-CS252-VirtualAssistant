@@ -47,6 +47,7 @@ export function gateLabels(vi: boolean) {
     scoring: vi ? "Đang chấm bài và xếp các môn theo tầng…" : "Scoring your answers and laying out your courses…",
     question: (i: number, n: number) => (vi ? `Câu ${i} / ${n}` : `Question ${i} of ${n}`),
     source: vi ? "Nguồn" : "Source",
+    summaryNote: vi ? "Tóm tắt tham khảo (chưa đối chiếu nguyên văn)" : "Topic summary (not a verbatim quote)",
     page: (p: number) => (vi ? `tr. ${p}` : `p.${p}`),
     notSure: vi ? "Chưa chắc" : "Not sure",
     markedNotSure: vi ? "Đã chọn: chưa chắc" : "Marked: not sure",
@@ -146,7 +147,14 @@ function DiagnosticReview({
                     </p>
                   )}
                   <SourceChip q={x} L={L} />
-                  {x.quote && <blockquote className="excerpt">{x.quote}</blockquote>}
+                  {x.quote &&
+                    (x.quote_kind === "summary" ? (
+                      <p className="muted">
+                        <span className="faint">{L.summaryNote}:</span> {x.quote}
+                      </p>
+                    ) : (
+                      <blockquote className="excerpt">{x.quote}</blockquote>
+                    ))}
                   <div>
                     <Button variant="ghost" sm onClick={() => onChangeAnswer(i)}>
                       {L.change}
@@ -455,7 +463,14 @@ export function GoalGate({
             <summary>
               <SourceChip q={q} L={L} />
             </summary>
-            {q.quote && <blockquote className="excerpt">{q.quote}</blockquote>}
+            {q.quote &&
+              (q.quote_kind === "summary" ? (
+                <p className="muted">
+                  <span className="faint">{L.summaryNote}:</span> {q.quote}
+                </p>
+              ) : (
+                <blockquote className="excerpt">{q.quote}</blockquote>
+              ))}
           </details>
           <div className="row between en-gate-foot">
             <Button variant="ghost" sm onClick={() => (idx ? setIdx(idx - 1) : setStep("level"))}>

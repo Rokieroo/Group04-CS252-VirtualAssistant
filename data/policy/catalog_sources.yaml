@@ -35,6 +35,10 @@ licenses:
     name: Creative Commons Attribution-ShareAlike 4.0
     url: https://creativecommons.org/licenses/by-sa/4.0/
     verbatim: true
+  CC-BY-NC-3.0:
+    name: Creative Commons Attribution-NonCommercial 3.0 Unported
+    url: https://creativecommons.org/licenses/by-nc/3.0/
+    verbatim: false
   CC-BY-NC-SA-3.0:
     name: Creative Commons Attribution-NonCommercial-ShareAlike 3.0 Unported
     url: https://creativecommons.org/licenses/by-nc-sa/3.0/
@@ -47,6 +51,22 @@ licenses:
     name: Văn bản quy phạm pháp luật, không thuộc phạm vi bảo hộ quyền tác giả (Điều 15 Luật SHTT)
     url: null
     verbatim: true
+  US-GOV-PUBLIC-DOMAIN:
+    name: U.S. Federal Government work (public domain in the U.S.; 17 U.S.C. § 105)
+    url: https://www.nist.gov/open/copyright-fair-use-and-licensing-statements-srd-data-software-and-technical-series-publications
+    verbatim: true
+  PUBLIC-DOMAIN:
+    name: Public domain text (Project Gutenberg terms govern trademark reuse)
+    url: https://www.gutenberg.org/policy/license.html
+    verbatim: true
+  IETF-TLP:
+    name: IETF Trust Legal Provisions (free reproduction; no derivative RFCs outside IETF)
+    url: https://trustee.ietf.org/documents/trust-legal-provisions/
+    verbatim: false
+  W3C-DOCUMENT-LICENSE:
+    name: W3C Document License (copying allowed with notice; no derivatives)
+    url: https://www.w3.org/copyright/document-license/
+    verbatim: false
   ALL-RIGHTS-RESERVED:
     name: All rights reserved; link and ≤ 300-character quotation only
     url: null
@@ -267,3 +287,120 @@ providers:
     attribution: "{title}, {institution}, {url}. {license}."
     evidence: https://help.openalex.org/data/locations/
     checked_on: 2026-11-14
+
+  # Open technical standards & reference texts cited by the onboarding diagnostic bank (#631).
+  # Registered as manual / non-automated until a connector is explicitly approved (ADR 004 §3,
+  # requires 2 reviewers).
+  - id: rfc_editor
+    name: RFC Editor (IETF)
+    use: source
+    levels: [undergrad, grad]
+    domains: [rfc-editor.org]
+    license: IETF-TLP
+    method: manual
+    endpoint: null
+    automated: false
+    rate_limit_per_sec: null
+    attribution: "{title}, RFC Editor / IETF, {url}. IETF Trust Legal Provisions."
+    evidence: https://trustee.ietf.org/documents/trust-legal-provisions/
+    checked_on: 2026-12-23
+
+  - id: nist
+    name: NIST Technical Publications
+    use: source
+    levels: [undergrad, grad]
+    domains: [nvlpubs.nist.gov, nist.gov]
+    license: US-GOV-PUBLIC-DOMAIN
+    method: manual
+    endpoint: null
+    automated: false
+    rate_limit_per_sec: null
+    attribution: "{title}, NIST, {url}. U.S. Government public domain."
+    evidence: https://www.nist.gov/open/copyright-fair-use-and-licensing-statements-srd-data-software-and-technical-series-publications
+    checked_on: 2026-12-23
+
+  - id: doe_handbooks
+    name: U.S. DOE Fundamentals Handbooks
+    use: source
+    levels: [k12, undergrad]
+    domains: [energy.gov]
+    license: US-GOV-PUBLIC-DOMAIN
+    method: manual
+    endpoint: null
+    automated: false
+    rate_limit_per_sec: null
+    attribution: "{title}, U.S. Department of Energy, {url}. Public domain."
+    evidence: https://www.energy.gov/web-policies
+    checked_on: 2026-12-23
+
+  - id: scrum_guide
+    name: The Scrum Guide
+    use: source
+    levels: [undergrad, grad]
+    domains: [scrumguides.org]
+    license: CC-BY-SA-4.0
+    method: manual
+    endpoint: null
+    automated: false
+    rate_limit_per_sec: null
+    attribution: "{title}, Ken Schwaber & Jeff Sutherland, {url}. CC BY-SA 4.0."
+    evidence: https://scrumguides.org/scrum-guide.html
+    checked_on: 2026-12-23
+
+  - id: green_tea_press
+    name: Green Tea Press (Think Python 2e, Little Book of Semaphores)
+    use: source
+    levels: [k12, undergrad]
+    domains: [greenteapress.com]
+    license: per_item
+    item_licenses: [CC-BY-NC-3.0, CC-BY-NC-SA-4.0]
+    method: manual
+    endpoint: null
+    automated: false
+    rate_limit_per_sec: null
+    attribution: "{title}, Allen B. Downey, Green Tea Press, {url}. {license}."
+    evidence: https://greenteapress.com/wp/think-python-2e/
+    checked_on: 2026-12-23
+
+  - id: dr_chuck
+    name: Python for Everybody (Charles R. Severance)
+    use: source
+    levels: [k12, undergrad]
+    domains: [dr-chuck.com, py4e.com]
+    license: per_item
+    item_licenses: [CC-BY-4.0, CC-BY-NC-SA-3.0]
+    method: manual
+    endpoint: null
+    automated: false
+    rate_limit_per_sec: null
+    attribution: "{title}, Charles R. Severance, {url}. {license}."
+    evidence: https://www.py4e.com/book
+    checked_on: 2026-12-23
+
+  - id: w3c
+    name: W3C Technical Specifications
+    use: source
+    levels: [undergrad, grad]
+    domains: [w3.org]
+    license: W3C-DOCUMENT-LICENSE
+    method: manual
+    endpoint: null
+    automated: false
+    rate_limit_per_sec: null
+    attribution: "{title}, W3C, {url}. W3C Document License."
+    evidence: https://www.w3.org/copyright/document-license/
+    checked_on: 2026-12-23
+
+  - id: project_gutenberg
+    name: Project Gutenberg (public domain texts)
+    use: source
+    levels: [k12, undergrad]
+    domains: [gutenberg.org]
+    license: PUBLIC-DOMAIN
+    method: manual
+    endpoint: null
+    automated: false
+    rate_limit_per_sec: null
+    attribution: "{title}, Project Gutenberg, {url}. Public domain."
+    evidence: https://www.gutenberg.org/policy/license.html
+    checked_on: 2026-12-23

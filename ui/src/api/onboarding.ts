@@ -19,6 +19,7 @@ export interface DiagnosticQuestion {
   source_ref: string;
   source_page: number | null;
   quote: string;
+  quote_kind?: "verbatim" | "summary";
 }
 
 export interface DiagnosticStart {
