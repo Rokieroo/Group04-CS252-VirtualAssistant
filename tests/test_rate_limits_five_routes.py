@@ -4,6 +4,7 @@ import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from uuid import uuid4
 
 import pytest
 from fastapi import HTTPException
@@ -280,7 +281,7 @@ def _stage_with_set(app, client, headers, user_id, kinds):
     course = _create_course(client, headers)
     made = client.post(f"/api/v1/courses/{course}/roadmap:generate", headers=headers, json=GEN_BODY)
     node_id = made.json()["nodes"][0]["id"]
-    ids = [f"{node_id}-{index}" for index in range(len(kinds))]
+    ids = [str(uuid4()) for _ in kinds]  # PostgreSQL keeps 36 characters
     with app.state.database.sessions() as db:
         for index, kind in enumerate(kinds):
             short = kind == "short_answer"
