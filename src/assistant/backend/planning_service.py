@@ -23,6 +23,7 @@ from app.roadmap import (
 
 from .catalog_models import RoadmapEdge
 from .models import (
+    NODE_TASK_ORDER,
     Availability,
     BusyBlock,
     Goal,
@@ -427,9 +428,8 @@ def schedule_roadmap(
             .where(
                 Task.owner_id == user.id,
                 Task.roadmap_node_id.in_([node.id for node in nodes]),
-                Task.status != "cancelled",
             )
-            .order_by(Task.created_at.asc(), Task.id.asc())
+            .order_by(*NODE_TASK_ORDER)
         )
     }
     base_term = term_start or now

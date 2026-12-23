@@ -255,6 +255,11 @@ class Task(Entity, Base):
     )
 
 
+# For ``{task.roadmap_node_id: task}`` lookups, where the last row wins: a live task beats
+# a cancelled one, then the newest beats older ones (#642).
+NODE_TASK_ORDER = (Task.status != "cancelled", Task.created_at, Task.id)
+
+
 class Availability(Entity, Base):
     __tablename__ = "availability"
     user_id: Mapped[str] = mapped_column(

@@ -24,6 +24,7 @@ from app.roadmap.nodes import DEFAULT_MINUTES
 from .catalog_models import RoadmapEdge
 from .gating_repository import DONE_STATUSES
 from .models import (
+    NODE_TASK_ORDER,
     Availability,
     BusyBlock,
     ReviewCard,
@@ -97,9 +98,8 @@ def _learner_day(
                 .where(
                     Task.assignee_id == user.id,
                     Task.roadmap_node_id.in_(node_ids),
-                    Task.status != "cancelled",
                 )
-                .order_by(Task.created_at.asc(), Task.id.asc())
+                .order_by(*NODE_TASK_ORDER)
             )
         }
         if node_ids

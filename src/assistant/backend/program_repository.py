@@ -32,8 +32,13 @@ from app.syllabus.synthetic_codes import (
 )
 
 from .catalog_models import RoadmapEdge
-from .gating_repository import canonical_progress_pct, compute_roadmap_stage_states
+from .gating_repository import (
+    canonical_progress_pct,
+    compute_roadmap_stage_states,
+    stage_task_statuses,
+)
 from .models import (
+    NODE_TASK_ORDER,
     Assessment,
     Course,
     CourseInfo,
@@ -187,14 +192,7 @@ def build_program_map(db, user: User, now: datetime) -> dict:
     task_status: dict[str, str] = {}
     strict_edges: dict[str, list[tuple[str, str]]] = defaultdict(list)
     if all_node_ids:
-        task_status = dict(
-            db.execute(
-                select(Task.roadmap_node_id, Task.status).where(
-                    Task.owner_id == user.id,
-                    Task.roadmap_node_id.in_(all_node_ids),
-                )
-            ).all()
-        )
+        task_status = stage_task_statuses(db, user.id, all_node_ids)
         for edge in db.scalars(
             select(RoadmapEdge).where(
                 RoadmapEdge.roadmap_id.in_(roadmap_ids), RoadmapEdge.kind == "strict"
@@ -329,7 +327,9 @@ def _schedule_term_start(db, user_id: str, nodes: list[RoadmapNode]) -> datetime
     tasks = {
         task.roadmap_node_id: task
         for task in db.scalars(
-            select(Task).where(Task.owner_id == user_id, Task.roadmap_node_id.in_(node_ids))
+            select(Task)
+            .where(Task.owner_id == user_id, Task.roadmap_node_id.in_(node_ids))
+            .order_by(*NODE_TASK_ORDER)
         )
         if task.roadmap_node_id
     }
@@ -485,18 +485,7 @@ def build_course_workspace(
     sorted_nodes = ordered_nodes(nodes, resolved_weeks, dated_node_ids=matched_milestone_ids)
     node_ids = [n.id for n in sorted_nodes]
 
-    task_status = (
-        dict(
-            db.execute(
-                select(Task.roadmap_node_id, Task.status).where(
-                    Task.owner_id == user.id,
-                    Task.roadmap_node_id.in_(node_ids),
-                )
-            ).all()
-        )
-        if node_ids
-        else {}
-    )
+    task_status = stage_task_statuses(db, user.id, node_ids)
     mastery_by_node = batched_node_mastery(db, user.id, node_ids, now)
     outcome_by_id = {row.id: row for row in outcomes}
     linked_outcomes = link_outcomes(

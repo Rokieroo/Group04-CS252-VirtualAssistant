@@ -25,6 +25,7 @@ from app.roadmap.personalize import (
 
 from .catalog_models import ExerciseAttempt
 from .models import (
+    NODE_TASK_ORDER,
     Availability,
     Course,
     ReviewCard,
@@ -488,10 +489,12 @@ def accept_course_roadmap(
     tasks_by_node = {
         t.roadmap_node_id: t
         for t in db.scalars(
-            select(Task).where(
+            select(Task)
+            .where(
                 Task.assignee_id == user.id,
                 Task.roadmap_node_id.in_(list(nodes)),
             )
+            .order_by(*NODE_TASK_ORDER)
         )
         if t.roadmap_node_id
     }

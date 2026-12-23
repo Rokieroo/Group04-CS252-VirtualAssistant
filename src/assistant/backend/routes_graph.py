@@ -25,7 +25,7 @@ from app.roadmap import (
 from .catalog_models import Concept, GraphLayout, RoadmapEdge
 from .catalog_repository import node_sources
 from .dependencies import DB, CurrentUser
-from .gating_repository import compute_roadmap_stage_states
+from .gating_repository import compute_roadmap_stage_states, stage_task_statuses
 from .models import (
     Course,
     LearningOutcome,
@@ -33,7 +33,6 @@ from .models import (
     ReviewCard,
     Roadmap,
     RoadmapNode,
-    Task,
 )
 from .pointer_repository import mastery_cards
 from .roadmap_repository import (
@@ -133,17 +132,7 @@ def _build_roadmap_graph(
     resolved = node_resolved_weeks(nodes, term_start=roadmap.created_at)
     nodes = ordered_nodes(nodes, resolved)
     node_ids = [n.id for n in nodes]
-    task_status = dict(
-        db.execute(
-            select(Task.roadmap_node_id, Task.status)
-            .where(
-                Task.owner_id == user_id,
-                Task.roadmap_node_id.in_(node_ids),
-                Task.status != "cancelled",
-            )
-            .order_by(Task.created_at.asc(), Task.id.asc())
-        ).all()
-    )
+    task_status = stage_task_statuses(db, user_id, node_ids)
 
     concept_ids = [n.concept_id for n in nodes if n.concept_id]
     concept_pages = (

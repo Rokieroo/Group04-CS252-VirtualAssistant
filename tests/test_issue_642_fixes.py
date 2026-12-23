@@ -2,9 +2,11 @@
 
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import create_engine
+import pytest
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
+from assistant.backend.gating_repository import stage_task_statuses
 from assistant.backend.models import (
     Availability,
     Base,
@@ -16,6 +18,7 @@ from assistant.backend.models import (
     User,
 )
 from assistant.backend.planning_service import schedule_roadmap
+from assistant.backend.syllabus_repository import _tasks as syllabus_tasks
 from assistant.backend.today_repository import today_plan
 
 
@@ -114,3 +117,66 @@ def test_today_excludes_cancelled_task_and_completed_session_is_not_free_time(tm
             assert payload.items[0].minutes == 60
     finally:
         engine.dispose()
+
+
+def _task(user, node, task_id: str, status: str, created_at: datetime) -> Task:
+    return Task(
+        id=task_id,
+        owner_id=user.id,
+        assignee_id=user.id,
+        title=task_id,
+        duration_minutes=60,
+        due_at=created_at + timedelta(days=1),
+        status=status,
+        roadmap_node_id=node.id,
+        created_at=created_at,
+    )
+
+
+def test_a_cancelled_task_is_not_replaced_by_scheduling_or_offered_today():
+    """"Cancel task" has a "Restore" button, so nothing may add a second task to the stage."""
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    now = datetime(2026, 12, 22, 9, 0, tzinfo=UTC)
+    with Session(engine) as db:
+        user, roadmap, node = _seed(db, now)
+        window = Availability(user_id=user.id, starts_at=now, ends_at=now + timedelta(hours=2))
+        db.add_all([window, _task(user, node, "t-cancelled", "cancelled", now)])
+        db.commit()
+
+        tasks, entries, _ = schedule_roadmap(db, user, roadmap, [node], 120, now, now)
+
+        assert [task.id for task in tasks] == ["t-cancelled"]
+        assert entries == []
+        assert db.scalars(select(Task.id)).all() == ["t-cancelled"]
+        assert today_plan(db, user, now.date(), now).items == []
+    engine.dispose()
+
+
+@pytest.mark.parametrize(
+    ("older", "newer", "chosen"),
+    [
+        ("pending", "cancelled", "t-older"),
+        ("cancelled", "pending", "t-newer"),
+        ("completed", "cancelled", "t-older"),
+        ("pending", "pending", "t-newer"),
+    ],
+)
+def test_every_lookup_picks_the_live_then_newest_task_of_a_node(older, newer, chosen):
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    now = datetime(2026, 12, 22, 9, 0, tzinfo=UTC)
+    with Session(engine) as db:
+        user, roadmap, node = _seed(db, now)
+        # The newer task is stored first, so row order alone gives the wrong answer.
+        db.add(_task(user, node, "t-newer", newer, now))
+        db.flush()
+        db.add(_task(user, node, "t-older", older, now - timedelta(days=1)))
+        db.flush()
+
+        scheduled, _, _ = schedule_roadmap(db, user, roadmap, [node], 120, now, now, commit=False)
+
+        assert [task.id for task in scheduled] == [chosen]
+        assert syllabus_tasks(db, user, [node.id])[node.id].id == chosen
+        assert stage_task_statuses(db, user.id, [node.id]) == {node.id: scheduled[0].status}
+    engine.dispose()
