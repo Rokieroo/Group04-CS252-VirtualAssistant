@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 from alembic.config import Config
 from conftest import register
 from sqlalchemy import inspect, select
@@ -585,3 +586,18 @@ def test_migration_0054_upgrade_and_downgrade_roundtrip(tmp_path):
         assert "level" in cols_reup
         assert "choice_explanations_json" in cols_reup
     database.engine.dispose()
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "Rotations restore the balance of a tree",
+        "Quicksort partitions the array around a pivot",
+        "Normalization removes redundant data from tables",
+    ],
+)
+def test_the_expected_answer_word_for_word_always_passes(answer):
+    # Their verbs are on no verb list, so they were taken for a keyword dump.
+    assert grade_formative_answer(
+        "short_answer", answer_text=answer, expected_answer=answer, quote=answer + "."
+    )
