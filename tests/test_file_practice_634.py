@@ -2,21 +2,29 @@
 
 from __future__ import annotations
 
+import json
+import time
 import zipfile
 from io import BytesIO
 from types import SimpleNamespace
 
 import docx
 from conftest import register
+from docx.oxml import parse_xml
 from PIL import Image
+from sqlalchemy import delete, select, update
 from test_user_materials import run_jobs, upload
 
-from app.catalog.exercises import exact, extract_numbered
+from app.catalog import exercises as exercises_module
+from app.catalog.exercises import exact, extract_numbered, quote_hash
 from app.catalog.grading import grade
-from app.formative import SourcePassage
+from app.formative import SourcePassage, generate_formative_questions
 from app.formative.prompts import build_llm_prompt, select_topic_excerpt
 from app.ingest import extract_pages, unreadable_page_numbers
 from app.ingest import pdf as pdf_module
+from app.llm import FakeLLM, RetryableError
+from assistant.backend import material_repository
+from assistant.backend.catalog_models import Exercise, NodeMaterial
 
 
 def _make_pptx(slides: list[tuple[str | None, bool]]) -> bytes:
@@ -268,3 +276,182 @@ def test_25_question_exam_suggested_count_pagination_and_review(client, app):
     assert rest.status_code == 200 and rest.json()["removed"] is False
     after_rest = client.get(f"/api/v1/roadmap-nodes/{node['id']}/exercises?limit=50", headers=headers).json()
     assert after_rest["total"] == 25
+
+
+def test_heading_words_inside_an_exam_do_not_drop_its_questions():
+    exam = (
+        "Final exam\n"
+        "Topics: sorting and recursion\n"
+        "1. Sort the list below\n"
+        "Summary statistics are given on page 2\n"
+        "2. Prove that it halts"
+    )
+    assert [item["location"] for item in extract_numbered(exam)] == ["1.", "2."]
+
+
+def test_vietnamese_question_verbs_count_under_an_ambiguous_heading():
+    text = "Câu hỏi\n1. Phân biệt stack và queue\n2. Vẽ cây nhị phân\n3. Liệt kê các bước"
+    assert len(extract_numbered(text)) == 3
+
+
+def test_answer_key_does_not_turn_numbered_headings_into_exercises():
+    chapter = (
+        "1. Giới thiệu\n"
+        "Ngăn xếp là một cấu trúc dữ liệu.\n"
+        "Câu 1. Ngăn xếp hoạt động theo nguyên tắc nào?\n"
+        "A. LIFO  B. FIFO\n"
+        "Đáp án\n"
+        "1. A"
+    )
+    assert [item["location"] for item in extract_numbered(chapter)] == ["Câu 1."]
+
+
+def test_initials_inside_a_choice_do_not_start_the_next_one():
+    text = "1. Who?\nA. J. B. Smith\nB. Ann\nC. C. D. Jones\nD. Kay"
+    assert extract_numbered(text)[0]["choices"] == ["J. B. Smith", "Ann", "C. D. Jones", "Kay"]
+
+
+def test_extraction_reads_the_file_text_once(monkeypatch):
+    calls = []
+    real = exercises_module.collapse
+    monkeypatch.setattr(
+        exercises_module, "collapse", lambda value: calls.append(len(value)) or real(value)
+    )
+    text = "Bài tập\n" + "".join(f"{i}. Tính tổng {i}?\n" for i in range(1, 201))
+    assert len(extract_numbered(text)) == 200
+    assert sum(size == len(text) for size in calls) == 1
+
+
+def test_docx_text_box_is_still_read():
+    doc = docx.Document()
+    paragraph = doc.add_paragraph("Before the box.")
+    paragraph.add_run()._r.append(
+        parse_xml(
+            '<w:pict xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+            'xmlns:v="urn:schemas-microsoft-com:vml"><v:shape><v:textbox><w:txbxContent>'
+            "<w:p><w:r><w:t>Câu 1. Stack là gì?</w:t></w:r></w:p>"
+            "</w:txbxContent></v:textbox></v:shape></w:pict>"
+        )
+    )
+    out = BytesIO()
+    doc.save(out)
+    pages = extract_pages(
+        out.getvalue(),
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    )
+    assert "Câu 1. Stack là gì?" in pages[0]
+
+
+def test_ocr_of_a_slide_picture_keeps_the_slide_title(monkeypatch):
+    page = SimpleNamespace(images=[SimpleNamespace(image=Image.new("RGB", (400, 300), "white"))])
+    monkeypatch.setattr(
+        pdf_module, "ocr", lambda img, timeout=0: "def push(stack, item): stack.append(item)"
+    )
+    text = pdf_module._page_text(page, "Chương 3: Ngăn xếp\n12")
+    assert text == "Chương 3: Ngăn xếp\ndef push(stack, item): stack.append(item)"
+
+
+def test_excerpt_of_one_long_line_contains_the_match():
+    page_text = "office hours and formatting notes " * 60 + "then Binary search halves the array."
+    excerpt = select_topic_excerpt(page_text, "Binary search")
+    assert "Binary search halves the array." in excerpt
+    assert len(excerpt) <= 1200 and excerpt in page_text
+
+
+def test_provider_failure_is_reported_as_the_reason_for_no_questions():
+    class Down(FakeLLM):
+        def complete(self, *args, **kwargs):
+            raise RetryableError("429 rate limit")
+
+    result = generate_formative_questions(
+        "Binary search",
+        [SourcePassage(source_ref="a.pdf · p.1", source_page=1, text="Binary search.")],
+        llm=Down({"x": "{}"}),
+    )
+    assert result.questions == []
+    assert result.fallback_reason == "provider_rate_limit"
+
+
+def _exam_on_a_node(client, app, email):
+    """A two-question exam that is only suggested for its stage, already mapped."""
+    token = register(client, email=email)["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    course = client.post(
+        "/api/v1/courses", headers=headers, json={"title": "Algorithms", "language": "en"}
+    ).json()["id"]
+    node = client.post(
+        f"/api/v1/courses/{course}/roadmap:generate",
+        headers=headers,
+        json={"nodes": [{"title": "Binary search midterm", "week": 1, "type": "topic"}]},
+    ).json()["nodes"][0]["id"]
+    exam = (
+        "Midterm Exam: Binary search\n"
+        "Question 1. What does binary search need?\nA. Order  B. Luck  C. Time\nAnswer: A\n"
+        "Question 2. What does it return?\nA. Index  B. Tree  C. Heap\nAnswer: A"
+    )
+    assert upload(client, headers, course, "exam.txt", exam.encode()).status_code == 201
+    run_jobs(app)
+    with app.state.database.sessions() as db:
+        db.execute(update(NodeMaterial).values(confidence=0.3, method="auto"))
+        db.commit()
+
+    def suggested():
+        files = client.get(f"/api/v1/roadmap-nodes/{node}/materials", headers=headers).json()["files"]
+        assert [f["status"] for f in files] == ["suggested"]
+        return files[0]
+
+    return headers, node, suggested
+
+
+def test_removed_quotes_do_not_come_back_in_the_suggested_count(client, app, monkeypatch):
+    _, _, suggested = _exam_on_a_node(client, app, "removed634@example.com")
+    assert suggested()["exercise_count"] == 2
+    with app.state.database.sessions() as db:
+        db.execute(update(Exercise).values(verification_status="rejected"))
+        db.commit()
+    assert suggested()["exercise_count"] == 0
+
+
+def test_attached_files_are_never_extracted_again_to_count(client, app, monkeypatch):
+    headers, node, suggested = _exam_on_a_node(client, app, "attached634@example.com")
+    source = suggested()["pages"][0]["source_id"]
+    client.put(
+        f"/api/v1/roadmap-nodes/{node}/materials/{source}", headers=headers, json={"attached": True}
+    )
+    with app.state.database.sessions() as db:
+        db.execute(delete(Exercise))
+        db.commit()
+
+    def fail(pages):
+        raise AssertionError("an attached file was already extracted when it was attached")
+
+    monkeypatch.setattr(material_repository, "extract_document", fail)
+    files = client.get(f"/api/v1/roadmap-nodes/{node}/materials", headers=headers).json()["files"]
+    assert files[0]["exercise_count"] == 0
+
+
+def test_attaching_replaces_a_quote_an_older_version_misread(client, app):
+    """Before #634 "A. x  B. y" on one line was stored as one choice. Reading the file again
+    corrects that row, so the learner neither sees the question twice nor loses attempts."""
+    headers, node, suggested = _exam_on_a_node(client, app, "misread634@example.com")
+    broken = ["Order  B. Luck  C. Time"]
+    with app.state.database.sessions() as db:
+        row = db.scalars(select(Exercise).order_by(Exercise.quote_start)).first()
+        row.choices = json.dumps(broken)
+        row.quote_hash = quote_hash(row.prompt, broken, row.answer)
+        row.id = old_id = "00000000-0000-4000-8000-000000000634"  # its ID came from those words
+        db.commit()
+    source = suggested()["pages"][0]["source_id"]
+    client.put(
+        f"/api/v1/roadmap-nodes/{node}/materials/{source}", headers=headers, json={"attached": True}
+    )
+    shown = client.get(f"/api/v1/roadmap-nodes/{node}/exercises", headers=headers).json()
+    assert shown["total"] == 2
+    fixed = next(e for e in shown["exercises"] if e["id"] == old_id)
+    assert fixed["choices"] == ["Order", "Luck", "Time"]
+
+
+def test_blank_lines_do_not_slow_extraction_down():
+    started = time.perf_counter()
+    assert len(extract_numbered("1. Why?" + "\n" * 20_000 + "2. How?")) == 2
+    assert time.perf_counter() - started < 5  # minutes when a line start also skipped line breaks

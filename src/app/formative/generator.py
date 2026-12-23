@@ -1563,7 +1563,7 @@ def generate_formative_questions(
         return FormativeGenerationResult(
             questions=[],
             provider="offline",
-            fallback_reason="insufficient_sources",
+            fallback_reason=err or "insufficient_sources",
             check_tier="basic",
         )
     return FormativeGenerationResult(

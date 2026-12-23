@@ -154,11 +154,8 @@ def _page_text(page, layer: str) -> str:
     if len(meaningful) < _SPARSE_TEXT_CHARS:
         picture = _largest_picture(page)
         if _has_large_picture(picture):
-            ocr_text = ocr(picture)
-            if len(ocr_text.strip()) > len(meaningful):
-                return ocr_text
-            if not ocr_text and not meaningful:
-                return ""
+            # The text layer may hold the slide's title, which the picture does not repeat.
+            return "\n".join(part for part in (meaningful, ocr(picture)) if part)
     return layer
 
 

@@ -80,6 +80,7 @@ class _PageWriter:
         for child in _iter_children(node):
             if child.tag in _MEDIA_TAGS:
                 self.page_has_media[-1] = True
+                self._walk(child)  # a text box is a drawing too
             elif child.tag in (MATH, MATH_PARA):
                 # Equations keep their text in m:t, which the w:t branch below never sees.
                 if eq := math_text(child):
@@ -102,6 +103,8 @@ class _PageWriter:
         for row in table.iterchildren(_ROW):
             if row.find(f".//{_RENDERED_BREAK}") is not None:
                 self._new_page()
+            if next(row.iter(*_MEDIA_TAGS), None) is not None:
+                self.page_has_media[-1] = True
             cells = [
                 " ".join(_inline_text(p) for p in cell.iter(_P))
                 for cell in row.iterchildren(_CELL)
