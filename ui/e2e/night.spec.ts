@@ -327,6 +327,7 @@ const scrollView = (page: Page, part: number) =>
 for (const [device, viewport] of [["desktop", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]] as const)
   for (const screen of ["settings", "courses", "program", "schedule", "insights"])
     test(`Mina leaves every control on #${screen} clickable on a ${device}`, async ({ page }) => {
+      test.slow(); // four page loads
       await page.setViewportSize(viewport);
       const open = async (pose: "walking" | "seated", x: number) => {
         await page.goto("/__empty");
