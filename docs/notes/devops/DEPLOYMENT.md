@@ -11,7 +11,7 @@ This runbook establishes standard operating procedures for the CS252 Group 04 pr
 | Service | Technology | Host Port | Verification Endpoint (Health check / URL) | Notes |
 | --- | --- | --- | --- | --- |
 | **API Backend** | FastAPI (Python 3.11) | `8000` | `http://127.0.0.1:8000/api/v1/health` | OpenAPI docs available at `/docs` |
-| **Database** | PostgreSQL 16 | `5432` | `docker compose ps` (`healthy`) | Persistent volume `pgdata` |
+| **Database** | PostgreSQL 17 | `5432` | `docker compose ps` (`healthy`) | Persistent volume `pgdata` |
 | **Worker** | Python (same image as the API) | — | `docker compose logs worker` (`worker started`) | Runs background jobs; starts after the API is healthy (migrations applied) |
 | **UI Frontend** | Vite + React + TS | `5173` | `http://127.0.0.1:5173` | Node.js dev server |
 
@@ -23,6 +23,8 @@ This runbook establishes standard operating procedures for the CS252 Group 04 pr
 
 - **Docker Desktop** installed and running.
 - **Git** installed.
+
+> **Upgrading from PostgreSQL 16 (before 2026-12-23):** version 17 cannot read the old `pgdata` volume, so `db` stops with `database files are incompatible with server`. If your local data is disposable, `docker compose down -v` deletes it and the next start creates an empty database. To keep it, run `docker compose exec -T db pg_dump -U study_user -Fc study > study.dump` **before** pulling, then `down -v`, start `db`, and load it with `docker compose exec -T db pg_restore -U study_user -d study < study.dump`.
 
 ### A. Starting Services (Daily Workflow)
 

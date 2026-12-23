@@ -1,4 +1,4 @@
-# One server for real learners (issue #18): PostgreSQL 16, API, worker, HTTPS.
+# One server for real learners (issue #18): PostgreSQL 17, API, worker, HTTPS.
 #
 #   cp deploy/env.production.example deploy/.env    # fill every value
 #   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --build
@@ -52,7 +52,7 @@ x-logging: &logging
 
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:17-alpine
     command:
       - postgres
       - -c
@@ -149,7 +149,7 @@ services:
     logging: *logging
 
   backup:
-    image: postgres:16-alpine
+    image: postgres:17-alpine
     restart: unless-stopped
     entrypoint: ["/bin/sh", "/backup.sh"]
     environment:

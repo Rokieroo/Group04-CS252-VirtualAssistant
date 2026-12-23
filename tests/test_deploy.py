@@ -105,6 +105,14 @@ def test_both_compose_files_pass_the_daily_quotas():
             assert names <= set(services[service]["environment"]), (path.name, service)
 
 
+def test_ci_tests_the_postgres_version_that_compose_runs():
+    """One PostgreSQL major everywhere; an upgrade needs a dump and restore (#637)."""
+    files = ("docker-compose.yml", "deploy/docker-compose.prod.yml", ".github/workflows/ci.yml")
+    for path in files:
+        text = (ROOT / path).read_text(encoding="utf-8")
+        assert set(re.findall(r"image: postgres:(\d+)", text)) == {"17"}, path
+
+
 def test_production_image_installs_no_test_or_lint_tools():
     def names(file):
         lines = (ROOT / file).read_text(encoding="utf-8").splitlines()

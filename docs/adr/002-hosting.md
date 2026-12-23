@@ -14,7 +14,7 @@ The Pathly Study Companion project requires an operational staging environment t
 3. **Isolation and Security**: Sensitive operational secrets (`DATABASE_URL`, `JWT_SECRET`, `LLM_API_KEY`) must reside securely on cloud service provider dashboards, never committed to Git.
 4. **Decoupled Architecture**:
    - Frontend: Single Page Application (SPA) built with React, Vite, and TypeScript.
-   - Backend: RESTful API built with FastAPI (Python 3.11) backed by PostgreSQL 16.
+   - Backend: RESTful API built with FastAPI (Python 3.11) backed by PostgreSQL 17.
 
 ## Decision
 
@@ -32,7 +32,7 @@ The team has agreed on a decoupled staging infrastructure comprising three indep
         │                             │
         │ API Requests                ▼
         └──────────────────────► [ Database ]
-                                  PostgreSQL 16 (Managed)
+                                  PostgreSQL 17 (Managed)
 ```
 
 1. **Frontend UI -> Vercel**:
@@ -45,8 +45,8 @@ The team has agreed on a decoupled staging infrastructure comprising three indep
    - Native health-check support targeting `/api/v1/health`.
    - Secure environment variable injection and automatic deploy triggers on `main` branch merges.
 
-3. **Database -> Managed PostgreSQL 16 (Render / Supabase / Neon)**:
-   - PostgreSQL 16 guarantees 100% parity with Alembic migrations and the canonical schema (inheriting ADR 001).
+3. **Database -> Managed PostgreSQL 17 (Render / Supabase / Neon)**:
+   - PostgreSQL 17 guarantees 100% parity with Alembic migrations and the canonical schema (inheriting ADR 001).
    - Secure connection strings injected via `DATABASE_URL` using the modern `postgresql+psycopg://...` driver.
 
 ---

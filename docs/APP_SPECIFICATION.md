@@ -245,7 +245,7 @@ Nguyên tắc "leo thang giải pháp vừa đủ" (Solution ladder): dùng bậ
 | --- | --- | --- |
 | Frontend | React 19 + TypeScript + Vite (Pathly UI, thư mục `ui/`) | Web responsive; graph view dùng component `GraphCanvas` (#108) |
 | Backend | Python 3.11, FastAPI (`src/assistant/backend`) | |
-| Database | PostgreSQL 16 (staging/prod), SQLite (local) | schema: `db/schema.sql`, migration Alembic |
+| Database | PostgreSQL 17 (staging/prod), SQLite (local) | schema: `db/schema.sql`, migration Alembic |
 | Trích text | `pypdf`, `python-docx`; trang web: `trafilatura` | |
 | Tìm nguồn | 1 interface `search`, nhiều provider: YouTube Data API v3, OpenAlex, Open Library, Wikipedia API, 1 web search API | đổi provider không sửa nghiệp vụ |
 | Retrieval | `rank-bm25`, embeddings + pgvector (tuần 3) | dùng cho cả tài liệu riêng và chấm độ liên quan |
