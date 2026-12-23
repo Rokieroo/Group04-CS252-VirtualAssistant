@@ -19,11 +19,11 @@ from dataclasses import asdict
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.curator import Curation
+from app.curator import Curation, select_shown
 from app.finder import SearchStats, find_resources
 from app.llm import get_client, live_llm_configured
 from app.recommend import STRONG, needs_external
@@ -40,7 +40,7 @@ from app.search.ai import AISearch
 from app.search.openalex import OpenAlexSearch
 from app.search.openstax import OpenStaxSearch
 from app.search.wikipedia import WikibooksSearch, WikipediaSearch
-from app.vetting import Learner, Node, SafeFetcher
+from app.vetting import Learner, Node, SafeFetcher, ScoredResource
 
 from .cache import cached_search, store_search
 from .catalog_jobs import tonight
@@ -254,6 +254,80 @@ def search_signature(
     return node_signature(
         f"{node.title} · {course.title}", list(outcomes), course.level, course.language
     )
+
+
+def reject_resource(
+    db: Session,
+    node: RoadmapNode,
+    course: Course,
+    user_id: str,
+    link: NodeResource,
+    now: datetime,
+) -> tuple[Resource, ScoredResource] | None:
+    """Drop a "not helpful" resource from its stage and show the next verified reserve.
+
+    The search cache is shared by every learner of the topic, so it is only read (#627):
+    the stage's own links say what is shown, and a cached page without one is the reserve.
+    ``None`` when no reserve is left.
+    """
+    from .catalog_repository import verified_resource_map
+    from .library_repository import personal_states
+
+    # Lock the stage so two dislikes at once cannot take the same reserve.
+    db.execute(
+        update(RoadmapNode).where(RoadmapNode.id == node.id).values(title=RoadmapNode.title)
+    )
+    db.refresh(link)
+    was_shown = link.status == "shown"
+    link.status = "replaced"
+    # The stored recommendations predate this answer: the next read builds them again.
+    db.execute(
+        update(Recommendation)
+        .where(
+            Recommendation.node_id == node.id,
+            Recommendation.user_id == user_id,
+            Recommendation.dismissed_at.is_(None),
+        )
+        .values(dismissed_at=now)
+    )
+    if not was_shown:
+        return None  # a repeated answer already got its replacement
+    cached = cached_search(db, search_signature(db, node, course), now)
+    if cached is None:
+        return None
+    curation = Curation.from_dict(cached)
+    pages = {canonical_url(page.url): page for page in curation.resources + curation.reserve}
+    rows = {
+        row.canonical_url: row
+        for row in db.scalars(select(Resource).where(Resource.canonical_url.in_(pages)))
+    }
+    linked = dict(
+        db.execute(
+            select(NodeResource.resource_id, NodeResource.status).where(
+                NodeResource.node_id == node.id
+            )
+        ).all()
+    )
+    verified = verified_resource_map(db, now, [row.id for row in rows.values()])
+    personal = personal_states(db, node.id)
+    shown = [pages[url] for url, row in rows.items() if linked.get(row.id) == "shown"]
+    reserve = [
+        pages[url]
+        for url, row in rows.items()
+        if row.id not in linked
+        and row.id in verified
+        and personal.get(row.id) != "hidden"
+        and pages[url].content_hash == row.content_hash
+    ]
+    chosen = select_shown(
+        reserve, pinned=shown, est_minutes=node.duration_minutes, top_k=len(shown) + 1
+    ).resources[len(shown):]
+    if not chosen:
+        return None
+    page = chosen[0]
+    row = rows[canonical_url(page.url)]
+    db.add(NodeResource(node_id=node.id, resource_id=row.id, relevance_score=page.score))
+    return row, page
 
 
 def learner_for(

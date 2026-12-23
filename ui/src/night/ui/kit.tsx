@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
   type ButtonHTMLAttributes,
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
 import type { ThemeMode } from "../theme/presets";
@@ -104,13 +105,25 @@ export function Empty({ title, children, action }: { title: string; children?: R
 
 export const Skeleton = ({ height = 120 }: { height?: number }) => <div className="skeleton" style={{ height }} aria-hidden="true" />;
 
-export function Bar({ value }: { value: number }) {
+export function Bar({ value, label }: { value: number; label?: string }) {
   const pct = Math.max(0, Math.min(100, value * 100));
   return (
-    <div className="bar" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
+    <div className="bar" role="progressbar" aria-label={label} aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
       <i style={{ width: `${pct}%` }} />
     </div>
   );
+}
+
+/** Left/Right, Home and End move through a tablist or radiogroup and select, as its role promises. */
+function arrowSelect(e: ReactKeyboardEvent<HTMLElement>) {
+  const options = [...e.currentTarget.querySelectorAll("button")];
+  const at = options.indexOf(e.target as HTMLButtonElement);
+  const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: options.length - 1 }[e.key];
+  if (at < 0 || to === undefined) return;
+  e.preventDefault();
+  const next = options.at(to % options.length)!;
+  next.focus();
+  next.click();
 }
 
 /** Segmented control (single choice). */
@@ -129,7 +142,7 @@ export function Seg<T extends string>({
   tabs?: boolean;
 }) {
   return (
-    <div className="seg" role={tabs ? "tablist" : "radiogroup"} aria-label={label}>
+    <div className="seg" role={tabs ? "tablist" : "radiogroup"} aria-label={label} onKeyDown={arrowSelect}>
       {options.map(([k, l]) => (
         <button
           key={k}
@@ -159,7 +172,7 @@ export function Tabs<T extends string>({
   label: string;
 }) {
   return (
-    <div className="tabs" role="tablist" aria-label={label}>
+    <div className="tabs" role="tablist" aria-label={label} onKeyDown={arrowSelect}>
       {tabs.map(([k, l, n]) => (
         <button key={k} type="button" role="tab" aria-selected={value === k} onClick={() => onChange(k)}>
           {l}

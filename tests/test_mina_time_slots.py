@@ -1,5 +1,6 @@
 """Every day and time named in one message to Mina becomes its own slot (#613)."""
 
+import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -178,3 +179,107 @@ def test_free_needs_a_time_not_just_a_number(reason):
 ])
 def test_a_day_repeated_up_to_the_message_limit_is_one_slot(message):
     assert _slots(message) == [("busy", f"{MON} 08", f"{MON} 10")]
+
+
+# --- Issue #630 regressions ---
+
+
+@pytest.mark.parametrize(("message", "expected"), [
+    # Free then busy (bare cue, "mình bận", English, with and without comma)
+    *((message, [
+        ("busy", f"{WED} 18", f"{WED} 20"),
+        ("free", f"{TUE} 14", f"{TUE} 16"),
+        ("free", f"{MON} 08", f"{MON} 10"),
+    ]) for message in (
+        "mình rảnh thứ 2 8h-10h, thứ 3 14h-16h bận thứ 4 18h-20h",
+        "mình rảnh thứ 2 8h-10h, thứ 3 14h-16h mình bận thứ 4 18h-20h",
+        "mình rảnh thứ 2 8h-10h, thứ 3 14h-16h, bận thứ 4 18h-20h",
+        "mình rảnh thứ 2 8h-10h, thứ 3 14h-16h thứ 4 bận 18h-20h",
+        "I'm free Mon 8am-10am, Tue 2pm-4pm busy Wed 6pm-8pm",
+        "I'm free Mon 8am-10am, Tue 2pm-4pm I'm busy Wed 6pm-8pm",
+        "I'm free Mon 8am-10am, Tue 2pm-4pm, busy Wed 6pm-8pm",
+    )),
+    # Busy then free (reverse direction)
+    *((message, [
+        ("busy", f"{TUE} 14", f"{TUE} 16"),
+        ("busy", f"{MON} 08", f"{MON} 10"),
+        ("free", f"{WED} 18", f"{WED} 20"),
+    ]) for message in (
+        "mình bận thứ 2 8h-10h, thứ 3 14h-16h rảnh thứ 4 18h-20h",
+        "mình bận thứ 2 8h-10h, thứ 3 14h-16h mình rảnh thứ 4 18h-20h",
+        "mình bận thứ 2 8h-10h, thứ 3 14h-16h, rảnh thứ 4 18h-20h",
+        "I'm busy Mon 8am-10am, Tue 2pm-4pm free Wed 6pm-8pm",
+        "I'm busy Mon 8am-10am, Tue 2pm-4pm I'm free Wed 6pm-8pm",
+        "I'm busy Mon 8am-10am, Tue 2pm-4pm, free Wed 6pm-8pm",
+    )),
+    # Day-first forms still work standalone and in chains
+    ("thứ 3 14h-16h mình bận", [("busy", f"{TUE} 14", f"{TUE} 16")]),
+    ("thứ 3 14h-16h mình rảnh", [("free", f"{TUE} 14", f"{TUE} 16")]),
+    ("Tue 2pm-4pm I'm busy", [("busy", f"{TUE} 14", f"{TUE} 16")]),
+    ("Tue 2pm-4pm I'm free", [("free", f"{TUE} 14", f"{TUE} 16")]),
+    ("mình rảnh thứ 2 8h-10h, thứ 3 14h-16h mình bận",
+     [("busy", f"{TUE} 14", f"{TUE} 16"), ("free", f"{MON} 08", f"{MON} 10")]),
+    ("mình rảnh thứ 2 8h-10h, thứ 3 14h-16h mình bận, thứ 4 18h-20h mình rảnh",
+     [("busy", f"{TUE} 14", f"{TUE} 16"), ("free", f"{WED} 18", f"{WED} 20"), ("free", f"{MON} 08", f"{MON} 10")]),
+    ("mình rảnh thứ 2 8h-10h, thứ 3 14h-16h nên xếp lại lịch giúp mình",
+     [("free", f"{TUE} 14", f"{TUE} 16"), ("free", f"{MON} 08", f"{MON} 10")]),
+])
+def test_mixed_free_and_busy_without_comma_keeps_each_kind(message, expected):
+    assert _slots(message) == expected
+
+
+@pytest.mark.parametrize(("message", "expected"), [
+    ("mình bận thứ 2 và thứ 3 rồi thứ 4 mình bận 8h-10h", [("busy", f"{WED} 08", f"{WED} 10")]),
+    ("mình rảnh thứ 2 và thứ 3 rồi thứ 4 mình rảnh 8h-10h", [("free", f"{WED} 08", f"{WED} 10")]),
+    ("mình bận thứ 2 và thứ 3 rồi thứ 4 mình rảnh 8h-10h", [("free", f"{WED} 08", f"{WED} 10")]),
+    ("mình rảnh thứ 2 và thứ 3 rồi thứ 4 mình bận 8h-10h", [("busy", f"{WED} 08", f"{WED} 10")]),
+    ("I'm busy Mon and Tue then Wed I'm busy 8am-10am", [("busy", f"{WED} 08", f"{WED} 10")]),
+    ("I'm free Mon and Tue then Wed I'm free 8am-10am", [("free", f"{WED} 08", f"{WED} 10")]),
+    ("I'm free Mon and Tue then Wed I'm busy 8am-10am", [("busy", f"{WED} 08", f"{WED} 10")]),
+    ("I'm busy Mon and Tue then Wed I'm free 8am-10am", [("free", f"{WED} 08", f"{WED} 10")]),
+    ("mình bận thứ 2 8h-10h rồi thứ 3", [("busy", f"{MON} 08", f"{MON} 10")]),
+    ("mình bận thứ 2 rồi thứ 3 8h-10h", [("busy", "2026-12-29 08", "2026-12-29 10")]),
+    ("I'm free Mon 8am-10am then Tue", [("free", f"{MON} 08", f"{MON} 10")]),
+])
+def test_named_days_without_a_time_are_asked_about_not_dropped(message, expected):
+    result = _parse(message)
+    slots = sorted(
+        (
+            "busy" if a.kind == "add_busy_block" else "free",
+            f"{datetime.fromisoformat(w['starts_at']).astimezone(ZONE):%Y-%m-%d %H}",
+            f"{datetime.fromisoformat(w['ends_at']).astimezone(ZONE):%Y-%m-%d %H}",
+        )
+        for a in result.actions
+        if a.kind in ("add_busy_block", "set_availability")
+        for w in a.payload.get("windows", [a.payload])
+    )
+    assert slots == expected
+    assert result.clarification is not None
+
+
+def test_reason_and_third_person_days_stay_ignored():
+    for msg in (
+        "mình bận thứ 5 từ 19h đến 21h vì chủ nhật thi",
+        "I'm busy Thu 7pm-9pm because Sunday is the exam",
+    ):
+        result = _parse(msg)
+        assert result.clarification is None
+        assert len(result.actions) == 1
+
+    third = _parse("Nam bận thứ 7 8h-10h rồi chủ nhật")
+    assert third.actions == ()
+    assert third.clarification is None
+
+
+@pytest.mark.parametrize("message", [
+    "mình rảnh " + "thứ 2 8h-10h, " * 200 + "thứ 3 14h-16h bận thứ 4 18h-20h",
+    "mình bận " + "thứ 2 rồi " * 400 + "thứ 4 mình bận 8h-10h",
+    "mình bận " + "thứ 2 rồi " * 400 + "thứ 4 8h-10h",
+    "mình bận thứ 2 8h-10h rảnh thứ 3 14h-16h " * 80,
+])
+def test_long_multi_slot_inputs_stay_fast(message):
+    t0 = time.perf_counter()
+    result = _parse(message)
+    elapsed = time.perf_counter() - t0
+    assert elapsed < 1.0, f"took {elapsed:.3f}s"
+    assert result.actions or result.clarification

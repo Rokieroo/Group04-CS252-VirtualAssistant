@@ -284,7 +284,7 @@ function CostBody({ report, t }: { report: CostReport; t: T }) {
   );
 }
 
-/** Where the shared catalog lacks sources (classic CatalogHealthPanel). */
+/** Where the shared catalog lacks sources. */
 export function HealthPanel({ days, t }: { days: number; t: T }) {
   const [err, setErr] = useState("");
   const health = useAsync<CatalogHealth>(

@@ -500,6 +500,14 @@ function MyMaterials({
   const [matKind, setMatKind] = useState<"" | ApiMaterialKind>("");
   const input = useRef<HTMLInputElement>(null);
   const loads = useRef(0);
+  /** False once the learner has left this page; an upload can still be running then. */
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   /** Job polls since the last course pick, upload or refresh; stops at MAX_POLLS. */
   const polls = useRef(0);
   const [stalled, setStalled] = useState(false);
@@ -590,6 +598,8 @@ function MyMaterials({
     }
     setReplace(undefined);
     setNotice(msgs);
+    // The alert above is gone with the page, so say it where the learner is now (#285).
+    if (!here.current && msgs.length) toast(msgs.join(" "));
     if (sent) refresh();
   }
 

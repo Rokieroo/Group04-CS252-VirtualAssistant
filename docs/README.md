@@ -48,8 +48,8 @@ Thư mục tài liệu của dự án: kế hoạch, đặc tả, tiến độ t
 | Thư mục | Issue | Nội dung |
 |---|---|---|
 | [53/](screenshots/53/) | #53 | Điều hướng core loop: Courses, roadmap, drawer, demo home (desktop `-d`, mobile `-m`) |
-| [56/](screenshots/56/) | #56 | Review syllabus với API thật (`ui/scripts/check-syllabus-live.mjs`), xem [ISSUE_56.md](notes/uiux/ISSUE_56.md) |
-| [56-57/](screenshots/56-57/README.md) | #56, #57 | S3–S5: upload, chỉnh sửa, đề xuất roadmap (`ui/scripts/check-course-setup.mjs`) |
+| [56/](screenshots/56/) | #56 | Review syllabus với API thật, xem [ISSUE_56.md](notes/uiux/ISSUE_56.md) |
+| [56-57/](screenshots/56-57/README.md) | #56, #57 | S3–S5: upload, chỉnh sửa, đề xuất roadmap |
 | [57/](screenshots/57/) | #57 | Root roadmap, nhiều khóa học, tab roadmap |
 | [graph-v0.4/](screenshots/graph-v0.4/) | #108 | Graph canvas: sáng, tối, đường học tập được chọn |
 

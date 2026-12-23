@@ -646,7 +646,8 @@ class UploadOut(Output):
     material_kind: MaterialKind | None = None
     created_at: Timestamp | None = None
     status: Literal["processed"]
-    warning: Literal["scanned_pdf"] | None = None
+    warning: Literal["scanned_pdf", "unreadable_pages"] | None = None
+    unreadable_pages: list[int] = Field(default_factory=list)
     # The job that maps this material onto the roadmap (GET /jobs/{id}); None when
     # there is no roadmap yet: generating one maps every uploaded file.
     mapping_job_id: str | None = None
@@ -1676,6 +1677,7 @@ class StageQuestionOut(Output):
 
     id: str
     kind: StageQuestionKind = "multiple_choice"
+    level: Literal["recall", "apply", "analyze"] = "recall"
     prompt: str
     choices: list[str]
     origin: Literal["catalog", "user_material", "ai_formative"]
@@ -1703,8 +1705,10 @@ class PracticeIn(Input):
 class PracticeQuestionOut(Output):
     """An ungraded AI question. It carries its answer: practice never changes progress."""
 
+    level: Literal["recall", "apply", "analyze"] = "recall"
     prompt: str
     choices: list[str]
+    choice_explanations: list[str] = Field(default_factory=list)
     correct_index: int
     explanation: str
     origin: Literal["ai_formative"]
@@ -1718,6 +1722,7 @@ class PracticeQuestionOut(Output):
 class PracticeOut(Output):
     node_id: str
     provider: Literal["llm", "offline"]
+    check_tier: Literal["full", "basic"] = "full"
     fallback_reason: str | None = None
     questions: list[PracticeQuestionOut]
 
@@ -1742,6 +1747,7 @@ class StageAssessmentOut(Output):
     threshold_pct: int = 80
     time_limit_seconds: int = 600
     provider: Literal["llm", "offline"] = "offline"
+    check_tier: Literal["full", "basic"] = "basic"
     fallback_reason: str | None = None
     questions: list[StageQuestionOut] = Field(default_factory=list)
     last_attempt: StageAssessmentAttemptSummaryOut | None = None
@@ -1769,17 +1775,19 @@ class AnswerSubmitIn(Input):
 
 
 class AssessmentSubmitIn(Input):
-    answers: list[AnswerSubmitIn] = Field(default_factory=list)
+    answers: list[AnswerSubmitIn] = Field(default_factory=list, max_length=50)
 
 
 class QuestionResultOut(Output):
     question_id: str
+    level: Literal["recall", "apply", "analyze"] = "recall"
     correct: bool
     selected_index: int | None = None
     correct_index: int | None = None
     answer_text: str | None = None
     expected_answer: str | None = None
     explanation: str
+    choice_explanations: list[str] = Field(default_factory=list)
     source_ref: str
     source_page: int | None = None
     quote: str
@@ -1909,7 +1917,7 @@ class ProgramImportIn(FlexibleInput):
     level: AccountLevel = "university"
     language: Literal["vi", "en"] = "vi"
     courses: list[ProgramImportCourseIn] = Field(default_factory=list)
-    edges: list[ProgramImportEdgeIn] = Field(default_factory=list)
+    edges: list[ProgramImportEdgeIn] = Field(default_factory=list, max_length=2000)
     auto_link_prereqs: bool = True
 
 

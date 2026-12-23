@@ -13,10 +13,11 @@ import os
 from logging.config import fileConfig
 from pathlib import Path
 
-from sqlalchemy import create_engine, event, pool
+from sqlalchemy import create_engine, event, pool, text
 from sqlalchemy.engine import make_url
 
 from alembic import context
+from app.db_url import psycopg_url as _psycopg_url
 
 config = context.config
 
@@ -25,17 +26,6 @@ config = context.config
 _given_connection = config.attributes.get("connection")
 if config.config_file_name is not None and _given_connection is None:
     fileConfig(config.config_file_name)
-
-
-
-def _psycopg_url(database_url: str) -> str:
-    """Hosts hand out ``postgres://`` or ``postgresql://``; SQLAlchemy reads both as
-    psycopg2, which is not installed, so point them at psycopg 3 instead."""
-    for prefix in ("postgres://", "postgresql://"):
-        if database_url.startswith(prefix):
-            return "postgresql+psycopg://" + database_url.removeprefix(prefix)
-    return database_url
-
 
 DATABASE_URL = _psycopg_url(os.getenv("DATABASE_URL", "sqlite:///./local.db"))
 
@@ -83,6 +73,14 @@ def _run_on(connection) -> None:
         render_as_batch=connection.dialect.name == "sqlite",
     )
     with context.begin_transaction():
+        if connection.dialect.name == "postgresql":
+            # Two instances starting after a deploy take turns (#637), on the CLI and in the
+            # API alike. Taken before Alembic reads the current revision, so the second one
+            # finds nothing to do. Transaction-scoped: ends on commit or rollback, and works
+            # behind a transaction pooler (Neon), where a session lock would not.
+            connection.execute(
+                text("SELECT pg_advisory_xact_lock(hashtextextended('pathly_alembic_upgrade', 0))")
+            )
         context.run_migrations()
 
 

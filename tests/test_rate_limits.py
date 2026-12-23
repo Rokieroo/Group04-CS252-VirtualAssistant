@@ -600,6 +600,7 @@ def test_naive_timestamp_is_normalized_and_partial_lock_failure_releases(
         free_key = "rate_limit:global:all"
         with rate_limit._LOCAL_LOCKS_GUARD:
             busy_lock = rate_limit._LOCAL_LOCKS.setdefault(busy_key, threading.Lock())
+            free_lock = rate_limit._LOCAL_LOCKS.setdefault(free_key, threading.Lock())
         busy_lock.acquire()
         monkeypatch.setattr(rate_limit, "_LOCAL_LOCK_TIMEOUT_SECONDS", 0.01)
         try:
@@ -607,7 +608,7 @@ def test_naive_timestamp_is_normalized_and_partial_lock_failure_releases(
                 rate_limit._acquire_locks(lock_db, [free_key, busy_key])
             assert exc.value.status_code == 429
             assert free_key not in lock_db.info.get(rate_limit._HELD_LOCKS_KEY, {})
-            assert not rate_limit._LOCAL_LOCKS[free_key].locked()
+            assert not free_lock.locked()
         finally:
             busy_lock.release()
     unit_engine.dispose()

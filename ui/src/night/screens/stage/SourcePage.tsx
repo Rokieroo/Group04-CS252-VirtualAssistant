@@ -27,8 +27,8 @@ function Marked({ text, quote }: { text: string; quote?: string }) {
 }
 
 /**
- * The cited page itself: the learner's file page from GET /courses/{id}/sources (like the classic
- * SourcePageDialog), or the quote and reference of a catalog source that has no stored page.
+ * The cited page itself: the learner's file page from GET /courses/{id}/sources,
+ * or the quote and reference of a catalog source that has no stored page.
  */
 export function SourcePage({
   courseId,

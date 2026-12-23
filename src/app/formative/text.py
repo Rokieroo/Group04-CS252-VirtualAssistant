@@ -17,7 +17,16 @@ NEGATION_TOKENS = frozenset(
         "not",
         "never",
         "no",
+        "nothing",
+        "none",
+        "neither",
+        "nor",
+        "nowhere",
         "without",
+        "unable",
+        "fail",
+        "fails",
+        "failed",
         "cannot",
         "cant",
         "dont",
@@ -25,11 +34,21 @@ NEGATION_TOKENS = frozenset(
         "didnt",
         "isnt",
         "arent",
+        "wasnt",
+        "werent",
         "wont",
         "không",
         "chưa",
         "chẳng",
+        "đâu",
+        "thiếu",
     }
+)
+
+# Vietnamese compound nouns that contain "không" ("space / sky / air") without negating a claim.
+_VI_NON_NEGATION_RE = re.compile(
+    r"\b(?:không\s+gian|không\s+khí|không\s+trung|không\s+phận|không\s+quân)\b",
+    re.IGNORECASE,
 )
 
 STOPWORDS = frozenset(
@@ -111,7 +130,8 @@ def tokens_match(a: str, b: str) -> bool:
 def has_negation(text: str) -> bool:
     """Return True when ``text`` contains an English or Vietnamese negation token."""
     nfc = unicodedata.normalize("NFC", text or "").replace("'", "").replace("’", "")
-    return any(tok.casefold() in NEGATION_TOKENS for tok in TOKEN_RE.findall(nfc))
+    cleaned = _VI_NON_NEGATION_RE.sub(" ", nfc)
+    return any(tok.casefold() in NEGATION_TOKENS for tok in TOKEN_RE.findall(cleaned))
 
 
 __all__ = [

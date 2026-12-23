@@ -628,31 +628,6 @@ it("wake-up sync reads localStorage even when sessionStorage throws (#529)", asy
   }
 });
 
-it("classic Workspace 401 for a stale token leaves a newer shared sign-in intact (#529)", async () => {
-  vi.resetModules();
-  try {
-    const backend = await import("../../api/backend");
-    backend.installSampleTransport(undefined, false);
-    backend.session.set("tok-old");
-    localStorage.setItem("pathly.session", "tok-new");
-    const fetchMock = vi.fn(async () => Response.json({ detail: "unauthorized" }, { status: 401 }));
-    vi.stubGlobal("fetch", fetchMock);
-    const { default: Workspace } = await import("../../Workspace");
-    const onUnauthorized = vi.fn();
-    render(<Workspace token="tok-old" onUnauthorized={onUnauthorized} />);
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    await waitFor(() => expect(screen.queryByRole("alert")?.textContent).toMatch(/unauthorized/i));
-    expect(localStorage.getItem("pathly.session")).toBe("tok-new");
-    expect(onUnauthorized).not.toHaveBeenCalled();
-  } finally {
-    vi.restoreAllMocks();
-    sessionStorage.clear();
-    localStorage.clear();
-    vi.unstubAllGlobals();
-    vi.resetModules();
-  }
-});
-
 it("the Roadmap tab opens the programme overview, even with a single course (#505)", async () => {
   window.location.hash = "#courses";
   const two = [

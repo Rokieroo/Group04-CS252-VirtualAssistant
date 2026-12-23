@@ -1,12 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  createsRoadmapCycle,
-  liveCoreService,
-  previewRoadmap,
-  type SyllabusDraft,
-} from "./core";
+import { liveCoreService, type SyllabusDraft } from "./core";
 import { checkSyllabusInput, syllabusError, validateDraft } from "./syllabus";
-import { mockCoreService } from "./mockCore";
 
 const draft: SyllabusDraft = {
   id: "sy_1",
@@ -56,34 +50,6 @@ describe("core syllabus and roadmap", () => {
     expect(message(new File(["x"], "syllabus.docx"))).toBeNull();
     expect(message(new File(["x"], "syllabus.txt"))).toBeNull();
   });
-  it("parses a chosen .txt syllabus in the preview (#290)", async () => {
-    const file = new File(["Week 1: Problem framing\nWeek 2: Retrieval\n"], "syllabus.txt");
-    const draft = await mockCoreService.upload(file);
-    expect(draft.file_name).toBe("syllabus.txt");
-    expect(draft.weeks.map((w) => w.week)).toEqual([1, 2]);
-  });
-  it("rejects a prerequisite cycle", () => {
-    const edges = [
-      {
-        parent_id: "a",
-        child_id: "b",
-        kind: "strict" as const,
-        confidence: 1,
-        origin: "user" as const,
-      },
-    ];
-    expect(createsRoadmapCycle(edges, "b", "a")).toBe(true);
-    expect(createsRoadmapCycle(edges, "b", "c")).toBe(false);
-  });
-  it("previews a roadmap from the reviewed syllabus before calling the live generator", () => {
-    const proposal = previewRoadmap(draft);
-    expect(proposal.id).toBe("preview");
-    expect(proposal.nodes.map((n) => n.title)).toEqual([
-      "Problem framing",
-      "Midterm",
-      "Final",
-    ]);
-  });
   it("submits the corrected syllabus fields in the confirmation payload", async () => {
     const fetch = vi.fn().mockResolvedValue({
       ok: true,
@@ -115,24 +81,4 @@ describe("core syllabus and roadmap", () => {
       vi.unstubAllGlobals();
     }
   });
-});
-
-it("places an undated final after the last visible topic week, ignoring a hidden later week", () => {
-  const preview = previewRoadmap({
-    ...draft,
-    weeks: [
-      { week: 1, topics: ["Shown"], topic_details: [{}] },
-      { week: 15, topics: ["Hidden"], topic_details: [{ hidden: true }] },
-    ],
-    assessments: [{ name: "Final", weight: 100, due_week: null }],
-  });
-  expect(preview.nodes.find(n => n.title === "Final")?.week).toBe(2);
-});
-
-it("keeps an undated final unscheduled when only learning outcomes create preview cards", () => {
-  const preview = previewRoadmap({
-    ...draft, weeks: [], assessments: [{ name: "Final", weight: 100, due_week: null }],
-  });
-  expect(preview.nodes.map(n => n.week)).toEqual([1, null]);
-  expect(preview.nodes[1].resolved_week).toBeNull();
 });

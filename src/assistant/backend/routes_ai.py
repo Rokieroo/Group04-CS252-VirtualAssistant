@@ -10,6 +10,7 @@ from app.companion import DAILY_CHAT_LIMIT_MINUTES, companion_mode, daily_limit_
 from app.companion.chat import resolve_reply_language
 from app.safety import crisis_language
 
+from .companion_service import learner_today
 from .dependencies import DB, CurrentUser
 from .llm_usage import track_llm_usage
 from .models import ChatMessage
@@ -35,7 +36,7 @@ CHAT_PER_MINUTE = 10
 def chat(data: ChatRequest, request: Request, db: DB, user: CurrentUser):
     now = request.app.state.now()
     mode = companion_mode(
-        user, now.date(), request.app.state.settings.girlfriend_enabled
+        user, learner_today(user, now), request.app.state.settings.girlfriend_enabled
     )
     if mode == "off":
         raise HTTPException(403, "The companion is turned off in your profile")
@@ -100,7 +101,7 @@ def history(
         if legacy
         else companion_mode(
             user,
-            request.app.state.now().date(),
+            learner_today(user, request.app.state.now()),
             request.app.state.settings.girlfriend_enabled,
         )
     )

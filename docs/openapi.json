@@ -4291,10 +4291,21 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "maximum": 50,
+              "maximum": 200,
               "minimum": 1,
               "default": 10,
               "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
             }
           }
         ],
@@ -7888,6 +7899,7 @@
               "$ref": "#/components/schemas/AnswerSubmitIn"
             },
             "type": "array",
+            "maxItems": 50,
             "title": "Answers"
           }
         },
@@ -10686,6 +10698,11 @@
             "type": "integer",
             "title": "Count"
           },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "default": 0
+          },
           "exercises": {
             "items": {
               "$ref": "#/components/schemas/ExerciseOut"
@@ -11884,6 +11901,11 @@
             },
             "type": "array",
             "title": "Pages"
+          },
+          "exercise_count": {
+            "type": "integer",
+            "title": "Exercise Count",
+            "default": 0
           }
         },
         "type": "object",
@@ -12661,6 +12683,15 @@
             ],
             "title": "Provider"
           },
+          "check_tier": {
+            "type": "string",
+            "enum": [
+              "full",
+              "basic"
+            ],
+            "title": "Check Tier",
+            "default": "full"
+          },
           "fallback_reason": {
             "anyOf": [
               {
@@ -12690,6 +12721,16 @@
       },
       "PracticeQuestionOut": {
         "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "recall",
+              "apply",
+              "analyze"
+            ],
+            "title": "Level",
+            "default": "recall"
+          },
           "prompt": {
             "type": "string",
             "title": "Prompt"
@@ -12700,6 +12741,13 @@
             },
             "type": "array",
             "title": "Choices"
+          },
+          "choice_explanations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Choice Explanations"
           },
           "correct_index": {
             "type": "integer",
@@ -13303,6 +13351,7 @@
               "$ref": "#/components/schemas/ProgramImportEdgeIn"
             },
             "type": "array",
+            "maxItems": 2000,
             "title": "Edges"
           },
           "auto_link_prereqs": {
@@ -13951,6 +14000,16 @@
             "type": "string",
             "title": "Question Id"
           },
+          "level": {
+            "type": "string",
+            "enum": [
+              "recall",
+              "apply",
+              "analyze"
+            ],
+            "title": "Level",
+            "default": "recall"
+          },
           "correct": {
             "type": "boolean",
             "title": "Correct"
@@ -14002,6 +14061,13 @@
           "explanation": {
             "type": "string",
             "title": "Explanation"
+          },
+          "choice_explanations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Choice Explanations"
           },
           "source_ref": {
             "type": "string",
@@ -16405,6 +16471,15 @@
             "title": "Provider",
             "default": "offline"
           },
+          "check_tier": {
+            "type": "string",
+            "enum": [
+              "full",
+              "basic"
+            ],
+            "title": "Check Tier",
+            "default": "basic"
+          },
           "fallback_reason": {
             "anyOf": [
               {
@@ -16498,6 +16573,16 @@
             ],
             "title": "Kind",
             "default": "multiple_choice"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "recall",
+              "apply",
+              "analyze"
+            ],
+            "title": "Level",
+            "default": "recall"
           },
           "prompt": {
             "type": "string",
@@ -18254,13 +18339,23 @@
             "anyOf": [
               {
                 "type": "string",
-                "const": "scanned_pdf"
+                "enum": [
+                  "scanned_pdf",
+                  "unreadable_pages"
+                ]
               },
               {
                 "type": "null"
               }
             ],
             "title": "Warning"
+          },
+          "unreadable_pages": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Unreadable Pages"
           },
           "mapping_job_id": {
             "anyOf": [
