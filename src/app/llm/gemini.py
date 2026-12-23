@@ -140,12 +140,6 @@ class GeminiClient(LLMClient):
                             self._cooldown_until[model] = time.monotonic() + float(e.retry_after)
                 log.warning("provider=gemini model=%s unavailable (%s), trying the next model",
                             model, e)
-        if json_schema is not None:
-            try:
-                json.loads(text)
-            except json.JSONDecodeError as e:
-                raise ValueError(f"Gemini returned invalid JSON: {e}") from e
-
         in_price, out_price = PRICES.get(model, (0.0, 0.0))
         result = LLMResult(text, input_tokens, output_tokens,
                            (input_tokens * in_price + output_tokens * out_price) / 1_000_000)
@@ -153,7 +147,13 @@ class GeminiClient(LLMClient):
         log.info("provider=gemini model=%s input_tokens=%d output_tokens=%d cost_usd=%.6f duration_ms=%d",
                  model, input_tokens, output_tokens, result.cost_usd,
                  (time.monotonic() - start) * 1000)
-        return record_usage(result)
+        recorded = record_usage(result)
+        if json_schema is not None:
+            try:
+                json.loads(text)
+            except json.JSONDecodeError as e:
+                raise ValueError(f"Gemini returned invalid JSON: {e}") from e
+        return recorded
 
     def _with_retries(self, model: str, retry: bool, *args) -> tuple[str, int, int]:
         for delay in ((*RETRY_DELAYS, None) if retry else (None,)):
@@ -210,7 +210,7 @@ class GeminiClient(LLMClient):
         except errors.APIError as e:
             if e.code == 404:
                 raise _ModelNotFound("Gemini model unavailable (HTTP 404)") from e
-            if e.code == 429 or e.code >= 500:
+            if e.code == 429 or (e.code is not None and e.code >= 500):
                 raise RetryableError(f"Gemini HTTP {e.code}", _retry_after(e)) from e
             raise
         except httpx.TransportError as e:

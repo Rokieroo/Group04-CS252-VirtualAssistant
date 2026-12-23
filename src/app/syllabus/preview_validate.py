@@ -35,7 +35,7 @@ from app.syllabus.preview_models import (
     InvalidSyllabusResponse,
     SyllabusPreview,
     Warning,
-    _check_pages,
+    _checked_pages,
     find_anchors,
     parse_date,
 )
@@ -625,7 +625,7 @@ def _program_warnings(
 
 def validate_syllabus(data: dict, pages: list[str]) -> SyllabusPreview:
     """Revalidate an edited draft against its original pages before confirmation."""
-    _check_pages(pages)
+    pages = _checked_pages(pages)
     syllabus_data = {
         k: v
         for k, v in data.items()
