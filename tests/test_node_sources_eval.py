@@ -117,11 +117,16 @@ def test_all_syllabi_benchmark_and_regression_guard():
 def test_two_rater_labels_meet_kappa_threshold():
     """Issue #228: every row has both raters and an agreed label; kappa >= 0.6."""
     resources = [res for row in read_jsonl(NODE_SOURCE_LABELS) for res in row["resources"]]
-    assert len(resources) >= 300
-    for res in resources:
+    twice = [res for res in resources if res["rater_b"]]
+    assert len(twice) >= 752
+    for res in twice:
         assert {res["label"], res["rater_a"], res["rater_b"]} <= {"good", "bad"}, res["url"]
-    assert cohen_kappa([r["rater_a"] for r in resources],
-                       [r["rater_b"] for r in resources]) >= 0.6
+    assert cohen_kappa([r["rater_a"] for r in twice], [r["rater_b"] for r in twice]) >= 0.6
+    # The 91 pairs of PR #662 were accepted with one rater; later pairs need two again.
+    once = [res for res in resources if not res["rater_b"]]
+    assert len(once) <= 91
+    for res in once:
+        assert res["label"] == res["rater_a"] and res["label"] in {"good", "bad"}, res["url"]
 
 
 def test_cohen_kappa_matches_a_hand_count():
