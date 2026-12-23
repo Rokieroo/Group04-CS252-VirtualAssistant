@@ -9,6 +9,7 @@ from app.planner.engine import (
     Shortfall,
     WorkItem,
     build_plan,
+    most_weekly_hours,
 )
 from app.planner.fsrs import (
     ReviewScheduleResult,
@@ -55,6 +56,7 @@ __all__ = [
     "intersect",
     "merge",
     "minutes",
+    "most_weekly_hours",
     "schedule_card_review",
     "split_days",
     "subtract",

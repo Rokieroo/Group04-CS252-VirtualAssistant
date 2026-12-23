@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import delete, select, update
+from sqlalchemy import case, delete, select, update
 from sqlalchemy.orm import Session
 
 from app.catalog.taxonomy import tag_records
@@ -26,6 +26,7 @@ from app.onboarding import (
     resolve_goal_language,
     start_diagnostic_session,
 )
+from app.planner import most_weekly_hours
 from app.roadmap.graph import would_create_cycle_adjacency
 from app.roadmap.program import _filter_cycle_free_edges
 
@@ -217,10 +218,11 @@ def submit_onboarding_diagnostic(
                 if profile_hours_at_start is None
                 else User.weekly_hours == profile_hours_at_start
             )
+            most_hours = most_weekly_hours(User.max_daily_minutes)
             db.execute(
                 update(User)
                 .where(User.id == user.id, expected_cond)
-                .values(weekly_hours=saved_hours)
+                .values(weekly_hours=case((most_hours < saved_hours, most_hours), else_=saved_hours))
             )
 
         graded = grade_diagnostic_session(session, answers, today=effective_now.date())
