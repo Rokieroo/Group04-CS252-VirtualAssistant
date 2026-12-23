@@ -6,6 +6,7 @@ import json
 import random
 import re
 import threading
+from collections.abc import Callable
 from datetime import datetime
 from typing import Protocol
 from uuid import uuid4
@@ -579,6 +580,7 @@ def get_or_create_stage_assessment(
     llm: LLMClient | None,
     mode: str = "mcq",
     now: datetime | None = None,
+    before_generate: Callable[[], None] | None = None,
 ) -> dict:
     """Return existing or newly generated cited questions for a stage (never exposes keys).
 
@@ -607,6 +609,7 @@ def get_or_create_stage_assessment(
     # Release the connection before waiting: requests queued on the lock must not hold
     # pool connections the generating request needs to store its set.
     db.rollback()
+    charged = False
     with _generation_lock(user_id, node_id):
         for attempt in range(_GENERATION_ATTEMPTS):
             # Another request may have replaced the set while this one waited.
@@ -623,6 +626,9 @@ def get_or_create_stage_assessment(
             passages = _node_passages(db, node_id, title, course_id)
             avoid_prompts = [*seen, *_practice_seen_prompts(db, user_id, node_id)]
             db.rollback()  # end the read transaction: hold no lock during generation
+            if passages and before_generate is not None and not charged:
+                before_generate()  # without passages no model is asked
+                charged = True
             generated = generate_formative_questions(
                 title,
                 passages,
