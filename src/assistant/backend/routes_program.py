@@ -295,7 +295,7 @@ def patch_stage_progress(
     },
 )
 def post_stage_assessment_submit(
-    node_id: str, data: AssessmentSubmitIn, request: Request, db: DB, user: CurrentUser
+    node_id: str, data: AssessmentSubmitIn, request: Request, db: DB, user: CurrentUser, llm: LLM
 ):
     """Grade stage quiz (>= 80%), update FSRS & gating states, unlock dependents."""
     node, roadmap, course = _owned_node_context(db, node_id, user.id)
@@ -307,6 +307,7 @@ def post_stage_assessment_submit(
         user,
         [item.model_dump() for item in data.answers],
         request.app.state.now(),
+        llm=llm,
     )
 
 

@@ -128,6 +128,7 @@ class ExercisesOut(BaseModel):
     status: Literal["ready", "insufficient"]
     required: int
     count: int
+    total: int = 0
     exercises: list[ExerciseOut]
     # Too few exercises: the node's verified reading to study from instead.
     sources: list[RankedSourceOut] = Field(default_factory=list)
@@ -310,11 +311,14 @@ def exercises(
     user: CurrentUser,
     request: Request,
     role: Literal["practice", "checkpoint"] = "practice",
-    limit: int = Query(10, ge=1, le=50),
+    limit: int = Query(10, ge=1, le=200),
+    offset: int = Query(0, ge=0),
 ):
     node, roadmap, course = _node(db, node_id, user.id)
     now = request.app.state.now()
-    result = exercises_for_node(db, node, roadmap, course, now, role=role, limit=limit)
+    result = exercises_for_node(
+        db, node, roadmap, course, now, role=role, limit=limit, offset=offset
+    )
     if result["status"] == "insufficient":
         result["sources"] = node_sources(db, [node], roadmap, course, now)[node.id]["sources"]
     return result
@@ -667,6 +671,7 @@ class MaterialFileOut(BaseModel):
     file_name: str
     status: Literal["attached", "suggested"]
     pages: list[MaterialPageOut]
+    exercise_count: int = 0
 
 
 class NodeMaterialsOut(BaseModel):

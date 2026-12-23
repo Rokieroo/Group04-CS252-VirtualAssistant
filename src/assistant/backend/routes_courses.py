@@ -31,6 +31,7 @@ from app.ingest import (
     extract_pages,
     looks_scanned,
     sanitize_file_name,
+    unreadable_page_numbers,
 )
 from app.items.find import find_items, save_items
 from app.llm import (
@@ -313,6 +314,13 @@ def upload_source(
     except IntegrityError:
         db.rollback()
         raise HTTPException(409, "upload_in_progress") from None
+    unreadable = unreadable_page_numbers(pages)
+    if pdf and looks_scanned(pages):
+        warning = "scanned_pdf"
+    elif unreadable:
+        warning = "unreadable_pages"
+    else:
+        warning = None
     return UploadOut(
         file_name=name,
         pages=len(pages),
@@ -320,7 +328,8 @@ def upload_source(
         material_kind=material_kind,
         created_at=now,
         status="processed",
-        warning="scanned_pdf" if pdf and looks_scanned(pages) else None,
+        warning=warning,
+        unreadable_pages=unreadable,
         mapping_job_id=job.id if job else None,
         provider=upload_provider,
         fallback_reason=upload_fallback,
