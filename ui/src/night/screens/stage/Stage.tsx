@@ -12,6 +12,7 @@ import { useLivingGraph } from "../../graph/LivingGraph";
 import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Button, Card, Cite, Empty, Skeleton, Tabs, useToast } from "../../ui/kit";
+import { courseOfNode } from "../plan/api";
 import { stageTone } from "../roadmap/model";
 import { fetchSyllabus, recordOpen, setStageProgress, type AssessmentResult } from "./api";
 import { useLabels } from "./labels";
@@ -28,7 +29,7 @@ const STUDIED = new Set(["self_marked", "done"]);
 /** Stage page (#stage/<roadmapNodeId>): what to study, practice and your files for one stage. */
 export default function Stage({ arg }: { arg?: string }) {
   const L = useLabels();
-  const { roadmap, graph, course, mode, reloadRoadmap } = useApp();
+  const { roadmap, graph, course, courses, mode, reloadRoadmap, roadmapError, coursesError, reloadCourses } = useApp();
   const nodes = useMemo(() => (roadmap?.nodes ?? []).filter((n) => n.type !== "milestone"), [roadmap]);
   const node: RoadmapNode | undefined = useMemo(
     () => (arg ? roadmap?.nodes.find((n) => n.id === arg) : nodes.find((n) => n.status !== "verified_passed" && n.status !== "locked") ?? nodes[0]),
@@ -36,16 +37,49 @@ export default function Stage({ arg }: { arg?: string }) {
   );
   useCrumb([...(course ? [course.code || course.title] : []), { label: L.roadmap, href: href("roadmap") }, node?.title ?? L.stage]);
 
-  if (roadmap === undefined)
-    return (
-      <div className="stack" aria-busy="true">
-        <Skeleton height={90} />
-        <Skeleton height={320} />
-      </div>
-    );
+  if (arg && !node && coursesError) return <LookupError retry={reloadCourses} />;
+  if (roadmap === undefined || (arg && !courses)) return <StageLoading />;
+  if (arg && !node) {
+    if (roadmapError) return <LookupError retry={reloadRoadmap} />;
+    const others = (courses ?? []).filter((c) => c.id !== course?.id).map((c) => c.id);
+    if (others.length) return <FindStage key={JSON.stringify([arg, course?.id, others])} id={arg} courseIds={others} />;
+    return <MissingStage />;
+  }
   if (!roadmap) return <Empty title={L.noRoadmap} action={<Button variant="primary" href={href("roadmap")}>{L.backRoadmap}</Button>} />;
-  if (!node) return <Empty title={L.notFoundStage} action={<Button variant="primary" href={href("roadmap")}>{L.backRoadmap}</Button>} />;
+  if (!node) return <MissingStage />;
   return <StageView key={node.id} node={node} all={roadmap.nodes} graph={graph} courseId={course?.id} soft={course?.gating_mode === "soft"} preview={mode === "preview"} reloadRoadmap={reloadRoadmap} />;
+}
+
+function StageLoading() {
+  return (
+    <div className="stack" aria-busy="true">
+      <Skeleton height={90} />
+      <Skeleton height={320} />
+    </div>
+  );
+}
+
+function MissingStage() {
+  const L = useLabels();
+  return <Empty title={L.notFoundStage} action={<Button variant="primary" href={href("roadmap")}>{L.backRoadmap}</Button>} />;
+}
+
+function LookupError({ retry }: { retry: () => void }) {
+  const L = useLabels();
+  return <Alert tone="red" action={<Button sm onClick={retry}>{L.retry}</Button>}>{L.stageLookupFailed}</Alert>;
+}
+
+// Keyed by link and course selection. A late lookup from an unmounted link
+// cannot run the selection effect or replace the learner's newer selection.
+function FindStage({ id, courseIds }: { id: string; courseIds: string[] }) {
+  const { setCourseId } = useApp();
+  const lookup = useAsync(() => courseOfNode(id, courseIds), []);
+  useEffect(() => {
+    if (lookup.data) setCourseId(lookup.data);
+  }, [lookup.data, setCourseId]);
+
+  if (lookup.error) return <LookupError retry={lookup.reload} />;
+  return lookup.data === null ? <MissingStage /> : <StageLoading />;
 }
 
 function StageView({
