@@ -7,7 +7,7 @@ import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { Alert, Button, Card, Skeleton, useToast } from "../../ui/kit";
 import { attachUpload } from "./api";
-import { formatUploadError, useLabels } from "./labels";
+import { formatUploadError, unreadableNote, unreadablePages, useLabels } from "./labels";
 import { previewFiles, setPreviewFiles } from "./preview";
 
 /**
@@ -23,7 +23,8 @@ export function countStageFiles(files: readonly MaterialFile[]): number {
   ).size;
 }
 
-export function MyFiles({ nodeId, onChanged, onCount }: { nodeId: string; onChanged?: () => void; onCount?: (n: number) => void }) {
+/** `version` changes when the stage's files changed elsewhere (attached from Practice): the list is read again. */
+export function MyFiles({ nodeId, version = 0, onChanged, onCount }: { nodeId: string; version?: number; onChanged?: () => void; onCount?: (n: number) => void }) {
   const L = useLabels();
   const toast = useToast();
   const { course, mode } = useApp();
@@ -33,7 +34,7 @@ export function MyFiles({ nodeId, onChanged, onCount }: { nodeId: string; onChan
         onCount?.(countStageFiles(f));
         return f;
       }),
-    [nodeId],
+    [nodeId, version],
   );
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -44,7 +45,7 @@ export function MyFiles({ nodeId, onChanged, onCount }: { nodeId: string; onChan
   const add = async (files: File[]) => {
     if (!files.length || !course) return;
     let done = 0;
-    const unreadableNow: Array<[string, number[]]> = [];
+    const unreadableNow: Record<string, number[]> = {};
     for (const f of files) {
       setBusy(f.name);
       try {
@@ -54,10 +55,8 @@ export function MyFiles({ nodeId, onChanged, onCount }: { nodeId: string; onChan
           const up = await uploadSource(course.title, f, course.id);
           const name = up.file_name || f.name;
           await attachUpload(course.id, nodeId, name);
-          const badPages = up.unreadable_pages ?? [];
-          if (up.warning === "scanned_pdf" || up.warning === "unreadable_pages" || badPages.length > 0) {
-            unreadableNow.push([name, badPages]);
-          }
+          const bad = unreadablePages(up);
+          if (bad) unreadableNow[name] = bad;
         }
         done++;
       } catch (e) {
@@ -65,23 +64,9 @@ export function MyFiles({ nodeId, onChanged, onCount }: { nodeId: string; onChan
       }
     }
     setBusy(null);
-    const describeUnreadable = (entries: Array<[string, number[]]>) =>
-      entries
-        .map(([name, pages]) => (pages.length ? L.unreadablePagesDetail(name, pageRanges(pages)) : name))
-        .join(", ");
-    if (unreadableNow.length) {
-      setUnreadable((prev) => {
-        const next = { ...prev };
-        for (const [name, pages] of unreadableNow) next[name] = pages;
-        return next;
-      });
-    }
+    setUnreadable((prev) => ({ ...prev, ...unreadableNow }));
     if (done) {
-      if (unreadableNow.length === done) {
-        toast(L.unreadableSaved(describeUnreadable(unreadableNow), unreadableNow.length > 1));
-      } else if (unreadableNow.length > 0) {
-        toast(L.unreadableSaved(describeUnreadable(unreadableNow), unreadableNow.length > 1));
-      } else toast(L.added(done));
+      toast(unreadableNote(unreadableNow, L) || L.added(done));
       reload();
       onChanged?.();
     }
@@ -113,10 +98,6 @@ export function MyFiles({ nodeId, onChanged, onCount }: { nodeId: string; onChan
 
   const attached = (data ?? []).filter((f) => f.status === "attached");
   const suggested = (data ?? []).filter((f) => f.status === "suggested");
-  const unreadableEntries = Object.entries(unreadable);
-  const unreadableSummary = unreadableEntries
-    .map(([name, pages]) => (pages.length ? L.unreadablePagesDetail(name, pageRanges(pages)) : name))
-    .join(", ");
   return (
     <Card>
       {loading && <Skeleton height={48} />}
@@ -125,9 +106,9 @@ export function MyFiles({ nodeId, onChanged, onCount }: { nodeId: string; onChan
           {error}
         </Alert>
       )}
-      {unreadableEntries.length > 0 && (
+      {Object.keys(unreadable).length > 0 && (
         <div style={{ marginBottom: 10 }} data-testid="unreadable-warning">
-          <Alert>{L.unreadableSaved(unreadableSummary, unreadableEntries.length > 1)}</Alert>
+          <Alert>{unreadableNote(unreadable, L)}</Alert>
         </div>
       )}
       {!loading && !error && !attached.length && !suggested.length && <p className="muted" style={{ margin: "0 0 10px" }}>{L.filesEmpty}</p>}

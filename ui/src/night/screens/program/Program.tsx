@@ -11,7 +11,7 @@ import { navigate } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Bar, Button, Chip, Empty, Skeleton, useToast } from "../../ui/kit";
 import { scrollBehavior } from "../../ui/motion";
-import { formatUploadError, stageLabels } from "../stage/labels";
+import { formatUploadError, stageLabels, unreadableNote, unreadablePages } from "../stage/labels";
 import { CourseCard, type CardActions } from "./CourseCard";
 import {
   courseName,
@@ -209,7 +209,7 @@ export default function Program() {
       setErr(c.id, null);
       let added = 0;
       let current = files[0]?.name ?? "";
-      const scanned: string[] = [];
+      const unreadable: Record<string, number[]> = {};
       try {
         for (const file of kind === "syllabus" ? files.slice(0, 1) : files) {
           guard.check();
@@ -226,7 +226,8 @@ export default function Program() {
             const res = await addMaterial(c.id, c.title, file, toApiMaterialKind(kind));
             if (!guard.ok()) return true;
             const name = res.file_name || file.name;
-            if (res.warning === "scanned_pdf") scanned.push(name);
+            const bad = unreadablePages(res);
+            if (bad) unreadable[name] = bad;
             const matKind = kind === "other" ? null : kind;
             if (matKind) saveHint(c.id, name, matKind);
             setMats((m) => {
@@ -245,14 +246,8 @@ export default function Program() {
               ? `Đã thêm ${added} tệp cho ${courseName(c)}.`
               : `Added ${added} file${added === 1 ? "" : "s"} to ${courseName(c)}.`,
         );
-        // Saved, but a scan has little text to read: say so instead of a plain success.
-        if (scanned.length)
-          setErr(
-            c.id,
-            vi
-              ? `${scanned.join(", ")} là bản quét, có rất ít chữ đọc được. Hãy kiểm tra các trang đã trích.`
-              : `${scanned.join(", ")} looks like a scan with little readable text. Check the extracted pages.`,
-          );
+        // Saved, but some pages have no text to read: name them instead of a plain success.
+        if (Object.keys(unreadable).length) setErr(c.id, unreadableNote(unreadable, stageLabels(vi)));
       } catch (e) {
         if (!guard.ok()) return true;
         setErr(c.id, kind === "syllabus" ? syllabusError(e) : formatUploadError(e, current, stageLabels(vi)));

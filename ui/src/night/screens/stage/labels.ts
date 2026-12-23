@@ -1,5 +1,6 @@
 import { BackendError, errorMessage } from "../../../api/backend";
 import { ApiError } from "../../../api/courses";
+import { pageRanges } from "../../../api/materials";
 import { ERRORS } from "../../../concepts";
 import { useApp } from "../../data/AppData";
 
@@ -85,14 +86,13 @@ const EN = {
   aiPracticeMore: "New set",
   aiPracticeBusy: "Writing questions…",
   aiPracticeNone: "No questions could be written for this stage. Add slides, notes or book pages in My files and try again.",
+  // Keyed by the server's fallback_reason codes (src/app/llm/telemetry.py, formative/generator.py).
   aiPracticeReasons: {
     insufficient_sources: "Not enough readable text matched this stage yet. Attach slides, notes, or readable pages in My files and try again.",
     not_configured: "The AI writer is not configured on this server right now. You can still study from your files and cited exercises.",
-    rate_limited: "Too many AI requests right now. Wait a minute and try again.",
-    quota_exceeded: "The daily AI quota has been reached. Try again later or study from your uploaded exercises.",
-    timeout: "The AI writer took too long to respond. Please try again in a moment.",
-    provider_error: "The AI provider returned an error. Try again shortly.",
-    network_error: "Could not reach the AI provider. Check your connection and try again.",
+    provider_rate_limit: "The AI has too many requests or has used up today's quota. Wait a few minutes and try again, or use the exercises from your files.",
+    provider_timeout: "The AI took too long to respond. Try again in a moment.",
+    provider_unavailable: "The AI service is not answering right now. Try again shortly.",
     ungrounded_llm_output: "The drafted questions could not be verified against your source quotes. Add clearer text pages for this stage and try again.",
     invalid_json: "The AI response could not be parsed cleanly. Please try again.",
     invalid_schema: "The AI response was missing required citation fields. Please try again.",
@@ -172,6 +172,7 @@ const EN = {
       ? `Saved ${names}, but their text could not be read, so they will not be used for questions.`
       : `Saved ${names}, but its text could not be read, so it will not be used for questions.`,
   unreadableTag: "text not readable",
+  unreadablePagesSaved: (files: string) => `Saved, but these pages have no readable text and will not be used for questions: ${files}.`,
   unreadablePagesDetail: (name: string, pages: string) => `${name} (p.${pages})`,
   // The upload error sentences the rest of the app shows (concepts.ts), plus a lost connection.
   uploadErrors: { ...ERRORS, unreachable: "Cannot reach Pathly. Check your connection and try again." } as Record<string, string>,
@@ -288,11 +289,9 @@ const VI: StageLabels = {
   aiPracticeReasons: {
     insufficient_sources: "Chưa đủ văn bản đọc được khớp với chặng này. Hãy gắn slide, ghi chú hoặc trang có chữ rõ ở mục Tệp của tôi rồi thử lại.",
     not_configured: "Tính năng tạo câu hỏi bằng AI chưa được cấu hình trên máy chủ. Bạn vẫn có thể học từ tệp và bài tập có trích dẫn.",
-    rate_limited: "Đang có quá nhiều yêu cầu AI. Hãy chờ khoảng một phút rồi thử lại.",
-    quota_exceeded: "Đã đạt hạn mức AI trong ngày. Hãy thử lại sau hoặc làm bài tập từ tệp đã tải lên.",
-    timeout: "AI phản hồi quá lâu. Vui lòng thử lại sau ít phút.",
-    provider_error: "Nhà cung cấp AI tạm thời gặp lỗi. Hãy thử lại sau.",
-    network_error: "Không thể kết nối tới nhà cung cấp AI. Kiểm tra mạng rồi thử lại.",
+    provider_rate_limit: "AI đang có quá nhiều yêu cầu hoặc đã hết hạn mức hôm nay. Hãy chờ vài phút rồi thử lại, hoặc làm bài tập từ tệp của bạn.",
+    provider_timeout: "AI phản hồi quá lâu. Hãy thử lại sau ít phút.",
+    provider_unavailable: "Dịch vụ AI hiện không phản hồi. Hãy thử lại sau.",
     ungrounded_llm_output: "Các câu hỏi vừa tạo chưa đối chiếu được với trích dẫn nguồn. Hãy thêm trang tài liệu rõ ràng hơn rồi thử lại.",
     invalid_json: "Không đọc được phản hồi từ AI. Vui lòng thử lại.",
     invalid_schema: "Phản hồi AI thiếu thông tin trích dẫn bắt buộc. Vui lòng thử lại.",
@@ -367,6 +366,7 @@ const VI: StageLabels = {
   added: (n) => `Đã thêm ${n} tệp vào chặng này.`,
   unreadableSaved: (names) => `Đã lưu ${names}, nhưng không đọc được chữ nên sẽ không dùng để tạo câu hỏi.`,
   unreadableTag: "không đọc được chữ",
+  unreadablePagesSaved: (files) => `Đã lưu, nhưng các trang sau không có chữ đọc được nên sẽ không dùng để tạo câu hỏi: ${files}.`,
   unreadablePagesDetail: (name, pages) => `${name} (tr.${pages})`,
   uploadErrors: {
     not_pdf: VI_UNSUPPORTED,
@@ -425,6 +425,28 @@ export function noQuestionsReason(
     return L.aiPracticeReasons[reason];
   }
   return isAiDraft ? L.noQuestionsAi : L.aiPracticeNone;
+}
+
+type UploadWarning = { pages?: number; warning?: string | null; unreadable_pages?: number[] };
+
+/** The pages of an upload without readable text: [] when that is the whole file, null when there are none. */
+export function unreadablePages(up: UploadWarning): number[] | null {
+  const bad = up.unreadable_pages ?? [];
+  if (!up.warning && !bad.length) return null;
+  return bad.length < (up.pages ?? Infinity) ? bad : [];
+}
+
+/** What to tell the learner about saved files with unreadable pages (file name -> {@link unreadablePages}). */
+export function unreadableNote(files: Record<string, number[]>, L: StageLabels): string {
+  const entries = Object.entries(files);
+  const whole = entries.filter(([, pages]) => !pages.length).map(([name]) => name);
+  const partly = entries.filter(([, pages]) => pages.length).map(([name, pages]) => L.unreadablePagesDetail(name, pageRanges(pages)));
+  return [
+    whole.length && L.unreadableSaved(whole.join(", "), whole.length > 1),
+    partly.length && L.unreadablePagesSaved(partly.join(", ")),
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /** Map upload errors to human sentences in the active language, never exposing a raw code. */
