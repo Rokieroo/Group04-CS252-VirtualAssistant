@@ -1,5 +1,5 @@
 import { latestRoadmap } from "../../api/latestRoadmap";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { uiLanguage, type CompanionMode, type User } from "../../api";
 import { backendEnabled, BackendError, call, session, SESSION_ENDED } from "../../api/backend";
 import { fetchRoadmapGraph, type RoadmapGraphResponse } from "../../api/graph";
@@ -50,7 +50,7 @@ export interface AppData {
   /** Show the app and Mina's notes in Vietnamese: the learner's choice, else K-12's default. */
   vi: boolean;
   companionMode: CompanionMode | null;
-  setUser: (u: User) => void;
+  setUser: Dispatch<SetStateAction<User | null>>;
   /** Why GET /me failed (null once it loads); `user` stays null until a retry succeeds. */
   userError: string | null;
   reloadUser: () => void;

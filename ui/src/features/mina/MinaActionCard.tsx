@@ -14,6 +14,7 @@ const COPY = {
     cancelled: "Cancelled",
     retry: "Retry",
     failed: "Could not apply this change. Please try again.",
+    over_daily_limit: "Not saved: your daily limit cannot hold that many hours a week. Raise the daily limit or lower the weekly hours first.",
     no_availability: "No session was planned: you have no free time this week. Add some in Schedule, or tell me when you are free.",
     nothing_due: "No session was planned: there is nothing left to schedule in this period.",
     fromTo: (before: string, after: string) => `${before} to ${after}`,
@@ -26,6 +27,7 @@ const COPY = {
     cancelled: "Đã hủy",
     retry: "Thử lại",
     failed: "Không thể áp dụng thay đổi này. Vui lòng thử lại.",
+    over_daily_limit: "Chưa lưu: giới hạn mỗi ngày không đủ cho số giờ mỗi tuần đó. Hãy tăng giới hạn mỗi ngày hoặc giảm số giờ mỗi tuần trước nhé.",
     no_availability: "Chưa xếp được buổi nào vì bạn chưa có giờ rảnh trong khoảng này. Hãy thêm giờ rảnh ở Lịch học, hoặc nhắn mình biết khi nào bạn rảnh.",
     nothing_due: "Chưa xếp buổi nào vì không còn phần học nào cần xếp trong khoảng này.",
     fromTo: (before: string, after: string) => `từ ${before} thành ${after}`,
@@ -76,7 +78,8 @@ export function MinaActionCard({
       }
     } catch (caught) {
       if (mountedRef.current) {
-        setError(caught instanceof Error && caught.message ? caught.message : copy.failed);
+        const message = caught instanceof Error ? caught.message : "";
+        setError(message === "weekly_hours_over_daily_limit" ? copy.over_daily_limit : message || copy.failed);
         setStatus("error");
       }
     } finally {

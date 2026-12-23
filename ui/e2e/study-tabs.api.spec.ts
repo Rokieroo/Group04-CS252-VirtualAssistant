@@ -145,6 +145,41 @@ test("Schedule: a task is saved, edited and still there after a reload", async (
   await expectNoAxeViolations(page);
 });
 
+test("Schedule: a new task shows without a reload while another request fails (#680)", async ({ page }) => {
+  const { api } = await newLearner(page);
+  await api("/courses", { title: "Data Structures" });
+  await page.goto("/#schedule");
+  const tasks = page.getByRole("region", { name: "Your tasks" });
+  await expect(tasks).toContainText("No tasks yet", { timeout: 15_000 });
+  await page.route("**/api/v1/notifications", (route) =>
+    route.fulfill({ status: 503, json: { detail: "unavailable" }, headers: { "Access-Control-Allow-Origin": "*" } }),
+  );
+  await tasks.getByRole("button", { name: "Add task" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Task title").fill("Read chapter");
+  await dialog.getByRole("button", { name: "Add task" }).click();
+  await expect(tasks).toContainText("Read chapter");
+  await expect(tasks.getByRole("button", { name: "Plan my week" })).toBeEnabled();
+});
+
+test("a link to a stage of another course opens it and selects that course (#681)", async ({ page }) => {
+  const { api } = await newLearner(page);
+  await importCourse(page);
+  await importCourse(page, DATABASES);
+  const courses = await api<{ id: string; title: string }[]>("/courses");
+  const other = courses.find((c) => !/Database/.test(c.title))!;
+  const [roadmap] = await api<{ nodes: { id: string; type: string; title: string }[] }[]>(`/courses/${other.id}/roadmaps`);
+  const stage = roadmap.nodes.find((n) => n.type !== "milestone")!;
+  await page.goto(`/#stage/${stage.id}`);
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(title).toHaveText(stage.title);
+  await expect(page.getByRole("banner")).toContainText("CSC10014");
+  await page.reload();
+  await expect(title).toHaveText(stage.title);
+  await page.goto("/#stage/not-a-stage");
+  await expect(page.getByText("This stage is not on your roadmap.")).toBeVisible();
+});
+
 test("Today opens a stage in the course that owns it", async ({ page }) => {
   await newLearner(page);
   await importCourse(page);

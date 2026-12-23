@@ -1,15 +1,17 @@
 import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppDataProvider, useApp } from "./data/AppData";
+import { errorMessage } from "../api/backend";
 import { AI_DRAFT_ID } from "../api/onboarding";
 import { useEndSessionWork } from "./data/endSession";
 import { conceptStatus, courseGraph, courseHubId } from "./graph/data";
 import { LivingGraphProvider, useLivingGraph } from "./graph/LivingGraph";
 import { href, navigate, useRoute, type Route, type RouteId } from "./router";
 import { SCREENS } from "./screens";
+import { resumeMinaChoices } from "./screens/account/companion";
 import Mina from "./screens/account/mina/Mina";
 import { MinaProvider, useMina } from "./shell/mina";
 import { Shell } from "./shell/Shell";
-import { Alert, Button, ToastProvider } from "./ui/kit";
+import { Alert, Button, ToastProvider, useToast } from "./ui/kit";
 
 /** Screens shown without rail/top bar. */
 const BARE: RouteId[] = ["signin", "start"];
@@ -89,6 +91,13 @@ function Router() {
     const { nodes, links } = courseGraph(course, g?.nodes ?? [], g?.edges ?? [], { vi: app.vi });
     engine.sync(nodes, links, "subject");
   }, [signedIn, id, course, app.roadmap, g, engine, building, noCourses, app.vi]);
+
+  const toast = useToast();
+  useEffect(() => {
+    if (app.user) resumeMinaChoices(app, (e) => toast(errorMessage(e, app.vi ? "Chưa đổi được cài đặt của Mina. Thử lại nhé." : "Couldn't update Mina's settings. Please try again.")));
+    // Once per sign-in or reload, when the profile arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [app.session, app.user?.id]);
 
   // Explore mode: what a background node is and where it leads.
   const nodesById = useMemo(() => new Map((g?.nodes ?? []).map((n) => [n.id, n])), [g]);

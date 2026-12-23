@@ -275,7 +275,7 @@ it("draws the saved stage status: self-marked shows as known, gate locks win ove
   expect(toneOf({ ...node("y", "Y", 1, "mastered"), stage_status: "available" } as never)).toBe("done");
 });
 
-function twoCourses(extra: (method: string, path: string) => unknown = () => undefined) {
+function twoCourses(extra: (method: string, path: string) => unknown = () => undefined, arg?: string) {
   localStorage.clear(); // an earlier test leaves another course selected
   const C2 = { id: "c2", title: "Networks", code: "CS200" };
   function Probe() {
@@ -284,7 +284,7 @@ function twoCourses(extra: (method: string, path: string) => unknown = () => und
   const view = renderNight(
     <>
       <Probe />
-      <KnowledgeGraph />
+      <KnowledgeGraph arg={arg} />
     </>,
     {
       route: "graph",
@@ -312,6 +312,13 @@ function twoCourses(extra: (method: string, path: string) => unknown = () => und
   );
   return view;
 }
+
+it("opens a node of another course named in the address in that course's graph (#681)", async () => {
+  const c2 = { id: "r2", course_id: "c2", title: "CS200", created_at: "2026-01-01", nodes: [{ id: "x" }] };
+  const { container } = twoCourses((_m, path) => (path === "/courses/c2/roadmaps" ? [c2] : undefined), "x");
+  await waitFor(() => expect(within(panel(container)).getByRole("heading", { name: "Routing" })).toBeTruthy());
+  expect(screen.getByTestId("course").textContent).toBe("c2");
+});
 
 it("selects the other course before opening a stage picked in All courses", async () => {
   const { container } = twoCourses();

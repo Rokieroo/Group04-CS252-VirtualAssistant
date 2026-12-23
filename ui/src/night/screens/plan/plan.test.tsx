@@ -285,6 +285,74 @@ function scheduleApi(over: Record<string, unknown>, calls: Call[] = []) {
   });
 }
 
+it.each(["is slow", "fails"])("shows a saved task at once while another schedule request %s (#680)", async (how) => {
+  let task: Record<string, unknown> | undefined;
+  let first = true;
+  renderNight(<Schedule />, {
+    route: "schedule",
+    api: api([], (m, p, b) => {
+      if (m === "POST" && p === "/tasks") return (task = { id: "t1", status: "pending", completed_minutes: 0, team_id: null, ...(b as object) });
+      if (m === "PATCH" && p === "/tasks/t1") return (task = { ...task, ...(b as object) });
+      if (p === "/tasks") return task ? [task] : [];
+      if (p === "/notifications" && !first) return how === "fails" ? new Response("{}", { status: 503 }) : new Promise(() => {});
+      if (p === "/notifications") first = false;
+      if (["/goals", "/availability", "/busy-blocks", "/schedule", "/notifications"].includes(p)) return [];
+      return undefined;
+    }),
+  });
+  const list = within(await screen.findByRole("region", { name: "Your tasks" }));
+  const plan = () => (list.getByRole("button", { name: "Plan my week" }) as HTMLButtonElement).disabled;
+  expect(plan()).toBe(true);
+  fireEvent.click(list.getByRole("button", { name: "Add task" }));
+  const save = (title: string, button: string) => {
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText("Task title"), { target: { value: title } });
+    fireEvent.click(dialog.getByRole("button", { name: button }));
+  };
+  save("Lab 3", "Add task");
+  fireEvent.click(await list.findByRole("button", { name: "Edit Lab 3" }));
+  expect(plan()).toBe(false);
+  save("Lab 4", "Save task");
+  expect(await list.findByText("Lab 4")).toBeTruthy();
+  expect(list.queryByText("Lab 3")).toBeNull();
+  fireEvent.click(list.getByRole("button", { name: "Cancel task" }));
+  const restore = await list.findByRole("button", { name: "Restore" });
+  expect(plan()).toBe(true);
+  await waitFor(() => expect((restore as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(restore);
+  expect(await list.findByRole("button", { name: "Cancel task" })).toBeTruthy();
+  await waitFor(() => expect(plan()).toBe(false));
+});
+
+it("keeps a saved task when an older reload answers after it (#680)", async () => {
+  const saved = { id: "t1", title: "Quicksort", status: "cancelled", duration_minutes: 90, completed_minutes: 0, priority: 2, due_at: hours(96), team_id: null };
+  let answerOld: (tasks: unknown) => void = () => {};
+  let reads = 0;
+  renderNight(<Schedule />, {
+    route: "schedule",
+    api: scheduleApi({
+      "/tasks/t1": saved,
+      get "/tasks"() {
+        reads += 1;
+        const list = [{ ...saved, status: "pending" }];
+        if (reads === 1) return list;
+        // The second read started before the save; the one after the save never answers.
+        return new Promise((r) => reads === 2 && (answerOld = () => r(list)));
+      },
+    }),
+  });
+  await screen.findByRole("button", { name: "Cancel task" });
+  act(() => void window.dispatchEvent(new Event("pathly:study-changed")));
+  await waitFor(() => expect(reads).toBe(2));
+  fireEvent.click(screen.getByRole("button", { name: "Cancel task" }));
+  await screen.findByRole("button", { name: "Restore" });
+  await act(async () => {
+    answerOld([]);
+    await new Promise((r) => setTimeout(r, 20));
+  });
+  expect(screen.getByRole("button", { name: "Restore" })).toBeTruthy();
+});
+
 it("offers a new plan after missed sessions and shows today's deferred work", async () => {
   const calls: Call[] = [];
   const missed = { id: "e1", task_id: "t1", starts_at: hours(-26), ends_at: hours(-25), status: "missed", actual_minutes: 0 };

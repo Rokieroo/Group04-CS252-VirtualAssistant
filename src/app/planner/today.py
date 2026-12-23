@@ -3,7 +3,8 @@
 The candidates are the FSRS reviews that are due, the roadmap nodes whose
 prerequisites are all done and whose week has started, and the unfinished path of
 a checkpoint due within CHECKPOINT_DAYS. They are packed into the day's free time,
-most urgent first. Whatever does not fit is returned as deferred and never squeezed in.
+most urgent first, up to the learner's study limits (#679). Whatever does not fit is
+returned as deferred and never squeezed in.
 """
 
 from collections import defaultdict
@@ -37,6 +38,7 @@ class StudyNode:
     due_at: datetime | None = None
     release_at: datetime | None = None
     planned_today: bool = False  # the planner put a session of it on this day
+    planned_minutes: int = 0  # the length of the day's sessions of it
 
 
 @dataclass(frozen=True)
@@ -52,7 +54,8 @@ class LearnerDay:
 
     ``free`` is availability minus busy time and other planned work; it may extend
     past the day. ``edges`` take any shape app.roadmap.graph reads: only ``strict``
-    and ``covers`` edges are prerequisites.
+    and ``covers`` edges are prerequisites. ``limit`` is what the learner's daily and
+    weekly study limits still leave for this day, before its sessions of ``nodes``.
     """
 
     starts_at: datetime
@@ -61,6 +64,7 @@ class LearnerDay:
     edges: list[Any]
     reviews: list[DueReview]
     free: list[Interval]
+    limit: int | None = None  # None: no limits set
 
 
 @dataclass(frozen=True)
@@ -89,16 +93,33 @@ def today(learner: LearnerDay, now: datetime) -> TodayPlan:
     window = (max(learner.starts_at, now), learner.ends_at)
     free = sum(minutes(start, end) for start, end in intersect(learner.free, [window]))
     plan = TodayPlan(free_minutes=free)
-    for item in _candidates(learner):
-        taken = _fit(item, free - plan.total_minutes)
+    candidates = _candidates(learner)
+    left = free
+    planned: dict[str, int] = {}  # what the calendar already gives each stage today
+    held: dict[str, int] = {}  # the part of it that fits, kept from the items before it
+    if learner.limit is not None:
+        planned = {node.id: node.planned_minutes for node in learner.nodes}
+        offered = [item.node_id for item in candidates if item.kind == "study"]
+        elsewhere = sum(planned.values()) - sum(planned[key] for key in offered)
+        left = max(0, min(free, learner.limit - elsewhere))
+        for key in offered:
+            held[key] = min(planned[key], left)
+            left -= held[key]
+    for item in candidates:
+        shortest = MIN_STUDY_MINUTES
+        if item.kind == "study":
+            left += held.get(item.node_id, 0)
+            shortest = min(shortest, planned.get(item.node_id) or shortest)
+        taken = _fit(item, left, shortest)
         if taken is None:
             plan.deferred.append(item)
         else:
             plan.items.append(taken)
+            left -= taken.minutes
     return plan
 
 
-def _fit(item: TodayItem, budget: int) -> TodayItem | None:
+def _fit(item: TodayItem, budget: int, shortest: int) -> TodayItem | None:
     """The item, or the part of it that fits ``budget``; None when nothing useful fits."""
     if item.minutes <= budget:
         return item
@@ -111,7 +132,7 @@ def _fit(item: TodayItem, budget: int) -> TodayItem | None:
                 item_ids=item.item_ids[:count],
                 reason=f"{item.reason} · enough time today for {count}/{len(item.item_ids)} cards",
             )
-    elif budget >= MIN_STUDY_MINUTES:
+    elif budget >= shortest:
         return replace(
             item,
             minutes=budget,

@@ -196,35 +196,21 @@ export async function loadAllCourseBooks(courseIds: string[]): Promise<Record<st
   return out;
 }
 
-/** The latest roadmap of each course, for stage status and for finding a stage's course. */
+/** The latest roadmap of each course, for stage status. */
 export async function latestRoadmaps(courseIds: string[]): Promise<Map<string, Roadmap>> {
-  return (await loadCourseMaps(courseIds)).maps;
-}
-
-async function loadCourseMaps(courseIds: string[]) {
-  const maps = new Map<string, Roadmap>();
-  let failed = false;
+  const out = new Map<string, Roadmap>();
   await Promise.all(
     courseIds.map(async (id) => {
       try {
-        const list = await call<Roadmap[]>(`/courses/${enc(id)}/roadmaps`);
-        const latest = latestRoadmap(list);
-        if (latest) maps.set(id, latest);
+        const maps = await call<Roadmap[]>(`/courses/${enc(id)}/roadmaps`);
+        const latest = latestRoadmap(maps);
+        if (latest) out.set(id, latest);
       } catch {
-        failed = true;
+        /* a course without a roadmap has no stage status */
       }
     }),
   );
-  return { maps, failed };
-}
-
-/** /today gives a node id but no course: find the course whose roadmap holds it. */
-export async function courseOfNode(nodeId: string, courseIds: string[]): Promise<string | null> {
-  const { maps, failed } = await loadCourseMaps(courseIds);
-  for (const [course, map] of maps) if (map.nodes.some((n) => n.id === nodeId)) return course;
-  // Partial results are fine for status badges, but cannot prove a stage is missing.
-  if (failed) throw new Error("Could not check all course roadmaps.");
-  return null;
+  return out;
 }
 
 // ------------------------------------------------------------------ Schedule

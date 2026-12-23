@@ -877,6 +877,38 @@ it("translates proactive trigger page names in Vietnamese", async () => {
   expect(await screen.findByRole("button", { name: "Mở Lịch học" })).toBeTruthy();
 });
 
+const studyBudget = (user: object, weekly_hours: number, max_daily_minutes: number) =>
+  renderNight(<Settings />, {
+    route: "settings",
+    api: (_m, p) =>
+      p === "/me" ? user : p === "/courses" ? [] : p === "/me/learning-preferences" ? { guide_enabled: true, weekly_reminder: true, weekly_hours, max_daily_minutes } : undefined,
+  });
+
+it("explains weekly hours the daily limit cannot hold, and keeps them from being saved (#678)", async () => {
+  studyBudget(adult, 7, 120);
+  const weekly = await screen.findByRole("slider", { name: "Free hours per week" });
+  const daily = screen.getByRole("slider", { name: "Most hours in one day" });
+  await waitFor(() => expect((weekly as HTMLInputElement).value).toBe("7"));
+  const save = screen.getByRole("button", { name: "Save study time" }) as HTMLButtonElement;
+
+  fireEvent.change(daily, { target: { value: "0.5" } });
+  const note = screen.getByRole("alert");
+  expect(note.textContent).toBe("At most 0.5 h a day adds up to 3.5 h a week, less than the 7 h you chose. Lower the weekly hours or raise the daily limit.");
+  expect(weekly.getAttribute("aria-describedby")).toBe(note.id);
+  expect(daily.getAttribute("aria-describedby")).toBe(note.id);
+  expect(save.disabled).toBe(true);
+
+  fireEvent.change(daily, { target: { value: "1" } });
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(weekly.getAttribute("aria-describedby")).toBeNull();
+  expect(save.disabled).toBe(false);
+});
+
+it("explains a budget saved before the check, in Vietnamese (#678)", async () => {
+  studyBudget({ ...adult, language: "vi" }, 30, 30);
+  expect((await screen.findByRole("alert")).textContent).toBe("Tối đa 0.5 giờ mỗi ngày thì một tuần chỉ được 3.5 giờ, ít hơn 30 giờ bạn chọn. Hãy giảm số giờ mỗi tuần hoặc tăng giới hạn mỗi ngày.");
+});
+
 it("surfaces a 422 validation error from study time instead of claiming saved on this device only", async () => {
   renderNight(<Settings />, {
     route: "settings",

@@ -512,6 +512,17 @@ describe("Course cards and Today stages", () => {
       },
     });
 
+  it("marks the stages that do not fit today, so the card never suggests them for today (#679)", async () => {
+    const stage = (title: string, minutes: number, node_id: string) => ({ kind: "study", title, minutes, reason: "", node_id });
+    renderNight(<Courses />, {
+      api: (_m, p) => (p === "/me" ? ME : p === "/today" ? { ...today([stage("Arrays", 120, "n0")]), free_minutes: 300, deferred: [stage("Graphs", 275, "n1")] } : []),
+    });
+    const region = await screen.findByRole("region", { name: "Today" });
+    const row = async (title: string) => (await within(region).findByText(title)).closest("a")!.textContent;
+    expect(await row("Arrays")).toBe("Arrays120 min");
+    expect(await row("Graphs")).toBe("Graphs275 min · later");
+  });
+
   it("marks a saved AI outline as an unverified draft (#588)", async () => {
     renderNight(<Courses />, {
       api: (_m, p) => (p === "/me" ? ME : p === "/courses" ? [{ ...COURSE, code: "", title: "Chess", origin: "ai_draft" }] : p === "/today" ? today() : []),

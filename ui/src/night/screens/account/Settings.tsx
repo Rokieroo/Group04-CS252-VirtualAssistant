@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { uiLanguage, type CompanionMode, type Language, type Personality, type User } from "../../../api";
+import { uiLanguage, type CompanionMode, type Language, type Personality } from "../../../api";
 import { errorMessage } from "../../../api/backend";
 import { useApp, useT } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
@@ -15,15 +15,14 @@ import {
   MOODS,
   PERSONALITIES,
   readMood,
-  saveCompanionMode,
   saveLanguage,
+  saveMinaChoice,
   saveMood,
-  savePersonality,
   type ActiveMode,
   type Mood,
 } from "./companion";
 import "./preview";
-import { loadPreferences, readStudyTime, savePreferences, saveStudyTime, StudyTimeStorageError, type StudyTime } from "./studyTime";
+import { fitsDailyLimit, loadPreferences, readStudyTime, roundHours, savePreferences, saveStudyTime, StudyTimeStorageError, type StudyTime } from "./studyTime";
 
 /** #settings: study time, Mina, appearance and account (#419, #341). */
 export default function Settings() {
@@ -38,6 +37,7 @@ export default function Settings() {
   const [timeDirty, setTimeDirty] = useState(false);
   const [timeBusy, setTimeBusy] = useState(false);
   const [timeError, setTimeError] = useState("");
+  const timeFits = fitsDailyLimit(time);
   const [reminderBusy, setReminderBusy] = useState(false);
   const [reminderError, setReminderError] = useState("");
 
@@ -106,52 +106,34 @@ export default function Settings() {
   const rawMode: CompanionMode = user?.companion_mode ?? "buddy";
   const mode: CompanionMode = rawMode === "girlfriend" && access !== "available" ? "buddy" : rawMode;
   const [lastMode, setLastMode] = useState<ActiveMode>(mode === "off" ? "buddy" : mode);
-  const [minaBusy, setMinaBusy] = useState(false);
   const [minaError, setMinaError] = useState("");
   const [confirmAdult, setConfirmAdult] = useState(false);
   const [mood, setMood] = useState<Mood>(readMood);
   const modes = modeOptions(vi, access);
 
-  // PATCH /me answers a UserOut without `girlfriend_access`: keep the profile's value so the
-  // Girlfriend option (and the mode itself) don't vanish after any save.
-  function keepProfile(saved: User): User {
-    const merged: User = { ...(user ?? {}), ...saved, girlfriend_access: saved.girlfriend_access ?? user?.girlfriend_access };
-    // The backend accepts companion_mode=girlfriend only once the adult is verified.
-    if (saved.companion_mode === "girlfriend") merged.girlfriend_access = "available";
-    return merged;
-  }
-
   async function chooseMode(next: CompanionMode, adultConfirmed = false) {
-    if (minaBusy || next === mode) return;
+    if (next === mode) return;
     if (next === "girlfriend" && access === "confirm" && !adultConfirmed) {
       setConfirmAdult(true);
       return;
     }
-    setMinaBusy(true);
     setMinaError("");
+    // Remember the mode being left, so turning Mina back on restores it.
+    setLastMode((next === "off" ? mode : next) as ActiveMode);
     try {
-      const saved = await saveCompanionMode(next, access, adultConfirmed);
-      // Remember the mode being left, so turning Mina back on restores it.
-      setLastMode(next === "off" ? (mode === "off" ? lastMode : (mode as ActiveMode)) : (next as ActiveMode));
-      app.setUser(keepProfile(saved));
+      if (!(await saveMinaChoice(app, "companion_mode", next, adultConfirmed))) return;
       toast(next === "off" ? t("Mina is off. Every study feature still works.", "Đã tắt Mina. Mọi tính năng học vẫn hoạt động.") : t("Mina updated.", "Đã cập nhật Mina."));
     } catch (e) {
       setMinaError(errorMessage(e, t("Couldn't update Mina's mode. Please try again.", "Chưa đổi được chế độ của Mina. Thử lại nhé.")));
-    } finally {
-      setMinaBusy(false);
     }
   }
   async function choosePersonality(next: Personality) {
-    if (minaBusy || next === user?.personality) return;
-    setMinaBusy(true);
+    if (next === user?.personality) return;
     setMinaError("");
     try {
-      app.setUser(keepProfile(await savePersonality(next)));
-      toast(t("Personality saved.", "Đã lưu tính cách."));
+      if (await saveMinaChoice(app, "personality", next)) toast(t("Personality saved.", "Đã lưu tính cách."));
     } catch (e) {
       setMinaError(errorMessage(e, t("Couldn't save. Select the personality again to retry.", "Chưa lưu được. Chọn lại để thử lại nhé.")));
-    } finally {
-      setMinaBusy(false);
     }
   }
 
@@ -163,7 +145,8 @@ export default function Settings() {
     setLangBusy(true);
     setLangError("");
     try {
-      app.setUser(keepProfile(await saveLanguage(next)));
+      await saveLanguage(next);
+      app.setUser((u) => u && { ...u, language: next });
       // Said in the language just chosen: the page switches to it with this save.
       toast(next === "vi" ? "Đã chuyển sang tiếng Việt." : "Switched to English.");
     } catch (e) {
@@ -208,6 +191,7 @@ export default function Settings() {
                   step={1}
                   value={time.weeklyHours}
                   aria-label={t("Free hours per week", "Số giờ rảnh mỗi tuần")}
+                  aria-describedby={timeFits ? undefined : "acc-time-conflict"}
                   onChange={(e) => {
                     setTime({ ...time, weeklyHours: Number(e.target.value) });
                     markDirty(true);
@@ -231,6 +215,7 @@ export default function Settings() {
                   step={0.5}
                   value={time.dailyHours}
                   aria-label={t("Most hours in one day", "Tối đa số giờ trong một ngày")}
+                  aria-describedby={timeFits ? undefined : "acc-time-conflict"}
                   onChange={(e) => {
                     setTime({ ...time, dailyHours: Number(e.target.value) });
                     markDirty(true);
@@ -238,6 +223,14 @@ export default function Settings() {
                 />
               </label>
             </div>
+            {!timeFits && (
+              <p id="acc-time-conflict" className="acc-hint" style={{ color: "var(--red)", margin: "0 0 18px" }} role="alert">
+                {t(
+                  `At most ${roundHours(time.dailyHours)} h a day adds up to ${roundHours(7 * time.dailyHours)} h a week, less than the ${time.weeklyHours} h you chose. Lower the weekly hours or raise the daily limit.`,
+                  `Tối đa ${roundHours(time.dailyHours)} giờ mỗi ngày thì một tuần chỉ được ${roundHours(7 * time.dailyHours)} giờ, ít hơn ${time.weeklyHours} giờ bạn chọn. Hãy giảm số giờ mỗi tuần hoặc tăng giới hạn mỗi ngày.`,
+                )}
+              </p>
+            )}
             <div className="set-row">
               <div>
                 <b>{t("Pick free slots on a calendar", "Chọn giờ rảnh trên lịch")}</b>
@@ -268,7 +261,7 @@ export default function Settings() {
             </div>
             {timeError && <Alert tone="red">{timeError}</Alert>}
             <div className="row" style={{ justifyContent: "flex-end", marginTop: 8 }}>
-              <Button variant="primary" sm disabled={!timeDirty || timeBusy} onClick={() => void saveTime()}>
+              <Button variant="primary" sm disabled={!timeDirty || timeBusy || !timeFits} onClick={() => void saveTime()}>
                 {timeBusy ? t("Saving…", "Đang lưu…") : t("Save study time", "Lưu thời gian học")}
               </Button>
             </div>
@@ -288,11 +281,11 @@ export default function Settings() {
                 role="switch"
                 aria-checked={enabled}
                 aria-label={t("Mina on", "Bật Mina")}
-                disabled={!user || minaBusy}
+                disabled={!user}
                 onClick={() => void chooseMode(enabled ? "off" : lastMode)}
               />
             </div>
-            {enabled && (
+            {user && enabled && (
               <>
                 <div className="set-row">
                   <div>
@@ -438,7 +431,6 @@ export default function Settings() {
       {confirmAdult && (
         <ConfirmAdultModal
           vi={vi}
-          disabled={minaBusy}
           onCancel={() => setConfirmAdult(false)}
           onConfirm={() => {
             setConfirmAdult(false);

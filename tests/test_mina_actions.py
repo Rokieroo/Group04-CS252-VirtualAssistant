@@ -537,6 +537,25 @@ def _headers(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
+def test_an_impossible_study_budget_from_mina_is_refused_on_apply(app, clock):
+    """#678: applying Mina's card cannot save more weekly hours than the daily limit allows."""
+    with TestClient(app) as client:
+        tok, uid = _register(client, "actions_budget@example.com")
+        path = "/api/v1/me/learning-preferences"
+        assert client.patch(path, headers=_headers(tok), json={"weekly_hours": 10}).status_code == 200
+        chat = client.post(
+            "/api/v1/ai/chat",
+            headers=_headers(tok),
+            json={"message": "đổi giới hạn học mỗi ngày thành 30 phút"},
+        )
+        (action,) = chat.json()["actions"]
+        applied = client.patch(path, headers=_headers(tok), json=action["payload"])
+        assert applied.status_code == 422
+        assert applied.json()["detail"] == "weekly_hours_over_daily_limit"
+        with app.state.database.sessions() as db:
+            assert db.get(User, uid).max_daily_minutes is None
+
+
 def test_chat_returns_actions_without_writing_db_and_payloads_apply_cleanly(app, clock):
     with TestClient(app) as client:
         tok, uid = _register(client, "actions_readonly@example.com")

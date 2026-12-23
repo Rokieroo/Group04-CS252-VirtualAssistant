@@ -291,3 +291,67 @@ for (const vp of [
     expect(errors).toEqual([]);
   });
 }
+
+// ---- Mina never takes a click meant for a control (#683) ----
+
+/**
+ * The controls whose centre Mina takes the click from and, while she stands still, whether she
+ * covers a control although a clear spot exists at her height.
+ */
+const minaInTheWay = (page: Page) =>
+  page.evaluate(() => {
+    const mina = document.querySelector(".mina-path")!;
+    const her = mina.querySelector(".mina-launcher")!.getBoundingClientRect();
+    const view = document.getElementById("view")!.getBoundingClientRect();
+    const controls = [...document.querySelectorAll<HTMLElement>("#app :is(button, a[href], input, select, textarea, summary, [role=button])")]
+      .filter((el) => !mina.contains(el) && el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && getComputedStyle(el).pointerEvents !== "none")
+      .map((el) => ({ el, box: el.getBoundingClientRect() }));
+    const taken = controls
+      .filter(({ box }) => mina.contains(document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2)))
+      .map(({ el }) => el.getAttribute("aria-label") || el.textContent);
+    const beside = controls.map((c) => c.box).filter((b) => b.width > 1 && b.top < Math.min(her.bottom, view.bottom) && b.bottom > Math.max(her.top, view.top));
+    const clear = (left: number) => beside.every((b) => b.right <= left || b.left >= left + her.width);
+    let clearSpot = false;
+    for (let x = view.left; x + her.width <= view.right; x += 4) clearSpot ||= clear(x);
+    return { taken, coversWithRoomBeside: clearSpot && !clear(her.left) };
+  });
+
+/** Scroll the page to a fraction of its height and give it two frames, as fast as a real click can follow. */
+const scrollView = (page: Page, part: number) =>
+  page.evaluate(async (f) => {
+    const view = document.getElementById("view")!;
+    view.scrollTop = (view.scrollHeight - view.clientHeight) * f;
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  }, part);
+
+for (const [device, viewport] of [["desktop", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]] as const)
+  for (const screen of ["settings", "courses", "program", "schedule", "insights"])
+    test(`Mina leaves every control on #${screen} clickable on a ${device}`, async ({ page }) => {
+      test.slow(); // four page loads
+      await page.setViewportSize(viewport);
+      const open = async (pose: "walking" | "seated", x: number) => {
+        await page.goto("/__empty");
+        await page.evaluate((spot) => localStorage.setItem("pathly.mina.launcher", JSON.stringify(spot)), { pose, x });
+        await page.goto(`/#${screen}`);
+        await expect(page.locator('.mina-launcher[data-ready="true"]')).toBeVisible();
+      };
+      // Standing still, wherever she was left: also right after the page opens, before any scroll.
+      for (const [motion, x] of [["reduce", 5], ["reduce", 50], ["no-preference", 90]] as const) {
+        await page.emulateMedia({ reducedMotion: motion });
+        await open("seated", x);
+        await expect.poll(() => minaInTheWay(page)).toEqual({ taken: [], coversWithRoomBeside: false });
+        for (const part of [0.3, 0.6, 1]) {
+          await scrollView(page, part);
+          expect(await minaInTheWay(page), `seated at ${x}, scrolled ${part}`).toEqual({ taken: [], coversWithRoomBeside: false });
+        }
+      }
+      // Walking, she only yields the control under her, also right after the page moved.
+      await open("walking", 50);
+      for (let step = 0; step <= 20; step++) {
+        await scrollView(page, step / 20);
+        expect((await minaInTheWay(page)).taken, `walking, scrolled ${step / 20}`).toEqual([]);
+      }
+      // She can still be reached herself.
+      await page.locator(".mina-launcher").press("ArrowDown");
+      await expect(page.getByRole("button", { name: "Open chat", exact: true })).toBeVisible();
+    });
