@@ -9,6 +9,11 @@ body:has(.modal:not([hidden]),[role="dialog"][aria-modal="true"]:not([hidden]),d
 .mina-path .mina-launcher{position:absolute;right:auto;top:auto;bottom:var(--mina-lift,0px);z-index:auto;width:clamp(85px,11vw,130px);height:auto;display:block;border:0;border-radius:14px;background:transparent;box-shadow:none}
 .mina-path .mina-launcher[hidden]{display:none}
 @media (max-width:720px){.mina-path{bottom:76px}}
+.acc-reminder{flex:none;padding:14px 36px 0}
+.acc-reminder .alert{align-items:center}
+/* The full-screen chat then fits the page left below the reminder, not the whole window. */
+.acc-reminder + #view .acc-dock{height:100%}
+@media (max-width:720px){.acc-reminder{padding:10px 16px 0}}
 
 /* Floating panel: Mina leans on its top edge, the chat fills the frame. */
 .mina.acc-mina{

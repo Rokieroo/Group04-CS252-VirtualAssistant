@@ -7,6 +7,7 @@ const ACCOUNT_STORAGE_KEYS = [
   "pathly.night.course",
   "pathly.night.studyTime",
   "pathly.night.minaMood",
+  "pathly.mina.reminders",
   "pathly.night.guide.hidden",
   "pathly.night.hiddenCourses",
   "pathly.night.program.kinds",

@@ -3,7 +3,7 @@ import "./plan.css";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { Entry, PlanRequest, Plan, Task } from "../../../api";
 import { errorMessage } from "../../../api/backend";
-import { STUDY_CHANGED } from "../../../features/mina/events";
+import { notifyStudyChange, STUDY_CHANGED } from "../../../features/mina/events";
 import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { href } from "../../router";
@@ -20,6 +20,7 @@ import {
   replan,
   type Activity,
   type ScheduleSnapshot,
+  type TaskWithNode,
   putAvailability,
 } from "./api";
 import { loadPreferences, readStudyTime, type LearningPreferences } from "../account/studyTime";
@@ -37,7 +38,6 @@ const SHORT_SESSION_PX = 28;
 const MIN_SESSION_PX = 10;
 
 type Proposal = { request: PlanRequest; plan: Plan };
-type TaskWithNode = Task & { roadmap_node_id?: string | null };
 
 /** Compute the visible hour bounds [startHour, endHour] (default 7..23, expanding up to 0..24). */
 export function calendarHourBounds(segments: readonly DaySegment[]): { startHour: number; endHour: number } {
@@ -116,7 +116,7 @@ export default function Schedule({ arg }: { arg?: string }) {
   const taskSaved = (task: Task) => {
     tasksChanged();
     snap.setData((d) => d && { ...d, tasks: [...d.tasks.filter((t) => t.id !== task.id), task].sort(taskOrder) });
-    snap.reload();
+    notifyStudyChange();
   };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -142,11 +142,20 @@ export default function Schedule({ arg }: { arg?: string }) {
   };
 
   const data = snap.data;
+  // #schedule/<id> opens that session's check-in or that task (Mina's reminders link here), once.
+  const linked = useRef(arg === "free-time" ? undefined : arg);
+  useEffect(() => {
+    if (!data || !linked.current) return;
+    const id = linked.current;
+    linked.current = undefined;
+    setChecking(data.entries.find((e) => e.id === id) ?? null);
+    const task = data.tasks.find((t) => t.id === id);
+    if (task) setTaskForm((open) => open ?? task);
+    history.replaceState(history.state, "", href("schedule"));
+  }, [data]);
   const taskName = (id: string) => data?.tasks.find((t) => t.id === id)?.title || L("Archived task", "Nhiệm vụ đã lưu trữ");
-  const reloadAll = () => {
-    snap.reload();
-    today.reload();
-  };
+  // Everything that follows the schedule reloads: this page (above) and Mina.
+  const reloadAll = notifyStudyChange;
   async function act(fn: () => Promise<unknown>, message?: string) {
     setBusy(true);
     setError("");
