@@ -859,4 +859,46 @@ describe("A syllabus for a course the learner already has (#694)", () => {
     expect(calls.filter((c) => c === "POST /courses")).toHaveLength(2);
     expect(list.map((c) => c.id)).toEqual(["c1", "c3"]);
   });
+
+  it("removes a leftover temp course when a retried upload matches an existing course", async () => {
+    const calls: string[] = [];
+    const list = [MINE];
+    let parses = 0;
+    const file = new File(["x"], "Syllabus.docx");
+    renderNight(<Upload />, {
+      route: "upload",
+      api: (m, p) => {
+        calls.push(`${m} ${p}`);
+        if (p === "/me") return { ...ME, language: "en" };
+        if (m === "GET" && p === "/courses") return [...list];
+        if (m === "POST" && p === "/courses") {
+          const made = { ...COURSE, id: `c${calls.filter((c) => c === "POST /courses").length + 1}`, title: "Syllabus", code: null as unknown as string };
+          list.push(made);
+          return made;
+        }
+        const id = p.split("/")[2];
+        if (m === "DELETE") {
+          list.splice(list.findIndex((c) => c.id === id), 1);
+          return new Response(null, { status: 204 });
+        }
+        if (p.endsWith("/sources")) return { file_name: "Syllabus.docx", pages: 1 };
+        if (p.endsWith("/syllabus:parse")) {
+          parses += 1;
+          if (parses === 1) return new Response(JSON.stringify({ detail: "boom" }), { status: 500, headers: { "Content-Type": "application/json" } });
+          return { parsed, warnings: [], pages: 1, status: "draft", source_pages: { 1: "x" } };
+        }
+        if (p.endsWith("/roadmaps")) return [];
+      },
+    });
+    fireEvent.click(screen.getAllByRole("radio")[1]);
+    fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [file] } });
+    fireEvent.click(await screen.findByRole("button", { name: "Analyze & build" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    await screen.findByText(/already exists\./);
+
+    expect(calls.filter((c) => c === "POST /courses")).toHaveLength(1);
+    expect(calls).toContain("DELETE /courses/c2");
+    expect(calls).not.toContain("DELETE /courses/c1");
+    expect(list).toEqual([MINE]);
+  });
 });

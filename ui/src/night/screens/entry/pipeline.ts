@@ -212,7 +212,7 @@ export async function runCoursePipeline(
     goals = false,
     level,
     existing,
-    separate = false,
+    separate = Boolean(existing),
     onCourse,
     guard = bindSession(),
   }: {
