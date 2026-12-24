@@ -5,7 +5,7 @@
 import { assessmentWeek } from "../../../api/assessmentWeek";
 import type { CourseWorkspace } from "../../../api/courseWorkspace";
 import type { RoadmapGraphResponse } from "../../../api/graph";
-import type { Roadmap, Syllabus } from "../../../api/types";
+import type { Roadmap, RoadmapNode, Syllabus } from "../../../api/types";
 import type { StatusTone } from "../../ui/kit";
 
 /** Workspace stages as the server sends them; newer servers add minutes and source pages. */
@@ -91,6 +91,34 @@ export function stageTone(status: string | null | undefined, known: unknown, loc
   return tone;
 }
 
+/** Older responses omit resolved_week. An explicit null means unscheduled. */
+const weekOf = (s: { week: number | null; resolved_week?: number | null }) => (s.resolved_week === undefined ? s.week : s.resolved_week);
+
+/**
+ * Where to go from stage `id`. `next` is an open, unfinished stage: one that builds on this one,
+ * else the first along the roadmap, else one left behind; null when there is none to open.
+ * `after` is what "Learn next" lists: the stages that build on this one, else the one that follows.
+ * `unlocked` holds what a stage check just opened: the roadmap on screen may still say locked.
+ */
+export function nextStage(
+  id: string,
+  nodes: RoadmapNode[],
+  graph: RoadmapGraphResponse | null | undefined,
+  unlocked: string[] = [],
+): { next: RoadmapNode | null; after: RoadmapNode[] } {
+  const order = [...nodes].sort((a, b) => (weekOf(a) ?? Infinity) - (weekOf(b) ?? Infinity));
+  const at = order.findIndex((n) => n.id === id);
+  const later = order.slice(at + 1).filter((n) => n.type !== "milestone");
+  const others = [...later, ...order.slice(0, at).filter((n) => n.type !== "milestone")];
+  const childIds = new Set((graph?.edges ?? []).filter((e) => e.kind !== "covers" && e.parent_id === id).map((e) => e.child_id));
+  const children = others.filter((n) => childIds.has(n.id));
+  const known = new Map((graph?.nodes ?? []).map((n) => [n.id, n.known]));
+  const open = (n: RoadmapNode) => unlocked.includes(n.id) || (n.status !== "locked" && !n.gate_locked);
+  const finished = (n: RoadmapNode) => ["done", "known"].includes(stageTone(n.status, known.get(n.id), false));
+  const next = [...children, ...others].find((n) => open(n) && !finished(n)) ?? null;
+  return { next, after: children.length ? children : next && later.includes(next) ? [next] : later.slice(0, 1) };
+}
+
 /** Edges [a, b] that close a loop, or null when the prerequisites are acyclic. */
 export function findCycle(edges: [string, string][]): [string, string][] | null {
   const out = new Map<string, string[]>();
@@ -133,8 +161,7 @@ export function buildModel(
       return {
         id: s.node_id,
         title: s.title,
-        // Older responses omit resolved_week. An explicit null means unscheduled.
-        week: s.resolved_week === undefined ? s.week : s.resolved_week,
+        week: weekOf(s),
         tone: stageTone(s.status, known, s.gate_locked),
         minutes: s.est_minutes ?? r?.est_minutes ?? r?.duration_minutes ?? g?.est_minutes ?? 60,
         origin: s.origin,

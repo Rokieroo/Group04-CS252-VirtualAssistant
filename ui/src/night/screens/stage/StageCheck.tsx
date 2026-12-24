@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { BackendError, errorMessage } from "../../../api/backend";
 import { DEFAULT_PASS_THRESHOLD_PCT } from "../../../api/types";
 import { useApp } from "../../data/AppData";
@@ -13,12 +13,15 @@ import type { SourceRef } from "./SourcePage";
 /** Stage check: questions copied from cited sources, graded on the server (≥ threshold passes). */
 export function StageCheck({
   nodeId,
+  forward,
   onDone,
   onExit,
   onOpenSource,
   onShowSources,
 }: {
   nodeId: string;
+  /** The way on once this check passes: the next stage, or the roadmap. */
+  forward: ReactNode;
   onDone: (r: AssessmentResult) => void;
   onExit: () => void;
   onOpenSource: (s: SourceRef) => void;
@@ -116,7 +119,7 @@ export function StageCheck({
           <h2 style={{ marginTop: 6 }}>{passed ? L.passed : L.failed}</h2>
           <p className="muted">
             {passed
-              ? L.passedSub
+              ? L.passedSub(Boolean(result.unlocked_next_node_ids?.length))
               : L.failedSub(result.threshold_pct ?? data.threshold_pct ?? DEFAULT_PASS_THRESHOLD_PCT)}
           </p>
           {passed && unlocked.length > 0 && (
@@ -183,9 +186,12 @@ export function StageCheck({
           })}
           <div className="row" style={{ marginTop: 16 }}>
             {passed ? (
-              <Button variant="primary" onClick={onExit}>
-                {L.backToPractice}
-              </Button>
+              <>
+                {forward}
+                <Button variant="ghost" onClick={onExit}>
+                  {L.backToPractice}
+                </Button>
+              </>
             ) : (
               <>
                 <Button variant="primary" onClick={again}>

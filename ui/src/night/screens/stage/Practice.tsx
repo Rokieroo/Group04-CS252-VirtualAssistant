@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { errorMessage } from "../../../api/backend";
 import { fetchExercisePointers, fetchExerciseReview, fetchNodeExercises, ratePointer, reviewExercise, type ExerciseItem, type ExercisePointer } from "../../../api/exercises";
 import { decideMaterial, type MaterialFile } from "../../../api/materials";
@@ -100,6 +100,7 @@ export function Practice({
   nodeId,
   milestone,
   locked,
+  forward,
   onResult,
   onOpenSource,
   onCount,
@@ -123,6 +124,8 @@ export function Practice({
   locked: boolean;
   /** Bumped by the stage header's "Test me": opens the stage check straight away. */
   startCheck?: number;
+  /** The way on after a passed stage check. */
+  forward: ReactNode;
   onResult: (r: AssessmentResult) => void;
   onOpenSource: (s: SourceRef) => void;
   onCount?: (n: number) => void;
@@ -153,7 +156,7 @@ export function Practice({
   const history = useAsync(checking ? null : () => fetchAssessmentHistory(nodeId), [nodeId, checking]);
   const { vi } = useApp();
 
-  if (checking) return <StageCheck nodeId={nodeId} onDone={onResult} onExit={() => setChecking(false)} onOpenSource={onOpenSource} onShowSources={onShowSources} />;
+  if (checking) return <StageCheck nodeId={nodeId} forward={forward} onDone={onResult} onExit={() => setChecking(false)} onOpenSource={onOpenSource} onShowSources={onShowSources} />;
 
   const baseItems = ex.data?.exercises ?? [];
   const seenIds = new Set(baseItems.map((it) => it.id));

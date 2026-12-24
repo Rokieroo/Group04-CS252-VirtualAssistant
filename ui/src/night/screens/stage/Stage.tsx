@@ -13,7 +13,7 @@ import { useLivingGraph } from "../../graph/LivingGraph";
 import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Button, Card, Cite, Empty, Skeleton, Tabs, useToast } from "../../ui/kit";
-import { stageTone } from "../roadmap/model";
+import { nextStage, stageTone } from "../roadmap/model";
 import { fetchSyllabus, recordOpen, setStageProgress, type AssessmentResult } from "./api";
 import { useLabels } from "./labels";
 import { MyFiles, countStageFiles } from "./MyFiles";
@@ -116,6 +116,9 @@ function StageView({
   }, []);
   const [override, setOverride] = useState<string | undefined>(() => (preview ? previewStatus(node.id) : undefined));
   const [busy, setBusy] = useState(false);
+  // Marking a stage can open the next one: which one is known once the roadmap is read again.
+  const [refreshing, setRefreshing] = useState(false);
+  const [unlocked, setUnlocked] = useState<string[]>([]);
   const [source, setSource] = useState<SourceRef | null>(null);
   // Every material opened on this stage (a source, an exercise's or a question's page, an Ask
   // citation) is logged with POST …/open; the log never blocks opening it.
@@ -186,7 +189,7 @@ function StageView({
   const byId = useMemo(() => new Map(all.filter((n) => n.type !== "milestone").map((n) => [n.id, n])), [all]);
   const edges = (graph?.edges ?? []).filter((e) => e.kind !== "covers");
   const first = edges.filter((e) => e.child_id === node.id).map((e) => byId.get(e.parent_id)).filter((n): n is RoadmapNode => Boolean(n));
-  const then = edges.filter((e) => e.parent_id === node.id).map((e) => byId.get(e.child_id)).filter((n): n is RoadmapNode => Boolean(n));
+  const { next, after } = nextStage(node.id, all, graph, unlocked);
 
   const exList = exercises.data?.exercises ?? [];
   const practiceN = exCount ?? exercises.data?.total ?? exList.length;
@@ -202,7 +205,8 @@ function StageView({
       if (seq !== writes.current) return void reloadRoadmap();
       setOverride(r.status || next);
       toast(next === "self_marked" ? L.markedToast : L.undoneToast);
-      void reloadRoadmap();
+      setRefreshing(true);
+      void reloadRoadmap().finally(() => setRefreshing(false));
     } catch (e) {
       toast(errorMessage(e, "Could not save your progress."));
     } finally {
@@ -219,7 +223,9 @@ function StageView({
       if (r.passed) {
         setCheckPassed(true);
         setOverride(r.new_status || "verified_passed");
-        toast(L.passedSub);
+        const opened = r.unlocked_next_node_ids ?? [];
+        setUnlocked(opened);
+        toast(L.passedSub(opened.length > 0));
       } else if (r.new_status) setOverride(r.new_status);
     },
     [toast, L],
@@ -235,6 +241,11 @@ function StageView({
     );
   };
 
+  const forward = (
+    <Button variant="primary" href={next ? href("stage", next.id) : href("roadmap")}>
+      {next ? L.nextStage : L.backToRoadmap}
+    </Button>
+  );
   const action =
     status === "verified_passed" ? (
       <span className="chip teal">{L.mastered}</span>
@@ -296,7 +307,10 @@ function StageView({
           </p>
         </div>
         <div className="stack st-actions">
-          <div className="row">{action}</div>
+          <div className="row">
+            {action}
+            {(tone === "done" || tone === "known") && !refreshing && forward}
+          </div>
           {gated && (
             <p id="st-gate" className="faint st-gate">
               {soft ? L.softMark : L.markGate(passPct)}
@@ -326,6 +340,7 @@ function StageView({
                 milestone={node.type === "milestone"}
                 locked={locked}
                 startCheck={checkStart}
+                forward={forward}
                 onResult={onResult}
                 onOpenSource={openSource}
                 onCount={setExCount}
@@ -375,7 +390,7 @@ function StageView({
             <div className="kicker" style={{ marginTop: 12 }}>
               {L.learnNext}
             </div>
-            {then.length ? then.map(relLink) : <span className="faint" style={{ fontSize: 13 }}>{L.nothingYet}</span>}
+            {after.length ? after.map(relLink) : <span className="faint" style={{ fontSize: 13 }}>{L.nothingYet}</span>}
           </Card>
         </aside>
       </div>
