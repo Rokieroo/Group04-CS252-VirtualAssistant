@@ -8,7 +8,7 @@ import NightApp from "../../NightApp";
 import { useMina } from "../../shell/mina";
 import { renderNight } from "../../test/renderNight";
 import { labelsFor, syLabelsFor } from "./labels";
-import { buildModel, COL, examLayout, short, viewBox, weekX, workspaceFromParts, type RoadmapModel } from "./model";
+import { buildModel, COL, examLayout, nextStage, short, viewBox, weekX, workspaceFromParts, type RoadmapModel } from "./model";
 import Roadmap from "./Roadmap";
 import { RoadmapGraph } from "./RoadmapViews";
 import { activeBuilds, cleanDraft, commitSyllabusRoadmap, formatWeekPaths, pruneWarningsAt, sortDraftWeeks } from "./syllabusDraft";
@@ -1882,4 +1882,45 @@ it("offers retry then Build after switching away from a course with a roadmap (#
   fail = false;
   fireEvent.click(error.closest('[role="alert"]')!.querySelector("button")!);
   expect(await screen.findByRole("button", { name: "Build roadmap" })).toBeTruthy();
+});
+
+// ---- the stage to study next (#692) ----
+type PathNode = Parameters<typeof nextStage>[1][number];
+type PathGraph = NonNullable<Parameters<typeof nextStage>[2]>;
+const pathNode = (id: string, week: number | null, status = "available", over: Partial<PathNode> = {}) =>
+  ({ id, title: id, type: "topic", week, resolved_week: week, status, gate_locked: status === "locked", ...over }) as PathNode;
+const pathGraph = (edges: [string, string, string?][], known: string[] = []) =>
+  ({ nodes: known.map((id) => ({ id, title: id, type: "topic", known: "learner" })), edges: edges.map(([parent_id, child_id, kind = "strict"]) => ({ parent_id, child_id, kind })) }) as unknown as PathGraph;
+const nextIds = (r: ReturnType<typeof nextStage>) => [r.next?.id ?? null, r.after.map((n) => n.id)];
+
+it("nextStage follows a prerequisite edge first, then the roadmap order", () => {
+  const path = [pathNode("a", 1), pathNode("b", 2), pathNode("c", 3), pathNode("d", 4)];
+  expect(nextIds(nextStage("a", path, pathGraph([["a", "c"]])))).toEqual(["c", ["c"]]);
+  // Several children: the earliest on the roadmap that is open and unfinished, whatever the edge order.
+  expect(nextStage("a", path, pathGraph([["a", "d"], ["a", "b"], ["a", "c"]])).next?.id).toBe("b");
+  const mixed = [pathNode("a", 1), pathNode("b", 2, "verified_passed"), pathNode("c", 3, "locked"), pathNode("d", 4)];
+  expect(nextStage("a", mixed, pathGraph([["a", "b"], ["a", "c"], ["a", "d"]])).next?.id).toBe("d");
+  // No edge, or no graph: roadmap order, by week rather than by list position, undated last.
+  expect(nextIds(nextStage("a", path, null))).toEqual(["b", ["b"]]);
+  expect(nextStage("a", [pathNode("z", null), pathNode("c", 3), pathNode("a", 1), pathNode("b", 2)], null).next?.id).toBe("b");
+  expect(nextStage("c", [pathNode("z", null), pathNode("c", 3), pathNode("a", 1), pathNode("b", 2)], null).next?.id).toBe("z");
+});
+
+it("nextStage never leads to a locked or finished stage", () => {
+  const done = [pathNode("b", 2, "verified_passed"), pathNode("c", 3, "self_marked"), pathNode("d", 4, "done")];
+  expect(nextStage("a", [pathNode("a", 1), ...done, pathNode("e", 5), pathNode("f", 6)], pathGraph([["a", "b"]], ["e"])).next?.id).toBe("f");
+  // Locked child: an open stage further on, else an open one left behind, else nothing.
+  expect(nextStage("b", [pathNode("a", 1), pathNode("b", 2), pathNode("c", 3, "locked"), pathNode("d", 4)], pathGraph([["b", "c"]])).next?.id).toBe("d");
+  expect(nextStage("b", [pathNode("a", 1, "needs_review"), pathNode("b", 2), pathNode("c", 3, "locked")], pathGraph([["b", "c"]])).next?.id).toBe("a");
+  expect(nextIds(nextStage("a", [pathNode("a", 1), pathNode("b", 2, "locked")], null))).toEqual([null, ["b"]]);
+  expect(nextIds(nextStage("a", [pathNode("a", 1)], null))).toEqual([null, []]);
+  // Just unlocked by the check: open although the roadmap on screen still says locked.
+  expect(nextStage("a", [pathNode("a", 1), pathNode("b", 2, "locked"), pathNode("c", 3)], pathGraph([["a", "b"]]), ["b"]).next?.id).toBe("b");
+});
+
+it("nextStage skips exams, but can start from one", () => {
+  const exam = pathNode("mid", 2, "available", { type: "milestone" });
+  const path = [pathNode("a", 1), pathNode("b", 2, "done"), exam, pathNode("c", 3)];
+  expect(nextIds(nextStage("a", path, pathGraph([["a", "mid", "covers"]])))).toEqual(["c", ["c"]]);
+  expect(nextStage("mid", path, null).next?.id).toBe("c");
 });

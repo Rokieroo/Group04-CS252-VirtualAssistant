@@ -1041,3 +1041,130 @@ it("offers attach for suggested files with exercises, paginates, removes/restore
   fireEvent.click(screen.getByRole("button", { name: "Create practice questions" }));
   expect((await screen.findByTestId("ai-practice-empty")).textContent).toContain("The AI has too many requests");
 });
+
+// ---- what comes after a finished stage (#692) ----
+type StageNode = ReturnType<typeof node>;
+/** Stage n1 on a roadmap of `nodes`; its check passes and opens `unlocked`. */
+function setupPath(nodes: StageNode[], { edges = [] as [string, string][], unlocked = [] as string[], k12 = false, passed = true } = {}) {
+  return setup((_m, p) => {
+    if (p === "/me") return { name: "Minh Anh", account_level: k12 ? "k12" : "university" };
+    if (p === "/courses/c1/roadmaps") return [{ ...ROADMAP, nodes }];
+    if (p === "/roadmaps/r1/graph") return { nodes: nodes.map((n) => ({ id: n.id, title: n.title, type: n.type, week: n.week })), edges: edges.map(([parent_id, child_id]) => ({ parent_id, child_id, kind: "strict" })) };
+    if (p === "/roadmap-nodes/n1/assessment:submit")
+      return { score_pct: passed ? 100 : 0, best_test_score: 100, passed, threshold_pct: 80, new_status: passed ? "verified_passed" : "needs_review", unlocked_next_node_ids: unlocked, recommended_level: "basic", question_results: [], recommended_resources: [] };
+    return undefined;
+  });
+}
+const WORDS = [
+  { lang: "EN", k12: false, go: "Next stage →", home: "Back to roadmap", back: "Back to practice", test: "Test me", submit: "Submit answers", opened: /The next stage is unlocked/, undo: "✓ Studied · undo", mastered: "✓ Mastered" },
+  { lang: "VI", k12: true, go: "Chặng tiếp theo →", home: "Về lộ trình", back: "Về phần luyện tập", test: "Kiểm tra tôi", submit: "Nộp bài", opened: /Chặng sau đã mở/, undo: "✓ Đã học · hoàn tác", mastered: "✓ Đã thành thạo" },
+];
+async function takeStageCheck(w: (typeof WORDS)[number]) {
+  fireEvent.click(await screen.findByRole("button", { name: w.test }));
+  fireEvent.click(await screen.findByRole("radio", { name: /O\(n\)$/ }));
+  fireEvent.click(screen.getByRole("button", { name: w.submit }));
+  return within(await screen.findByTestId("check-result"));
+}
+const LINEAR = [node("n0", "Recursion", 3, "verified_passed"), node("n1", "Merge sort", 4)];
+
+it.each(WORDS)("a passed check leads to the stage it unlocked, even before the roadmap reloads ($lang)", async (w) => {
+  // The mocked roadmap keeps saying n2 is locked: only the check's reply knows it is open now.
+  setupPath([...LINEAR, { ...node("n2", "Dynamic programming", 5, "locked"), gate_locked: true }], { edges: [["n1", "n2"]], unlocked: ["n2"], k12: w.k12 });
+  const card = await takeStageCheck(w);
+  const go = card.getByRole("link", { name: w.go });
+  expect(go.getAttribute("href")).toBe("#stage/n2");
+  expect(go.className).toContain("primary");
+  expect(card.getByText(w.opened)).toBeTruthy();
+  const back = card.getByRole("button", { name: w.back });
+  expect(back.className).not.toContain("primary");
+  fireEvent.click(back);
+  expect(screen.queryByTestId("check-result")).toBeNull();
+});
+
+it.each(WORDS)("a passed check that unlocks nothing leads to the next open stage and claims no unlock ($lang)", async (w) => {
+  setupPath([...LINEAR, node("n2", "Dynamic programming", 5, "locked"), node("n3", "Graphs", 6)], { k12: w.k12 });
+  const card = await takeStageCheck(w);
+  expect(card.getByRole("link", { name: w.go }).getAttribute("href")).toBe("#stage/n3");
+  expect(screen.queryByText(w.opened)).toBeNull();
+});
+
+it.each(WORDS)("passing the last stage leads back to the roadmap ($lang)", async (w) => {
+  setupPath(LINEAR, { edges: [["n0", "n1"]], k12: w.k12 });
+  const card = await takeStageCheck(w);
+  const home = card.getByRole("link", { name: w.home });
+  expect(home.getAttribute("href")).toBe("#roadmap");
+  expect(home.className).toContain("primary");
+  expect(screen.queryByRole("link", { name: w.go })).toBeNull();
+  expect(screen.queryByText(w.opened)).toBeNull();
+});
+
+it.each(WORDS)("a studied or mastered stage offers the next one and keeps its undo or chip ($lang)", async (w) => {
+  const path = (status: string) => [node("n0", "Recursion", 3, "verified_passed"), node("n1", "Merge sort", 4, status), node("n2", "Dynamic programming", 5)];
+  setupPath(path("self_marked"), { k12: w.k12 });
+  const undo = await screen.findByRole("button", { name: w.undo });
+  expect(undo.className).not.toContain("primary");
+  const go = screen.getByRole("link", { name: w.go });
+  expect(go.getAttribute("href")).toBe("#stage/n2");
+  expect(go.className).toContain("primary");
+  cleanup();
+  setupPath(path("verified_passed"), { k12: w.k12 });
+  expect(await screen.findByText(w.mastered)).toBeTruthy();
+  expect(screen.getByRole("link", { name: w.go }).getAttribute("href")).toBe("#stage/n2");
+});
+
+it("offers no next stage before this one is finished or after a failed check", async () => {
+  setupPath([...LINEAR, node("n2", "Dynamic programming", 5)], { passed: false });
+  await screen.findByRole("button", { name: "Test me" });
+  expect(screen.queryByRole("link", { name: "Next stage →" })).toBeNull();
+  const card = await takeStageCheck(WORDS[0]);
+  expect(card.getByRole("button", { name: "Try again" }).className).toContain("primary");
+  expect(screen.queryByRole("link", { name: "Next stage →" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Back to roadmap" })).toBeNull();
+});
+
+it("Learn next names the following stage when no edge says so, locked or not", async () => {
+  setupPath([...LINEAR, node("n2", "Dynamic programming", 5, "locked")]);
+  expect((await screen.findByRole("link", { name: "Dynamic programming" })).getAttribute("href")).toBe("#stage/n2");
+  expect(screen.queryByText("Nothing yet")).toBeNull();
+  cleanup();
+  setupPath(LINEAR);
+  expect(await screen.findByText("Nothing yet")).toBeTruthy();
+});
+
+it("waits for the refreshed roadmap after Mark as studied, so the next stage it opened is the one offered", async () => {
+  let release: () => void = () => undefined;
+  const reloaded = new Promise<void>((r) => (release = r));
+  let marked = false;
+  setup((m, p) => {
+    if (p === "/courses") return [{ id: "c1", title: "Algorithms", code: "CS163", gating_mode: "soft" }];
+    if (m === "PATCH") marked = true;
+    if (p !== "/courses/c1/roadmaps") return undefined;
+    const path = (n1: string, n2: string) => [{ ...ROADMAP, nodes: [node("n1", "Merge sort", 4, n1), node("n2", "Dynamic programming", 5, n2)] }];
+    return marked ? reloaded.then(() => path("self_marked", "available")) : path("available", "locked");
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Mark as studied" }));
+  await screen.findByRole("button", { name: "✓ Studied · undo" });
+  expect(screen.queryByRole("link", { name: "Back to roadmap" })).toBeNull();
+  release();
+  expect((await screen.findByRole("link", { name: "Next stage →" })).getAttribute("href")).toBe("#stage/n2");
+});
+
+it("opens the stages a passed check unlocks in the preview too", async () => {
+  installPreview();
+  const read = async (courseId: string) => (await call<{ nodes: { id: string; status: string; gate_locked: boolean }[] }[]>(`/courses/${courseId}/roadmaps`))[0]?.nodes;
+  const courses = await call<{ id: string }[]>("/courses");
+  const maps = await Promise.all(courses.map(async (c) => ({ id: c.id, nodes: await read(c.id) })));
+  const { id, nodes } = maps.find((m) => m.nodes)!;
+  expect(nodes[1]).toMatchObject({ status: "locked", gate_locked: true });
+  const r = await submitAssessment(nodes[0].id, [
+    { question_id: "pv_q1", selected_index: 1 },
+    { question_id: "pv_q2", selected_index: 0 },
+    { question_id: "pv_q3", answer_text: "regulators" },
+    { question_id: "pv_q4", answer_text: "To serve all end users, staff, sponsors and regulators" },
+  ]);
+  // Week 3 needs week 2 as well, so only week 2 opens.
+  expect(r.unlocked_next_node_ids).toEqual([nodes[1].id]);
+  const after = await read(id);
+  expect(after[1]).toMatchObject({ status: "available", gate_locked: false });
+  expect(after[2]).toMatchObject({ status: "locked", gate_locked: true });
+});

@@ -21,6 +21,21 @@ function setPreviewStatus(nodeId: string, status: string) {
   previewState.write("stage.status", { ...previewState.read<Record<string, string>>("stage.status", {}), [nodeId]: status });
 }
 
+/** Open the recorded stages whose strict prerequisites have all passed now, as the server's gate does. */
+async function unlockAfter(nodeId: string): Promise<string[]> {
+  const { responses } = (await import("../../../demo-data/course.json")).default;
+  const strict = Object.entries(responses as Record<string, unknown>)
+    .filter(([path]) => /^GET \/roadmaps\/[^/]+\/edges$/.test(path))
+    .flatMap(([, edges]) => edges as { parent_id: string; child_id: string; kind: string }[])
+    .filter((e) => e.kind === "strict");
+  const opened = strict
+    .filter((e) => e.parent_id === nodeId && !previewStatus(e.child_id))
+    .map((e) => e.child_id)
+    .filter((child) => strict.every((e) => e.child_id !== child || previewStatus(e.parent_id) === "verified_passed"));
+  opened.forEach((child) => setPreviewStatus(child, "available"));
+  return opened;
+}
+
 /** Files the learner added to a stage in preview (names only; nothing is uploaded). */
 export function previewFiles(nodeId: string): string[] {
   return previewState.read<Record<string, string[]>>("stage.files", {})[nodeId] ?? [];
@@ -158,7 +173,7 @@ previewRoute("GET", re("/assessment/attempts"), ({ match, url }) => {
   return Response.json({ node_id: nodeId, attempts: mine.slice(0, limit) });
 });
 
-previewRoute("POST", re("/assessment:submit"), ({ match, body }) => {
+previewRoute("POST", re("/assessment:submit"), async ({ match, body }) => {
   const answers = ((body as Record<string, unknown> | null)?.answers ?? []) as { question_id: string; selected_index?: number; answer_text?: string }[];
   const results = QUESTIONS.map((q) => ({ question_id: q.id, source_ref: "Practice.txt", source_page: 1, quote: QUOTE, ...grade(q, answers.find((x) => x.question_id === q.id)) }));
   const score = Math.round((results.filter((r) => r.correct).length / QUESTIONS.length) * 100);
@@ -171,7 +186,7 @@ previewRoute("POST", re("/assessment:submit"), ({ match, body }) => {
     passed,
     threshold_pct: DEFAULT_PASS_THRESHOLD_PCT,
     new_status: passed ? "verified_passed" : "needs_review",
-    unlocked_next_node_ids: [],
+    unlocked_next_node_ids: passed ? await unlockAfter(nodeId) : [],
     weak_topics: passed ? [] : ["Problem framing"],
     recommended_level: passed ? "intermediate" : "basic",
     question_results: results,

@@ -120,10 +120,12 @@ async function withStageStatus(res: Response): Promise<Response> {
   const data: unknown = await res.clone().json().catch(() => undefined);
   if (data === undefined) return res;
   const patch = (map: unknown) => {
-    const nodes = (map as { nodes?: { id: string; status?: string; stage_status?: string }[] } | null)?.nodes;
+    const nodes = (map as { nodes?: { id: string; status?: string; stage_status?: string; gate_locked?: boolean }[] } | null)?.nodes;
     nodes?.forEach((n) => {
       // The graph route carries the saved stage status separately, like the server's.
-      if (status[n.id]) n.status = n.stage_status = status[n.id];
+      if (!status[n.id]) return;
+      n.status = n.stage_status = status[n.id];
+      n.gate_locked = false;
     });
   };
   if (Array.isArray(data)) data.forEach(patch);
