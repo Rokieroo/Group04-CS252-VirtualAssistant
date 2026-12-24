@@ -810,3 +810,138 @@ describe("Update existing progress preservation and refused-file cleanup (bugs 1
     expect(calls).toContain("DELETE /courses/c1");
   });
 });
+
+describe("A syllabus for a course the learner already has (#694)", () => {
+  const MINE = { ...COURSE, id: "c1", title: "Discrete Structures I", code: "CS 250" };
+  const parsed = {
+    course: { title: { value: "discrete structures I", source_page: 1 }, code: { value: "CS-250", source_page: 1 } },
+    outcomes: [],
+    weeks: [],
+    assessments: [],
+    textbooks: [],
+  };
+
+  /** Uploads Syllabus.docx: its name says nothing, its text names CS 250. */
+  async function upload(lang: "en" | "vi" = "en") {
+    const calls: string[] = [];
+    const list = [MINE];
+    renderNight(<Upload />, {
+      route: "upload",
+      api: (m, p) => {
+        calls.push(`${m} ${p}`);
+        if (p === "/me") return { ...ME, language: lang };
+        if (m === "GET" && p === "/courses") return [...list];
+        if (m === "POST" && p === "/courses") {
+          const made = { ...COURSE, id: `c${calls.filter((c) => c === "POST /courses").length + 1}`, title: "Syllabus", code: null as unknown as string };
+          list.push(made);
+          return made;
+        }
+        const id = p.split("/")[2];
+        if (m === "DELETE") {
+          list.splice(list.findIndex((c) => c.id === id), 1);
+          return new Response(null, { status: 204 });
+        }
+        if (m === "PATCH") return { ...list.find((c) => c.id === id)!, title: "Discrete Structures I", code: "CS-250" };
+        if (p.endsWith("/sources")) return { file_name: "Syllabus.docx", pages: 1 };
+        if (p.endsWith("/syllabus:parse")) return { parsed, warnings: [], pages: 1, status: "draft", source_pages: { 1: "x" } };
+        if (p.endsWith("/roadmaps")) return [];
+      },
+    });
+    fireEvent.click(screen.getAllByRole("radio")[1]);
+    fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [new File(["x"], "Syllabus.docx")] } });
+    fireEvent.click(await screen.findByRole("button", { name: lang === "vi" ? "Phân tích & tạo lộ trình" : "Analyze & build" }));
+    await screen.findByText(lang === "vi" ? /đã tồn tại\./ : /already exists\./);
+    return { calls, list };
+  }
+
+  it("asks instead of adding a copy, and leaves no extra course behind", async () => {
+    const { calls, list } = await upload();
+    expect(list).toEqual([MINE]);
+    expect(calls).toContain("DELETE /courses/c2");
+    expect(calls).not.toContain("DELETE /courses/c1");
+    expect(calls.some((c) => /^PATCH|\/syllabus$|roadmap:generate$/.test(c))).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Open existing" }));
+    expect(location.hash).toBe("#syllabus/c1");
+  });
+
+  it("updates the course the learner already has", async () => {
+    const { calls, list } = await upload();
+    fireEvent.click(screen.getByRole("button", { name: "Update existing" }));
+    await waitFor(() => expect(location.hash).toBe("#syllabus/c1"));
+    expect(calls).toContain("POST /courses/c1/sources");
+    expect(calls.filter((c) => c === "POST /courses")).toHaveLength(1);
+    expect(list).toEqual([MINE]);
+  });
+
+  it("creates a separate course without asking twice, in Vietnamese too", async () => {
+    const { calls, list } = await upload("vi");
+    fireEvent.click(screen.getByRole("button", { name: "Vẫn tạo môn mới" }));
+    await waitFor(() => expect(location.hash).toBe("#syllabus/c3"));
+    expect(calls.filter((c) => c === "POST /courses")).toHaveLength(2);
+    expect(list.map((c) => c.id)).toEqual(["c1", "c3"]);
+  });
+
+  it("keeps the choice of a separate course while asking which kind the document is (#691)", async () => {
+    const calls: string[] = [];
+    renderNight(<Upload />, {
+      route: "upload",
+      api: (m, p) => {
+        calls.push(`${m} ${p}`);
+        if (p === "/me") return ME;
+        if (m === "GET" && p === "/courses") return [MINE];
+        if (m === "POST" && p === "/courses") return { ...COURSE, id: "c2", title: "Syllabus" };
+        if (p.endsWith("/sources")) return { file_name: "x.docx", pages: 1 };
+        if (p.endsWith("/syllabus:parse")) return { parsed, warnings: [], pages: 1, status: "draft", source_pages: { 1: "x" } };
+        if (p.endsWith("/roadmaps")) return [];
+      },
+    });
+    // The code in the name matches CS 250, and the rest of it says curriculum.
+    fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [new File(["x"], "CS250_khung_chuong_trinh.docx")] } });
+    fireEvent.click(await screen.findByRole("button", { name: "Create new anyway" }));
+    fireEvent.click(await screen.findByRole("button", { name: "One course" }));
+    await waitFor(() => expect(location.hash).toBe("#syllabus/c2"));
+    expect(calls.some((c) => c.startsWith("DELETE"))).toBe(false);
+  });
+
+  it("removes a leftover temp course when a retried upload matches an existing course", async () => {
+    const calls: string[] = [];
+    const list = [MINE];
+    let parses = 0;
+    const file = new File(["x"], "Syllabus.docx");
+    renderNight(<Upload />, {
+      route: "upload",
+      api: (m, p) => {
+        calls.push(`${m} ${p}`);
+        if (p === "/me") return { ...ME, language: "en" };
+        if (m === "GET" && p === "/courses") return [...list];
+        if (m === "POST" && p === "/courses") {
+          const made = { ...COURSE, id: `c${calls.filter((c) => c === "POST /courses").length + 1}`, title: "Syllabus", code: null as unknown as string };
+          list.push(made);
+          return made;
+        }
+        const id = p.split("/")[2];
+        if (m === "DELETE") {
+          list.splice(list.findIndex((c) => c.id === id), 1);
+          return new Response(null, { status: 204 });
+        }
+        if (p.endsWith("/sources")) return { file_name: "Syllabus.docx", pages: 1 };
+        if (p.endsWith("/syllabus:parse")) {
+          parses += 1;
+          if (parses === 1) return new Response(JSON.stringify({ detail: "boom" }), { status: 500, headers: { "Content-Type": "application/json" } });
+          return { parsed, warnings: [], pages: 1, status: "draft", source_pages: { 1: "x" } };
+        }
+        if (p.endsWith("/roadmaps")) return [];
+      },
+    });
+    fireEvent.click(screen.getAllByRole("radio")[1]);
+    fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [file] } });
+    fireEvent.click(await screen.findByRole("button", { name: "Analyze & build" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    await screen.findByText(/already exists\./);
+
+    expect(calls.filter((c) => c === "POST /courses")).toHaveLength(1);
+    expect(calls).toContain("DELETE /courses/c2");
+    expect(calls).not.toContain("DELETE /courses/c1");
+    expect(list).toEqual([MINE]);
+  });
+});
