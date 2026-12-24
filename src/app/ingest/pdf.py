@@ -17,10 +17,13 @@ _COLUMN_GAP = re.compile(r"(?<=\S) {3,}(?=\S)")
 # Broken-font / CMap control and replacement characters (#494, #503).
 GARBLED_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ufffd]")
 GARBLED_MIN = 5
+GARBLED_RATIO = 0.01  # a font without Vietnamese letters breaks far more than 1 in 100
 
 
-def garbled_char_count(text: str) -> int:
-    return len(GARBLED_CHARS.findall(text))
+def is_garbled(text: str) -> bool:
+    """Whether a broken font spoiled the text; a few stray characters in a long one do not."""
+    count = len(GARBLED_CHARS.findall(text))
+    return count >= GARBLED_MIN and count >= GARBLED_RATIO * len(text)
 
 
 class InvalidPdf(InvalidDocument):
@@ -119,7 +122,7 @@ def _read_page(page, layer: str, read) -> tuple[str, bool]:
         for line in layer.replace("\xad", "-").splitlines()
         if line.strip()
     )
-    if garbled_char_count(layer) >= GARBLED_MIN:
+    if is_garbled(layer):
         ocr_text, _ = page_text("", lambda: _pictures(page), read)
         return (ocr_text if len(ocr_text) >= len(layer) // 2 else layer), False
     return page_text(layer, lambda: _pictures(page), read)
