@@ -355,3 +355,56 @@ for (const [device, viewport] of [["desktop", { width: 1440, height: 900 }], ["p
       await page.locator(".mina-launcher").press("ArrowDown");
       await expect(page.getByRole("button", { name: "Open chat", exact: true })).toBeVisible();
     });
+
+test("overview tabs and Knowledge map retain the same programme and pins (#689)", async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto("/?fresh=1");
+  await page.getByRole("radio", { name: "Whole curriculum" }).click();
+  await page.getByTestId("entry-file").setInputFiles({
+    name: "curriculum.txt", mimeType: "text/plain", buffer: Buffer.from("BSc Computer Science\nCS161\nCS162\n"),
+  });
+  await page.getByRole("button", { name: "Analyze & build" }).click();
+  await expect(page.locator(".genesis")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/#program$/);
+  const nodes = backdropNodes(page);
+  await expect(nodes).toHaveCount(19);
+  const original = await nodes.elementHandles();
+  const toggle = page.getByRole("button", { name: /Knowledge map/ });
+  await toggle.click();
+  const dot = page.locator('#backdrop [data-id="c:crs_cs161"] .dot');
+  await expect(dot).toBeVisible();
+  const box = (await dot.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(280, 220, { steps: 10 });
+  await page.mouse.up();
+  await page.keyboard.press("Escape");
+
+  for (const tab of ["courses", "library", "schedule", "insights", "settings", "program"]) {
+    await page.evaluate((id) => { location.hash = id; }, tab);
+    await expect(page.locator("body")).toHaveAttribute("data-screen", tab);
+    await expect(nodes).toHaveCount(19);
+    await toggle.click();
+    await expect(page.locator(".gx-key")).toHaveCount(19);
+    expect(await page.evaluate((els) => els.every((el) => el.isConnected), original)).toBe(true);
+    const pinned = page.locator('.gx-key[data-id="c:crs_cs161"]');
+    await pinned.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Unpin" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+  }
+  await page.evaluate(() => { location.hash = "library"; });
+  await expect(page.locator("body")).toHaveAttribute("data-screen", "library");
+  await toggle.click();
+  await page.locator('.gx-key[data-id="c:crs_cs162"]').focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("dialog").getByRole("button", { name: "Open roadmap" }).click();
+  await expect(page).toHaveURL(/#roadmap$/);
+  await expect(page.locator('#backdrop .hub[data-id="hub:crs_cs162"]')).toHaveCount(1);
+  await toggle.click();
+  await expect(page.locator(".gx-key[data-id='hub:crs_cs162']")).toHaveCount(1);
+  await expect(page.locator("#backdrop .gx.course")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
