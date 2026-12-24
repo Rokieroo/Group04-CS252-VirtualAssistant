@@ -62,26 +62,38 @@ export function checkFile(file: File) {
   if (file.size === 0) throw new BackendError(400, "invalid_file");
 }
 
-const CURRICULUM_NAME = /curricul|program|programme|chuong.?trinh|chương.?trình|ctdt|ctđt|degree|khung/i;
+// Not "programming", nor "chương trình môn Toán": those name one course.
+const CURRICULUM_NAME = /curricul|program(?!m)|programme|chuong.?trinh(?!.?mon)|chương.?trình(?!.?môn)|ctdt|ctđt|degree|khung/i;
+const CURRICULUM_HEADING = /curriculum framework|khung chương trình|chương trình (?:đào tạo|giáo dục phổ thông)/i;
 const CURRICULUM_WORDS = /curriculum|programme|program of study|study plan|chương trình|khung chương trình|tín chỉ|semester \d|học kỳ \d/i;
 
-/** True when a text reads like a degree plan: many different course codes and plan words. */
-export function looksLikeCurriculum(text: string) {
-  const codes = new Set((text.match(/\b[A-Z]{2,5}\s?\d{3,5}[A-Z]?\b/g) ?? []).map((c) => c.replace(/\s/g, "")));
-  return codes.size >= 6 && CURRICULUM_WORDS.test(text);
+/** How many different values the first group of `re` takes in the text. */
+const distinct = (text: string, re: RegExp) => new Set(Array.from(text.matchAll(re), (m) => m[1].toLowerCase().replace(/\s+/g, ""))).size;
+
+/** What the plan of one course has: a schedule by week or unit, or a split of its grade. */
+const looksLikeOneCourse = (text: string) =>
+  distinct(text, /^\s*(?:week|tuần)\s*(\d{1,2})(?!\d)/gim) >= 2 ||
+  distinct(text, /^[^\p{L}\d\n]*((?:chương|chapter|chủ đề|chuyên đề|module|bài|buổi|lecture|session|class|unit)\s+(?:\d{1,2}|[ivx]+))\s*[.:)\-–]/gimu) >= 2 ||
+  distinct(text, /(midterm|final|quiz|homework|assignment|project|giữa kỳ|cuối kỳ|bài tập|đồ án|chuyên cần)[^\n%]{0,40}\d\s*%/gi) >= 2;
+
+/**
+ * "Detect for me", from the text and then the file name. Null when they disagree or say too
+ * little: the learner is asked. Many course codes alone may be one course's prerequisites (#691).
+ */
+export function detectTextKind(source: string, name = ""): Exclude<Kind, "auto"> | null {
+  const text = source.normalize("NFC"); // some files store accents apart from their letters
+  const codes = CURRICULUM_WORDS.test(text) ? distinct(text, /\b([A-Z]{2,5}\s?\d{3,5}[A-Z]?)\b/g) : 0;
+  if (codes >= 20) return "curriculum"; // no one course names so many, whatever else the handbook has
+  if (looksLikeOneCourse(text)) return "subject";
+  if (codes >= 6) return "curriculum";
+  return CURRICULUM_NAME.test(name.normalize("NFC")) || CURRICULUM_HEADING.test(text) ? null : "subject";
 }
 
-/** "Detect for me": the file name first, then (for a readable file) its text. */
-export async function detectKind(file: File, chosen: Kind): Promise<Exclude<Kind, "auto">> {
+export async function detectKind(file: File, chosen: Kind): Promise<Exclude<Kind, "auto"> | null> {
   if (chosen !== "auto") return chosen;
-  if (CURRICULUM_NAME.test(file.name)) return "curriculum";
-  try {
-    const pages = await readPages(file);
-    return looksLikeCurriculum(pages.join("\n")) ? "curriculum" : "subject";
-  } catch {
-    // Unreadable here (scanned, unusual DOCX…): the server reads it as a syllabus and says why.
-    return "subject";
-  }
+  // Unreadable here (scanned, unusual DOCX…): only the name is left, and the server says what is wrong.
+  const pages = await readPages(file).catch((): string[] => []);
+  return detectTextKind(pages.join("\n"), file.name);
 }
 
 /**
@@ -134,8 +146,9 @@ export function isDefinitiveRefusal(e: unknown): boolean {
 }
 
 export type CourseOutcome =
-  | { status: "built"; course: Course; draft: SyllabusDraft; roadmap: RoadmapDraft; pages: number; progressKept?: boolean }
-  | { status: "review"; course: Course; draft: SyllabusDraft; warnings: Warning[] };
+  /** `unread`: pages with no readable text, such as scans in an otherwise typed PDF. */
+  | { status: "built"; course: Course; draft: SyllabusDraft; roadmap: RoadmapDraft; pages: number; unread: number; progressKept?: boolean }
+  | { status: "review"; course: Course; draft: SyllabusDraft; unread: number; warnings: Warning[] };
 
 export { draftKey } from "./drafts";
 
@@ -238,6 +251,8 @@ export async function runCoursePipeline(
   onCourse?.(course);
   let draft: SyllabusDraft;
   let pages = 1;
+  let unread = 0;
+  let scanned = false;
   try {
     let storedAs: string | undefined;
     if (typeof input !== "string") {
@@ -245,8 +260,9 @@ export async function runCoursePipeline(
       body.append("file", input);
       body.append("kind", "syllabus");
       guard.check();
-      const up = await postSource<{ file_name: string; pages: number; warning?: string | null }>(course.id, body);
-      if (up.warning === "scanned_pdf") throw new BackendError(422, "scanned_pdf");
+      const up = await postSource<{ file_name: string; pages: number; warning?: string | null; unreadable_pages?: number[] }>(course.id, body);
+      scanned = up.warning === "scanned_pdf";
+      unread = up.unreadable_pages?.length ?? 0;
       storedAs = up.file_name;
       pages = up.pages;
     }
@@ -256,7 +272,9 @@ export async function runCoursePipeline(
     guard.check();
     draft = await liveCoreService.upload(input, { courseId: course.id, goals, storedAs });
     step(1, `${draft.weeks.length} weeks · ${draft.outcomes.length} outcomes · ${draft.assessments.length} assessments`);
-  } catch (e) {
+  } catch (error) {
+    // The few typed pages of a scan may hold the syllabus, so it fails only once they do not.
+    const e = scanned && error instanceof BackendError && error.code === "not_a_syllabus" ? new BackendError(422, "scanned_pdf") : error;
     if (createdHere && isDefinitiveRefusal(e) && guard.ok()) {
       await call(`/courses/${encodeURIComponent(course.id)}?confirm=true`, { method: "DELETE" }).catch(() => {});
     }
@@ -283,7 +301,7 @@ export async function runCoursePipeline(
     guard.check();
     // Falls back to memory when storage is full, so the syllabus page still finds the draft.
     keepDraft(course.id, draft);
-    return { status: "review", course, draft, warnings: blocking };
+    return { status: "review", course, draft, unread, warnings: blocking };
   }
   guard.check();
   const saved = await liveCoreService.confirm(draft);
@@ -302,7 +320,7 @@ export async function runCoursePipeline(
       const topics = roadmap.nodes.filter((n) => n.type === "topic").length;
       step(3, `${topics} stage${topics === 1 ? "" : "s"}`);
       step(4, `${roadmap.edges.length} link${roadmap.edges.length === 1 ? "" : "s"}`);
-      return { status: "built", course, draft: saved, roadmap, pages, progressKept: true };
+      return { status: "built", course, draft: saved, roadmap, pages, unread, progressKept: true };
     }
   }
   guard.check();
@@ -318,7 +336,7 @@ export async function runCoursePipeline(
     roadmap = await liveCoreService.save(generated);
   }
   step(4, `${roadmap.edges.length} link${roadmap.edges.length === 1 ? "" : "s"}`);
-  return { status: "built", course, draft: saved, roadmap, pages };
+  return { status: "built", course, draft: saved, roadmap, pages, unread };
 }
 
 export interface CurriculumOutcome {

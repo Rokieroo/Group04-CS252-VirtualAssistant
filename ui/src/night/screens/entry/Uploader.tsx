@@ -17,10 +17,10 @@ import {
   checkFile,
   describeProblem,
   detectKind,
+  detectTextKind,
   detectLevelMismatch,
   findDuplicateCourse,
   isDefinitiveRefusal,
-  looksLikeCurriculum,
   runCoursePipeline,
   runCurriculumPipeline,
   sameInput,
@@ -66,6 +66,8 @@ export function entryLabels(vi: boolean) {
     stepsCurriculum: vi
       ? ["Đọc từng trang", "Tìm các môn học", "Nối điều kiện tiên quyết giữa các môn"]
       : ["Read the pages", "Find the courses", "Link course prerequisites"],
+    askKind: vi ? "Tài liệu này là đề cương một môn hay cả chương trình học?" : "Is this one course or a whole curriculum?",
+    askKindWhy: vi ? "Pathly không chắc nên chưa tạo gì cả." : "We could not tell, so nothing has been created yet.",
     review: vi ? "Đề cương cần bạn kiểm tra trước khi dựng bản đồ." : "Check the syllabus before we build the map.",
     progressKept: vi ? "Đã cập nhật đề cương — tiến độ học của bạn vẫn được giữ nguyên." : "Syllabus updated — your earned progress was kept.",
     programReady: vi ? "Lộ trình của bạn đã sẵn sàng" : "Your roadmap is ready",
@@ -90,10 +92,15 @@ export function entryLabels(vi: boolean) {
   };
 }
 
+const unreadNote = (vi: boolean, n: number) =>
+  vi ? `Không đọc được ${n} trang. Hãy kiểm tra xem đề cương có thiếu nội dung không.` : `${n} page${n === 1 ? "" : "s"} could not be read. Check that nothing is missing from the syllabus.`;
+
 type Run =
   | { phase: "idle" }
   | { phase: "running"; kind: "subject" | "curriculum"; name: string; step: number; notes: Record<number, string> }
   | { phase: "genesis" }
+  /** "Detect for me" could not tell: the learner picks, and the same input runs on. */
+  | { phase: "ask"; name: string; pick: (kind: "subject" | "curriculum") => void }
   /** `retry` resumes this run (the same input, or the same finished course); a new file starts over. */
   | { phase: "error"; problem: Problem; retry?: () => void };
 
@@ -288,14 +295,16 @@ export function useLaunch() {
       const guard = bindSession(() => sessionAt() === started);
       setRun({ phase: "running", kind, name, step: 0, notes: {} });
       try {
-        if (goals) kind = "subject";
-        else if (file) {
-          // Refuse a file the pipeline would refuse before reading it to detect its kind.
-          checkFile(file);
-          kind = await detectKind(file, chosen);
-        }
-        else if (chosen === "auto" && looksLikeCurriculum(input as string)) kind = "curriculum";
+        // Refuse a file the pipeline would refuse before reading it to detect its kind.
+        if (file) checkFile(file);
+        const found = file ? await detectKind(file, chosen) : chosen === "auto" ? detectTextKind(input as string) : chosen;
         if (!alive.current) return;
+        if (!found) {
+          guard.check();
+          setRun({ phase: "ask", name, pick: (picked) => void launch(input, picked, { existing: reuse }) });
+          return;
+        }
+        kind = found;
         setRun({ phase: "running", kind, name, step: 0, notes: {} });
         const step: StepFn = (i, note) => {
           if (!alive.current) return;
@@ -319,8 +328,9 @@ export function useLaunch() {
           void app.reloadCourses();
           return;
         }
+        const unread = out.unread ? [unreadNote(vi, out.unread)] : []; // one toast shows at a time
         if (out.status === "review") {
-          toast(L.review);
+          toast([L.review, ...unread].join(" "));
           await app.reloadCourses();
           // The session may have ended, or the learner left this screen, while the list
           // reloaded: keep the refreshed list, but do not replace where they are now.
@@ -330,7 +340,8 @@ export function useLaunch() {
           navigate("syllabus", out.course.id);
           return;
         }
-        if (out.progressKept) toast(L.progressKept);
+        const notes = [...(out.progressKept ? [L.progressKept] : []), ...unread];
+        if (notes.length) toast(notes.join(" "));
         playCourse(out, name);
       } catch (e) {
         if (e instanceof SessionChanged || !guard.ok()) {
@@ -576,6 +587,27 @@ export function Uploader({ variant, onGoalMode }: { variant: "start" | "page"; o
               {run.problem.detail}
             </>
           )}
+        </Alert>
+      </div>
+    ) : run.phase === "ask" ? (
+      <div className={big ? "en-error-start" : undefined}>
+        <Alert
+          action={
+            <div className="row" style={{ gap: 6 }}>
+              {L.kinds.map(
+                ([value, label]) =>
+                  value !== "auto" && (
+                    <Button key={value} sm onClick={() => run.pick(value)}>
+                      {label}
+                    </Button>
+                  ),
+              )}
+            </div>
+          }
+        >
+          <b>{L.askKind}</b>
+          <br />
+          {run.name} · {L.askKindWhy}
         </Alert>
       </div>
     ) : null;
