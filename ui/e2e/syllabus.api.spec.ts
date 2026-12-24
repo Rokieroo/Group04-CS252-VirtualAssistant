@@ -129,3 +129,35 @@ test("a slow, failed parse is sent once and retried into the same course", async
   expect(parses).toBe(2);
   expect(await api<unknown[]>("/courses")).toHaveLength(1);
 });
+
+test("a syllabus for a course the learner already has asks before adding a copy (#694)", async ({ page }) => {
+  const { api } = await newLearner(page);
+  // The file's name says nothing about the course; only its text does.
+  const again = () => uploadSyllabus(page, textFile("Syllabus.txt", syllabusText(FRAMING)));
+  const courses = () => api<{ id: string }[]>("/courses");
+  const opened = async () => {
+    await expect(page).toHaveURL(/#roadmap/, { timeout: 30_000 });
+    await expect(page.locator("#rmGraph [role=button]").first()).toBeVisible({ timeout: 15_000 });
+  };
+  await again();
+  await opened();
+  const [first] = await courses();
+  const roadmaps = await api<{ id: string }[]>(`/courses/${first.id}/roadmaps`);
+
+  await again();
+  const notice = page.getByRole("status").filter({ hasText: "already exists." });
+  await expect(notice).toBeVisible({ timeout: 30_000 });
+  expect((await courses()).map((c) => c.id)).toEqual([first.id]);
+  await expectNoSideScroll(page);
+  await expectNoAxeViolations(page);
+
+  await notice.getByRole("button", { name: "Update existing" }).click();
+  await opened();
+  expect((await courses()).map((c) => c.id)).toEqual([first.id]);
+  expect((await api<{ id: string }[]>(`/courses/${first.id}/roadmaps`)).map((r) => r.id)).toEqual(roadmaps.map((r) => r.id));
+
+  await again();
+  await notice.getByRole("button", { name: "Create new anyway" }).click();
+  await opened();
+  expect(await courses()).toHaveLength(2);
+});

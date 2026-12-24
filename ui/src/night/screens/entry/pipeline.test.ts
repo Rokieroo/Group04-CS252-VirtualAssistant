@@ -13,6 +13,7 @@ import {
   describeProblem,
   detectKind,
   detectLevelMismatch,
+  findSameCourse,
   looksLikeCurriculum,
   runCoursePipeline,
   runCurriculumPipeline,
@@ -526,4 +527,15 @@ describe("syncing parsed course title and code (bug 7)", () => {
     expect(out.status).toBe("built");
     expect(patches).toEqual([{ title: "Operating Systems", code: "CS333" }]);
   });
+});
+
+it.each([
+  [{ code: "CS-250", title: "Discrete Maths" }, true],
+  [{ code: "cs250" }, true],
+  [{ title: " discrete structures i " }, true],
+  [{ code: "CS 251", title: "Discrete Structures II" }, false],
+  [{ code: "", title: "" }, false],
+])("matches a course by its code or its title: %o -> %s (#694)", (header, same) => {
+  const courses = [{ id: "c0", title: "", code: null }, { id: "c1", title: "Discrete Structures I", code: "CS 250" }] as Course[];
+  expect(findSameCourse(courses, header)?.id).toBe(same ? "c1" : undefined);
 });
