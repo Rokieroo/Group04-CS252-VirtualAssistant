@@ -94,6 +94,8 @@ type Run =
   | { phase: "idle" }
   | { phase: "running"; kind: "subject" | "curriculum"; name: string; step: number; notes: Record<number, string> }
   | { phase: "genesis" }
+  /** The document is for a course the learner already has: `again` runs it the way they choose. */
+  | { phase: "duplicate"; course: Course; again: (choice: { existing: Course } | { separate: true }) => void }
   /** `retry` resumes this run (the same input, or the same finished course); a new file starts over. */
   | { phase: "error"; problem: Problem; retry?: () => void };
 
@@ -275,7 +277,7 @@ export function useLaunch() {
     async function launch(
       input: File | string,
       chosen: Kind,
-      { goals = false, existing: reuse = null }: { goals?: boolean; existing?: Course | null } = {},
+      { goals = false, existing: reuse = null, separate = Boolean(reuse) }: { goals?: boolean; existing?: Course | null; separate?: boolean } = {},
     ): Promise<void> {
       const file = typeof input === "string" ? undefined : input;
       const name = file?.name ?? (goals ? (vi ? "Mục tiêu của bạn" : "Your goal") : vi ? "Nội dung đã dán" : "Pasted text");
@@ -312,9 +314,15 @@ export function useLaunch() {
         const left = orphan.current;
         const existing = reuse ?? (left && left.goals === goals && (await sameInput(left.input, input)) ? left.course : null);
         if (!alive.current) return;
-        const out = await runCoursePipeline(input, { goals, level, existing, guard, onCourse: (c) => (created = c) }, step);
+        const out = await runCoursePipeline(input, { goals, level, existing, separate, guard, onCourse: (c) => (created = c) }, step);
         orphan.current = null;
         if (!guard.ok()) return;
+        if (out.status === "duplicate") {
+          void app.reloadCourses();
+          if (alive.current) setRun({ phase: "duplicate", course: out.course, again: (choice) => void launch(input, chosen, { goals, ...choice }) });
+          else toast(L.duplicateTitle(out.course.title)); // left the page: say why no course was added
+          return;
+        }
         if (!alive.current) {
           void app.reloadCourses();
           return;
@@ -345,7 +353,7 @@ export function useLaunch() {
           // The course was created before the failure: keep it for a retry of this same
           // input, and list it.
           if (!reuse) orphan.current = { course: created, input, goals };
-          retry = () => void launch(input, chosen, { goals, existing: reuse });
+          retry = () => void launch(input, chosen, { goals, existing: reuse, separate });
           void app.reloadCourses();
         } else if (refused) {
           orphan.current = null;
@@ -353,7 +361,7 @@ export function useLaunch() {
         if (alive.current) setRun({ phase: "error", problem: describeProblem(e, { vi, file, curriculum: kind === "curriculum" }), retry });
       }
     },
-    [app, vi, toast, L.review, L.progressKept, playCourse, playCurriculum, sessionAt],
+    [app, vi, toast, L, playCourse, playCurriculum, sessionAt],
   );
 
   /** The self-study gate's result (#330): the seeded programme, played like a curriculum. */
@@ -447,24 +455,33 @@ export function Uploader({ variant, onGoalMode }: { variant: "start" | "page"; o
   const pasteMismatch = text.trim() ? detectLevelMismatch(level, text) : null;
 
   const seg = <Seg label={L.kindLabel} options={L.kinds} value={kind} onChange={setKind} />;
+  const duplicateAlert = (dup: Course, onUpdate: () => void, onCreate?: () => void) => {
+    const actions = (
+      <div className="row" style={onCreate ? { gap: 6, marginTop: 10 } : { gap: 6, flexWrap: "nowrap" }}>
+        <Button sm variant="primary" onClick={onUpdate}>
+          {L.updateExisting}
+        </Button>
+        <Button sm onClick={() => navigate("syllabus", dup.id)}>
+          {L.openExisting}
+        </Button>
+        {onCreate && (
+          <Button sm variant="ghost" onClick={onCreate}>
+            {L.analyzeAnyway}
+          </Button>
+        )}
+      </div>
+    );
+    return (
+      // Three buttons beside the text would squeeze it on a phone: they go below it.
+      <Alert action={onCreate ? undefined : actions}>
+        <b>{L.duplicateTitle(dup.title)}</b> {L.duplicateBody}
+        {onCreate && actions}
+      </Alert>
+    );
+  };
   const stagedWarnings = (dup: Course | null, mm: "k12_uploaded_uni" | "uni_uploaded_k12" | null, onUpdate: () => void) => (
     <>
-      {dup && (
-        <Alert
-          action={
-            <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
-              <Button sm variant="primary" onClick={onUpdate}>
-                {L.updateExisting}
-              </Button>
-              <Button sm onClick={() => navigate("syllabus", dup.id)}>
-                {L.openExisting}
-              </Button>
-            </div>
-          }
-        >
-          <b>{L.duplicateTitle(dup.title)}</b> {L.duplicateBody}
-        </Alert>
-      )}
+      {dup && duplicateAlert(dup, onUpdate)}
       {mm && <Alert>{mm === "k12_uploaded_uni" ? L.mismatchK12 : L.mismatchUni}</Alert>}
     </>
   );
@@ -498,7 +515,7 @@ export function Uploader({ variant, onGoalMode }: { variant: "start" | "page"; o
                   onClick={() => {
                     const f = staged;
                     setStaged(null);
-                    void launch(f, kind);
+                    void launch(f, kind, { separate: Boolean(duplicate) });
                   }}
                 >
                   {duplicate ? L.analyzeAnyway : L.analyze}
@@ -547,8 +564,12 @@ export function Uploader({ variant, onGoalMode }: { variant: "start" | "page"; o
           })}
       </div>
     );
-  const error =
-    run.phase === "error" ? (
+  const outcome =
+    run.phase === "duplicate" ? (
+      <div className={big ? "en-error-start" : undefined}>
+        {duplicateAlert(run.course, () => run.again({ existing: run.course }), () => run.again({ separate: true }))}
+      </div>
+    ) : run.phase === "error" ? (
       <div className={big ? "en-error-start" : undefined}>
         <Alert
           tone="red"
@@ -603,13 +624,13 @@ export function Uploader({ variant, onGoalMode }: { variant: "start" | "page"; o
   if (big)
     return goalOpen && run.phase !== "running" ? (
       <>
-        {error}
+        {outcome}
         {gate}
       </>
     ) : (
       <>
         {drop}
-        {error}
+        {outcome}
         <div className="row" style={{ justifyContent: "center", marginTop: 18 }}>
           <span className="faint" style={{ fontSize: 12.5 }}>
             {L.itIs}
@@ -623,7 +644,7 @@ export function Uploader({ variant, onGoalMode }: { variant: "start" | "page"; o
   if (goalOpen && run.phase !== "running")
     return (
       <div className="stack">
-        {error}
+        {outcome}
         {gate}
       </div>
     );
@@ -634,7 +655,7 @@ export function Uploader({ variant, onGoalMode }: { variant: "start" | "page"; o
         {seg}
       </div>
       {drop}
-      {error}
+      {outcome}
       <details>
         <summary className="muted" style={{ cursor: "pointer" }}>
           {L.paste}
@@ -646,7 +667,7 @@ export function Uploader({ variant, onGoalMode }: { variant: "start" | "page"; o
             void launch(text, kind, { existing: pasteDuplicate });
           })}
           <div>
-            <Button sm onClick={() => text.trim() && !busy && void launch(text, kind)} disabled={!text.trim() || busy}>
+            <Button sm onClick={() => text.trim() && !busy && void launch(text, kind, { separate: Boolean(pasteDuplicate) })} disabled={!text.trim() || busy}>
               {pasteDuplicate ? L.analyzeAnyway : L.pasteGo}
             </Button>
           </div>

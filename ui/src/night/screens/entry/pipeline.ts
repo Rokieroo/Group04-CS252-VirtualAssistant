@@ -98,20 +98,20 @@ export function courseNaming(input: File | string): { title: string; code: strin
   return { title: base.length > 120 ? base.slice(0, 118) + "…" : base, code };
 }
 
-/** Finds an existing course with the same derived code or title before creating a duplicate (#443). */
-export function findDuplicateCourse(courses: Course[] | null | undefined, input: File | string): Course | null {
-  if (!courses?.length) return null;
-  const { title, code } = courseNaming(input);
-  const normTitle = title.trim().toLocaleLowerCase();
-  const normCode = code?.replace(/\s+/g, "").toUpperCase() ?? null;
-  return (
-    courses.find((c) => {
-      const cCode = c.code?.replace(/\s+/g, "").toUpperCase();
-      if (normCode && cCode && normCode === cCode) return true;
-      return Boolean(normTitle && c.title.trim().toLocaleLowerCase() === normTitle);
-    }) ?? null
-  );
+// "CS 250", "CS-250" and "cs250" are one code (same rule as _code_key in preview_validate.py).
+const codeKey = (code: unknown) => String(code ?? "").replace(/[\s\-–—_.]/g, "").toLowerCase();
+const titleKey = (title: unknown) => String(title ?? "").normalize("NFC").trim().toLowerCase();
+
+/** The learner's course with this code or title, if any. */
+export function findSameCourse(courses: Course[] | null | undefined, { title, code }: { title?: unknown; code?: unknown }): Course | null {
+  const t = titleKey(title);
+  const k = codeKey(code);
+  return courses?.find((c) => (k && codeKey(c.code) === k) || (t && titleKey(c.title) === t)) ?? null;
 }
+
+/** Finds an existing course by the file's name, before the file is read (#443). */
+export const findDuplicateCourse = (courses: Course[] | null | undefined, input: File | string) =>
+  findSameCourse(courses, courseNaming(input));
 
 const K12_CUE = /\b(thpt|gdtx|lớp\s*(?:10|11|12)|lop\s*(?:10|11|12)|toán\s*(?:10|11|12)|toan\s*(?:10|11|12)|vật\s*l[ýí]\s*(?:10|11|12)|hóa\s*học\s*(?:10|11|12)|ngữ\s*văn\s*(?:10|11|12)|tiếng\s*anh\s*(?:10|11|12)|trung\s*học\s*phổ\s*thông)\b/i;
 const UNI_CUE = /\b(university|đại\s*học|dai\s*hoc|tín\s*chỉ|credits?|clo\s*\d|[A-Z]{2,5}\s?\d{3,5}[A-Z]?)\b/i;
@@ -135,7 +135,9 @@ export function isDefinitiveRefusal(e: unknown): boolean {
 
 export type CourseOutcome =
   | { status: "built"; course: Course; draft: SyllabusDraft; roadmap: RoadmapDraft; pages: number; progressKept?: boolean }
-  | { status: "review"; course: Course; draft: SyllabusDraft; warnings: Warning[] };
+  | { status: "review"; course: Course; draft: SyllabusDraft; warnings: Warning[] }
+  /** The document is for `course`, which the learner already has: nothing was kept (#694). */
+  | { status: "duplicate"; course: Course };
 
 export { draftKey } from "./drafts";
 
@@ -210,6 +212,7 @@ export async function runCoursePipeline(
     goals = false,
     level,
     existing,
+    separate = Boolean(existing),
     onCourse,
     guard = bindSession(),
   }: {
@@ -219,6 +222,8 @@ export async function runCoursePipeline(
     guard?: SessionGuard;
     /** A course an earlier failed run created for this same input: reuse it. */
     existing?: Course | null;
+    /** The learner chose where this input goes: do not ask about a course they already have. */
+    separate?: boolean;
     /** Called once the course exists, so a later failure can tell what was left behind. */
     onCourse?: (course: Course) => void;
   },
@@ -236,6 +241,7 @@ export async function runCoursePipeline(
       body: JSON.stringify({ title, ...(code ? { code } : {}), level }),
     }));
   onCourse?.(course);
+  const discard = () => call(`/courses/${encodeURIComponent(course.id)}?confirm=true`, { method: "DELETE" }).catch(() => {});
   let draft: SyllabusDraft;
   let pages = 1;
   try {
@@ -257,17 +263,28 @@ export async function runCoursePipeline(
     draft = await liveCoreService.upload(input, { courseId: course.id, goals, storedAs });
     step(1, `${draft.weeks.length} weeks · ${draft.outcomes.length} outcomes · ${draft.assessments.length} assessments`);
   } catch (e) {
-    if (createdHere && isDefinitiveRefusal(e) && guard.ok()) {
-      await call(`/courses/${encodeURIComponent(course.id)}?confirm=true`, { method: "DELETE" }).catch(() => {});
-    }
+    if (createdHere && isDefinitiveRefusal(e) && guard.ok()) await discard();
     throw e;
+  }
+
+  const header = { title: draft.course?.title?.value, code: draft.course?.code?.value };
+  if (!separate && (header.title || header.code)) {
+    // The file's name may say nothing ("Syllabus.docx"): compare what is written inside it (#694).
+    guard.check();
+    const mine = await call<Course[]>("/courses").catch(() => []); // best effort: the build goes on
+    const same = findSameCourse(mine?.filter((c) => c.id !== course.id), header);
+    if (same) {
+      guard.check();
+      await discard();
+      return { status: "duplicate", course: same };
+    }
   }
 
   // Also on a retry or an update: a course still named after its file takes the subject's name.
   if (course.title === title) {
     try {
       guard.check();
-      const renamed = await renameCourse(course, { title: draft.course?.title?.value, code: draft.course?.code?.value });
+      const renamed = await renameCourse(course, header);
       if (renamed) {
         course = renamed;
         onCourse?.(course);
