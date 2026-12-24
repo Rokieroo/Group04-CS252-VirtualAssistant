@@ -43,9 +43,9 @@ _OBJECTIVES_HEADING = re.compile(
     re.IGNORECASE | re.MULTILINE,
 )
 _WEEK_HEADING = re.compile(r"^\s*(?:week|tuần)\s*(\d{1,2})\b", re.IGNORECASE | re.MULTILINE)
-# "Midterm exam: 30 points", "Giữa kỳ | 3 điểm".
+# "Midterm exam: 30 points", "Giữa kỳ | 3 điểm", "Lab 1: 2 điểm".
 _POINT_ROW = re.compile(
-    rf"^\s*{LEADING_BULLET}([^\d:|(]{{2,60}}?)\s*[:|(\-–]?\s*(\d{{1,3}}(?:[.,]\d+)?)"
+    rf"^\s*{LEADING_BULLET}([^:|(]{{2,60}}?)\s*[:|(\-–]?\s*(?<![\d.,])(\d{{1,3}}(?:[.,]\d+)?)"
     r"\s*(?:points?|pts|điểm)\b",
     re.IGNORECASE,
 )
@@ -83,16 +83,22 @@ def titled_syllabus(pages: Sequence[str]) -> bool:
 
 
 def point_rows(pages: Sequence[str]) -> list[tuple[int, str, float]]:
-    """(page, title, points) of each assessment graded in points instead of percent."""
-    return [(number, row[1].strip(), float(row[2].replace(",", ".")))
+    """(page, title, points) of each assessment graded in points instead of percent.
+
+    [] when only numbers tell the titles apart: "Bài tập 1 (3 điểm)", "Bài tập 2 (7 điểm)"
+    are the questions of one problem sheet, not a grading scheme.
+    """
+    rows = [(number, row[1].strip(), float(row[2].replace(",", ".")))
             for number, page in enumerate(pages, start=1) for line in page.splitlines()
             if (row := _POINT_ROW.match(line)) and ASSESSMENT_HINT.search(row[1])]
+    kinds = {re.sub(r"[\d\s]+", " ", title).strip().casefold() for _, title, _ in rows}
+    return rows if len(kinds) >= 2 else []
 
 
 def point_scale(rows: Sequence[tuple[int, str, float]]) -> int | None:
     """What turns the points of a whole grading scheme (they add up to 10 or 100) into percent."""
     total = round(sum(points for _, _, points in rows), 6)
-    return {10: 10, 100: 1}.get(total) if len(rows) >= 2 else None
+    return {10: 10, 100: 1}.get(total)
 
 
 def dated_rows(pages: Sequence[str]) -> list[tuple[date, str, int]]:
@@ -138,7 +144,7 @@ def is_one_lecture(pages: Sequence[str]) -> bool:
 def outlines_a_course(pages: Sequence[str]) -> bool:
     """A course plan that writes no week, percentage or code: grading in points, a schedule
     by date, or learning objectives that are not one lecture's own (#691)."""
-    return (len(point_rows(pages)) >= 2 or bool(dated_rows(pages))
+    return (bool(point_rows(pages)) or bool(dated_rows(pages))
             or (has_objectives(pages) and not is_one_lecture(pages)))
 
 

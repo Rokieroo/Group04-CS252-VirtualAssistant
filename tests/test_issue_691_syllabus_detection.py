@@ -48,6 +48,8 @@ def test_a_week_table_without_marks_is_a_weekly_schedule():
 @pytest.mark.parametrize("rows, points", [
     (("Homework: 30 points", "Midterm exam (30 pts)", "Final exam | 40 points"), (30, 30, 40)),
     (("Bài tập: 3 điểm", "Giữa kỳ: 3 điểm", "Cuối kỳ: 4 điểm"), (3, 3, 4)),
+    (("Quiz 1: 30 points", "Quiz 2 (30 pts)", "Final exam 40 points"), (30, 30, 40)),
+    (("Lab 1: 3 điểm", "Lab 2: 3 điểm", "Cuối kỳ: 4 điểm"), (3, 3, 4)),
 ])
 def test_grading_in_points_becomes_weights(rows, points):
     page = "\n".join(("Cấu trúc dữ liệu", "Đánh giá", *rows))
@@ -63,6 +65,13 @@ def test_one_row_in_points_is_no_grading_scheme():
     page = "Course syllabus\nBài tập: 10 điểm\nBài tập: 10%\nCuối kỳ: 90%"
     answer = reply(assessments=[("Bài tập", 10), ("Cuối kỳ", 90)])
     assert [a["weight"] for a in read(page, answer).parsed["assessments"]] == [10, 90]
+
+
+def test_a_real_percentage_beside_points_is_kept():
+    page = "Course syllabus\nBài tập: 2 điểm\nGiữa kỳ: 3 điểm\nCuối kỳ: 5 điểm\nQuiz: 2%"
+    answer = reply(assessments=[("Bài tập", 2), ("Giữa kỳ", 3), ("Cuối kỳ", 5), ("Quiz", 2)])
+    draft = preview_syllabus([page], FakeLLM({"<document_text>": answer}))
+    assert [a["weight"] for a in draft.parsed["assessments"]] == [20, 30, 50, 2]
 
 
 @pytest.mark.parametrize("heading", ["Learning Objectives", "Mục tiêu môn học"])
@@ -111,6 +120,7 @@ NO_SYLLABUS = {
     "its objectives": "Lecture 3: Trees\nLearning objectives\n- Explain trees\n- Walk a tree",
     "its week": "Week 03\nLearning objectives\n- Explain trees\n- Walk a tree",
     "exam paper": "Final exam\nQuestion 1 (3 points) Arrays\nQuestion 2 (7 points) Trees",
+    "problem sheet": "Cây nhị phân\nBài tập 1 (3 điểm)\nBài tập 2 (7 điểm)",
     "invoice": "Invoice 2026-09-07\nDue 2026-10-07\nPaid 2026-10-01\nTotal 300 USD",
     "report": "Report\n1.1 Intro\n1.2 Scope\n1.3 Method\nMarketing 3 plans",
 }
