@@ -241,6 +241,8 @@ function Router() {
     ) : null;
   const exploreAllowed = signedIn && !pendingProgramme && graph.size > 0 && !NO_EXPLORE.includes(id) && !graph.building;
   const withMina = signedIn && !BARE.includes(id) && app.companionMode !== "off";
+  // Not mounted where it would not show, so it loads nothing there: Schedule has the same data itself.
+  const withReminder = withMina && id !== "schedule" && !graph.building && !graph.exploring;
   return (
     <Shell
       route={id}
@@ -250,7 +252,7 @@ function Router() {
       exploreAllowed={exploreAllowed}
       // Keyed by session: an account switch in another tab must not keep the last learner's chat or drafts.
       overlays={withMina ? <Mina key={app.session} /> : null}
-      notice={withMina ? <MinaReminder key={app.session} route={id} /> : null}
+      notice={withReminder ? <MinaReminder key={app.session} route={id} /> : null}
     >
       {showProgramme && <OverviewGraph data={programme} />}
       {userError}

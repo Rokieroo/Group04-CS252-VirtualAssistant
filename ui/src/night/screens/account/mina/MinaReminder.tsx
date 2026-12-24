@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { STUDY_CHANGED } from "../../../../features/mina/events";
 import { useApp, useT } from "../../../data/AppData";
 import { useAsync } from "../../../data/useAsync";
-import { useLivingGraph } from "../../../graph/LivingGraph";
 import { navigate, type RouteId } from "../../../router";
 import { Alert, Button, IconButton } from "../../../ui/kit";
 import { loadUpcoming } from "../../plan/api";
@@ -18,7 +17,6 @@ const REFRESH_MS = 60_000;
  */
 export function MinaReminder({ route }: { route: RouteId }) {
   const { user, vi } = useApp();
-  const graph = useLivingGraph();
   const t = useT();
   const now = useNow();
   const openStage = useOpenStage();
@@ -43,8 +41,7 @@ export function MinaReminder({ route }: { route: RouteId }) {
     };
   }, [refresh, refreshIfOld]);
 
-  // Schedule already lists its sessions, check-ins and tasks.
-  if (!user || !data || route === "schedule" || graph.building || graph.exploring) return null;
+  if (!user || !data) return null;
   const reminder = pickReminder(data, user.id, now, dismissed);
   if (!reminder) return null;
 

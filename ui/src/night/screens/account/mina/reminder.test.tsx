@@ -6,6 +6,7 @@ import { installSampleTransport } from "../../../../api/backend";
 import { notifyStudyChange } from "../../../../features/mina/events";
 import { claimAccountStorage } from "../../../data/endSession";
 import NightApp from "../../../NightApp";
+import { navigate } from "../../../router";
 import type { TaskWithNode } from "../../plan/api";
 import { pickReminder, readDismissed, reminderText, saveDismissed } from "./reminder";
 
@@ -127,6 +128,8 @@ function app(server: { entries?: Entry[]; tasks?: TaskWithNode[]; me?: object; h
   render(<NightApp />);
   return asked;
 }
+/** The reminder's own request, a day either way of now. */
+const UPCOMING = `/schedule?${new URLSearchParams({ starts_at: at(-60 * 24), ends_at: at(60 * 24) })}`;
 const reminder = () => document.querySelector(".acc-reminder");
 const loaded = (asked: string[]) => waitFor(() => expect(asked.some((p) => p.startsWith("/schedule?")) && asked.includes("/me")).toBe(true));
 /** The Schedule screen is loaded on demand: slow when the whole suite runs. */
@@ -137,7 +140,7 @@ it("shows the reminder, and a dismissed one stays away after a reload", async ()
   const server = { entries: [entry("e1", 10, 70)] };
   const asked = app(server);
   await waitFor(() => expect(reminder()?.textContent).toContain("Mina: “Task t1” starts in 10 min, at 19:10."));
-  expect(asked).toContain(`/schedule?${new URLSearchParams({ starts_at: at(-60 * 24), ends_at: at(60 * 24) })}`);
+  expect(asked).toContain(UPCOMING);
   fireEvent.click(screen.getByRole("button", { name: "Dismiss reminder" }));
   expect(reminder()).toBeNull();
   expect(document.activeElement?.id).toBe("view");
@@ -171,15 +174,25 @@ it("opens a due task", async () => {
   expect(((await screen.findByLabelText("Task title", {}, LAZY)) as HTMLInputElement).value).toBe("Read chapter");
 });
 
-it("stays quiet when Mina is off, and on Schedule, which lists the same things", async () => {
-  await loaded(app({ entries: [entry("e1", 10, 70)], hash: "#schedule" }));
-  await settle();
-  expect(reminder()).toBeNull();
-  cleanup();
+it("stays quiet when Mina is off", async () => {
   const asked = app({ entries: [entry("e1", 10, 70)], me: { companion_mode: "off" } });
   await waitFor(() => expect(asked).toContain("/me"));
   await settle();
   expect(reminder()).toBeNull();
+});
+
+it("neither shows nor loads anything on Schedule, which has the same data, and is up to date after it", async () => {
+  const server = { entries: [entry("e1", -90, -30)], hash: "#schedule" };
+  const asked = app(server);
+  await waitFor(() => expect(asked).toContain("/schedule"), LAZY);
+  act(() => notifyStudyChange());
+  await settle();
+  expect(reminder()).toBeNull();
+  expect(asked).not.toContain(UPCOMING);
+  server.entries = [entry("e2", 10, 70)];
+  act(() => navigate("library"));
+  await waitFor(() => expect(reminder()?.textContent).toContain("starts in 10 min"));
+  expect(asked.filter((p) => p === UPCOMING)).toHaveLength(1);
 });
 
 it("goes away once the session is checked in elsewhere in the app", async () => {

@@ -93,6 +93,6 @@ export function saveDismissed(keys: string[]) {
     // Read again first: another tab may have dismissed something since. 200 outlasts the 24 hours a reminder lives.
     localStorage.setItem(KEY, JSON.stringify([...readDismissed(), ...keys].slice(-200)));
   } catch {
-    /* storage unavailable: dismissed until the page reloads */
+    /* storage unavailable: dismissed until the reminder is mounted again */
   }
 }
