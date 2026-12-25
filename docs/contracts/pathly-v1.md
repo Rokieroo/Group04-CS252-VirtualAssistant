@@ -667,6 +667,7 @@ When a learner uploads a multi-course curriculum table (e.g. university degree f
   - `GET /api/v1/ai/status` exposes `mode` (`off | buddy | mentor | girlfriend`) and `girlfriend_access` (`hidden | locked | confirm | available`).
   - `girlfriend` mode is eligible **only** when `girlfriend_enabled = true`, `account_level = "university"`, `birth_year` is non-null and verified 18+ (fail-closed when `birth_year` is `null`), and `adult_verified = true` (via `POST /api/v1/me/confirm-adult`). Otherwise `companion_mode` is automatically downgraded to `"buddy"`.
 - **Language:** Mina replies in the learner's language (`mina_language()` in `src/app/companion/mina.py` — Vietnamese when the learner writes Vietnamese).
+- **Schedule reminders (UI only, no new route):** while Pathly is open and `companion_mode` is not `off`, Mina reads `GET /schedule` and `GET /tasks` and shows one reminder at a time: a session from 15 minutes before it starts until it ends, a session without a check-in for 24 hours after it ended, or the learner's own task due within 24 hours. Times use `User.timezone`. Dismissals are kept in the browser.
 - **Additive Request Extension on `POST /api/v1/ai/chat`:** Extends live `ChatRequest` (`{ message, mood, require_live }`) with optional `course_id` and `context_snapshot` (the active companion mode comes from the server-validated user profile).
 
 **Request (`POST /api/v1/ai/chat`):**

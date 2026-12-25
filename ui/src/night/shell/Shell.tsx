@@ -52,6 +52,7 @@ export function Shell({
   bare,
   roadmapHref,
   exploreAllowed,
+  notice,
   overlays,
   children,
 }: {
@@ -60,6 +61,8 @@ export function Shell({
   bare?: boolean;
   roadmapHref: string;
   exploreAllowed: boolean;
+  /** Between the top bar and the page, e.g. Mina's reminder. */
+  notice?: ReactNode;
   overlays?: ReactNode;
   children: ReactNode;
 }) {
@@ -170,6 +173,7 @@ export function Shell({
               </div>
             </header>
           )}
+          {notice}
           <main id="view" tabIndex={-1}>
             {children}
           </main>

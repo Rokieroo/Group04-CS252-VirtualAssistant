@@ -12,6 +12,7 @@ import { useProgramGraph } from "./screens/program/useProgramGraph";
 import { SCREENS } from "./screens";
 import { resumeMinaChoices } from "./screens/account/companion";
 import Mina from "./screens/account/mina/Mina";
+import { MinaReminder } from "./screens/account/mina/MinaReminder";
 import { MinaProvider, useMina } from "./shell/mina";
 import { Shell } from "./shell/Shell";
 import { Alert, Button, ToastProvider, useToast } from "./ui/kit";
@@ -239,6 +240,9 @@ function Router() {
       </Alert>
     ) : null;
   const exploreAllowed = signedIn && !pendingProgramme && graph.size > 0 && !NO_EXPLORE.includes(id) && !graph.building;
+  const withMina = signedIn && !BARE.includes(id) && app.companionMode !== "off";
+  // Not mounted where it would not show, so it loads nothing there: Schedule has the same data itself.
+  const withReminder = withMina && id !== "schedule" && !graph.building && !graph.exploring;
   return (
     <Shell
       route={id}
@@ -247,7 +251,8 @@ function Router() {
       roadmapHref={href("program")}
       exploreAllowed={exploreAllowed}
       // Keyed by session: an account switch in another tab must not keep the last learner's chat or drafts.
-      overlays={signedIn && !BARE.includes(id) && app.companionMode !== "off" ? <Mina key={app.session} /> : null}
+      overlays={withMina ? <Mina key={app.session} /> : null}
+      notice={withReminder ? <MinaReminder key={app.session} route={id} /> : null}
     >
       {showProgramme && <OverviewGraph data={programme} />}
       {userError}

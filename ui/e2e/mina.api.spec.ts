@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { DATABASES, importCourse, newLearner, openMinaChat } from "./night.api.helpers";
+import { API, DATABASES, expectNoAxeViolations, expectNoSideScroll, importCourse, newLearner, openMinaChat } from "./night.api.helpers";
 
 /** Send the message and return what the backend was asked. */
 async function ask(page: Page, text: string) {
@@ -61,4 +61,43 @@ test("quick changes to Mina's settings survive a reload straight after the last 
   await page.reload();
   await expect(personality.getByRole("radio", { name: "Direct" })).toBeChecked();
   await expect(mode.getByRole("radio", { name: "Mentor" })).toBeChecked();
+});
+
+test("Mina reminds about a planned session above the page, and a dismissed reminder stays away (#693)", async ({ page }) => {
+  const { api } = await newLearner(page);
+  await importCourse(page);
+  // The planner takes whole minutes.
+  const inMinutes = (n: number) => new Date((Math.floor(Date.now() / 60_000) + n) * 60_000).toISOString();
+  await api("/tasks", { title: "Read chapter", duration_minutes: 60, priority: 1, due_at: inMinutes(3 * 24 * 60) });
+  const token = await page.evaluate(() => localStorage.getItem("pathly.session"));
+  const free = await page.request.put(`${API}/availability`, {
+    data: { windows: [{ starts_at: inMinutes(5), ends_at: inMinutes(65) }] },
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  expect(free.ok(), await free.text()).toBe(true);
+  await api("/schedule/replan", { starts_at: inMinutes(0), ends_at: inMinutes(24 * 60), commit: true });
+
+  const reminder = page.locator(".acc-reminder");
+  for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(size);
+    await page.goto("/#library");
+    await page.reload();
+    await expect(reminder).toContainText(/“.+” starts in [1-5] min, at \d{1,2}:\d{2}\./, { timeout: 15_000 });
+    const [strip, view] = [await reminder.boundingBox(), await page.locator("#view").boundingBox()];
+    expect(strip!.y + strip!.height).toBeLessThanOrEqual(view!.y + 1);
+    await expectNoSideScroll(page);
+    // The full-screen chat keeps its message box on screen below the reminder.
+    await page.goto("/#chat");
+    await expect(reminder).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Message Mina" })).toBeInViewport({ ratio: 1 });
+    await page.goto("/#library");
+  }
+  await expectNoAxeViolations(page);
+  await reminder.getByRole("button", { name: "Dismiss reminder" }).click();
+  await expect(reminder).toHaveCount(0);
+  const schedule = page.waitForResponse((r) => r.url().includes("/schedule?"));
+  await page.reload();
+  await schedule;
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(reminder).toHaveCount(0);
 });

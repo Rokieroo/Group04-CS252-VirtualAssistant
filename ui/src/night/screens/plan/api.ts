@@ -215,6 +215,7 @@ export async function latestRoadmaps(courseIds: string[]): Promise<Map<string, R
 
 // ------------------------------------------------------------------ Schedule
 
+export type TaskWithNode = Task & { roadmap_node_id?: string | null };
 export interface ScheduleSnapshot {
   tasks: Task[];
   goals: Goal[];
@@ -233,6 +234,15 @@ export async function loadSchedule(): Promise<ScheduleSnapshot> {
     call<Notification[]>("/notifications"),
   ]);
   return { tasks, goals, windows, blocks, entries, notifications };
+}
+/** What Mina reminds about (#693): sessions within a day of now, and pending tasks. */
+export async function loadUpcoming(): Promise<{ entries: Entry[]; tasks: TaskWithNode[] }> {
+  const at = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+  const [entries, tasks] = await Promise.all([
+    call<Entry[]>(`/schedule?${new URLSearchParams({ starts_at: at(-1), ends_at: at(1) })}`),
+    call<TaskWithNode[]>("/tasks?status=pending&limit=500"),
+  ]);
+  return { entries, tasks };
 }
 export const fetchNotifications = () => call<Notification[]>("/notifications");
 
