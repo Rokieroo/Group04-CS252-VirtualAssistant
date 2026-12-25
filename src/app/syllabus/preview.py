@@ -11,12 +11,16 @@ import json
 import math
 from collections.abc import Callable
 
-from app.ingest.pdf import GARBLED_MIN as _GARBLED_MIN
-from app.ingest.pdf import garbled_char_count
+from app.ingest.pdf import is_garbled
 from app.language import detect_language
 from app.llm import LLMClient
 from app.llm.telemetry import is_live_client
-from app.syllabus.anchors import SYLLABUS_HEADING
+from app.syllabus.anchors import (
+    SYLLABUS_HEADING,
+    distinct_units,
+    outlines_a_course,
+    title_area,
+)
 from app.syllabus.classifier import (
     CURRICULUM_HEADING,
     GDPT_HEADING,
@@ -39,7 +43,6 @@ from app.syllabus.line_extract import (
     source_drop_warnings,
 )
 from app.syllabus.preview_models import (
-    _UNIT_LINE,
     PROMPT_VERSION,
     Anchor,
     InvalidSyllabusResponse,
@@ -163,10 +166,6 @@ _GARBLED_UNREADABLE_MESSAGE = (
 )
 
 
-def _garbled_characters(pages: list[str]) -> int:
-    return sum(garbled_char_count(page) for page in pages)
-
-
 def _preview_contract(parsed: dict) -> dict:
     """The main extractor's row citations become per-field course citations in the preview.
 
@@ -219,21 +218,11 @@ def preview_syllabus(
         or GDPT_HEADING.search(joined_pages)
     )
     # A document whose title area says "syllabus" is one, even if nothing parses offline.
-    title_area = [line for line in pages[0].splitlines() if line.strip()][:15]
     declared = any(
         SYLLABUS_HEADING.search(line)
         or CURRICULUM_HEADING.search(line)
         or GDPT_HEADING.search(line)
-        for line in title_area
-    )
-    # Distinct units: one lecture's title repeated on every slide is one unit.
-    unit_count = len(
-        {
-            (" ".join(m.group(1).casefold().split()), m.group(2).upper())
-            for page in pages
-            for line in page.splitlines()
-            if (m := _UNIT_LINE.match(line))
-        }
+        for line in title_area(pages)
     )
     # The model classifies the document itself, so a course-plan heading anywhere lets it read
     # one that has no row the offline parser can find (#258, #328).
@@ -241,15 +230,16 @@ def preview_syllabus(
         any(a.kind == "clo" for a in anchors)
         or len({a.value for a in anchors if a.kind == "week"}) >= 2
         or declared
-        or unit_count >= 2
+        or distinct_units(pages) >= 2
         or len(offline_courses) >= 3
-        or (bool(header) and client is not None)
+        or (client is not None and (bool(header) or outlines_a_course(pages)))
     )
     if not signature:
         if fallback is None:
             fallback = _line_extract(pages)
         signature = bool(fallback["assessments"]) or (bool(header) and bool(fallback["weeks"]))
-    garbled = _garbled_characters(pages) >= _GARBLED_MIN
+    # One spoiled page is enough: the cover alone may hold the course's name.
+    garbled = is_garbled(joined_pages) or any(map(is_garbled, pages))
     if not signature:
         if garbled:
             raise GarbledSyllabus(_GARBLED_UNREADABLE_MESSAGE)

@@ -13,8 +13,8 @@ import {
   describeProblem,
   detectKind,
   detectLevelMismatch,
+  detectTextKind,
   findSameCourse,
-  looksLikeCurriculum,
   runCoursePipeline,
   runCurriculumPipeline,
   sameInput,
@@ -293,7 +293,7 @@ describe("cleanup of rejected uploads (bug 2)", () => {
   it.each([
     ["400 on source upload", 400, "invalid_file", "sources"],
     ["415 on source upload", 415, "unsupported_type", "sources"],
-    ["422 scanned_pdf on source upload", 200, "scanned_pdf", "sources"],
+    ["422 on parse of a scan with no text", 422, "scanned_pdf", "parse"],
     ["422 not_a_syllabus on parse", 422, "not_a_syllabus", "parse"],
   ])("deletes a newly created course on definitive refusal (%s)", async (_label, status, detail, stage) => {
     const calls: string[] = [];
@@ -304,11 +304,10 @@ describe("cleanup of rejected uploads (bug 2)", () => {
       calls.push(`${m} ${p}`);
       if (m === "POST" && p === "/courses") return Response.json({ id: "c-bad", title: "bad", level: "university" });
       if (stage === "sources" && p === "/courses/c-bad/sources") {
-        if (detail === "scanned_pdf") return Response.json({ file_name: "scan.pdf", pages: 2, warning: "scanned_pdf" });
         return Response.json({ detail }, { status });
       }
-      if (p === "/courses/c-bad/sources") return Response.json({ file_name: "bad.txt", pages: 1 });
-      if (stage === "parse" && p === "/courses/c-bad/syllabus:parse") return Response.json({ detail }, { status });
+      if (p === "/courses/c-bad/sources") return Response.json({ file_name: "bad.txt", pages: 1, warning: detail === "scanned_pdf" ? detail : null });
+      if (stage === "parse" && p === "/courses/c-bad/syllabus:parse") return Response.json({ detail: "not_a_syllabus" }, { status });
       if (m === "DELETE" && p === "/courses/c-bad?confirm=true") return new Response(null, { status: 204 });
       return Response.json({ detail: "not_found" }, { status: 404 });
     }, true);
@@ -393,7 +392,7 @@ describe("5-digit course codes and syllabus_too_long (bugs 3 & 4)", () => {
     };
 
     const a04 = readTxt("1-de-cuong-hop-le/A04_khung_chuong_trinh_KHMT.txt");
-    expect(looksLikeCurriculum(a04)).toBe(true);
+    expect(detectTextKind(a04)).toBe("curriculum");
     // Neutral file name proves detection comes from the 5-digit course codes, not the file name.
     expect(await detectKind(new File([a04], "document.txt", { type: "text/plain" }), "auto")).toBe("curriculum");
 
@@ -403,19 +402,68 @@ describe("5-digit course codes and syllabus_too_long (bugs 3 & 4)", () => {
     const a03 = readTxt("1-de-cuong-hop-le/A03_CS333_operating_systems.txt");
     expect(await detectKind(new File([a01], "A01_CSC14003_tri_tue_nhan_tao.pdf", { type: "application/pdf" }), "auto")).toBe("subject");
     expect(await detectKind(new File([a02], "A02_CS333_operating_systems.docx"), "auto")).toBe("subject");
-    expect(looksLikeCurriculum(a03)).toBe(false);
+    expect(detectTextKind(a03)).toBe("subject");
     expect(await detectKind(new File([a03], "A03_CS333_operating_systems.txt", { type: "text/plain" }), "auto")).toBe("subject");
 
     const hardFiles = fs.readdirSync(new FileURL("2-de-cuong-kho/", qaRoot)).filter((f) => f.endsWith(".txt"));
     expect(hardFiles.length).toBeGreaterThanOrEqual(7);
     for (const name of hardFiles) {
       const text = readTxt(`2-de-cuong-kho/${encodeURIComponent(name)}`);
-      expect(looksLikeCurriculum(text), name).toBe(false);
+      expect(detectTextKind(text), name).toBe("subject");
       expect(await detectKind(new File([text], name, { type: "text/plain" }), "auto"), name).toBe("subject");
     }
 
     expect(detectLevelMismatch("k12", new File(["x"], "CSC10001_syllabus.txt", { type: "text/plain" }))).toBe("k12_uploaded_uni");
     expect(detectLevelMismatch("k12", "CSC10001 Nhập môn lập trình")).toBe("k12_uploaded_uni");
+  });
+
+  it("sends every labelled syllabus to the right importer, whatever its file is called (#691)", async () => {
+    type Fs = { readFileSync(file: URL, encoding: "utf8"): string; readdirSync(dir: URL): string[] };
+    const node = (globalThis as unknown as { process: { getBuiltinModule(id: string): unknown } }).process;
+    const fs = node.getBuiltinModule("node:fs") as Fs;
+    const { URL: FileURL } = node.getBuiltinModule("node:url") as { URL: typeof URL };
+    const dir = new FileURL("../../../../../eval/syllabus/", import.meta.url);
+    const names = fs.readdirSync(dir).filter((f) => f.endsWith(".txt"));
+    expect(names.length).toBeGreaterThanOrEqual(33);
+    for (const name of names) {
+      const gold = JSON.parse(fs.readFileSync(new FileURL(name.replace(".txt", ".gold.json"), dir), "utf8")) as { input_type: string };
+      const text = fs.readFileSync(new FileURL(name, dir), "utf8");
+      // 30 is a school curriculum, which has no course codes: the learner is asked.
+      const want = gold.input_type !== "program_curriculum" ? "subject" : name.startsWith("30_") ? null : "curriculum";
+      for (const called of [name, "document.txt"])
+        expect(await detectKind(new File([text], called, { type: "text/plain" }), "auto"), `${name} as ${called}`).toBe(want);
+    }
+  });
+
+  it("reads one course from its own plan, not from course codes or a word in the file name (#691)", async () => {
+    const codes = "Tiên quyết: CS101, CS102, CS103, CS104, CS105, CS106 (18 tín chỉ)\n";
+    expect(detectTextKind(codes)).toBe("curriculum");
+    for (const plan of ["Tuần 1: Mảng\nTuần 2: Cây", "Buổi 1: Mảng\nBuổi 2: Cây", "Chương I. Mảng\nChương II. Cây", "Giữa kỳ: 40%\nCuối kỳ: 60%"]) {
+      expect(detectTextKind(codes + plan, "chuong_trinh_dao_tao.pdf"), plan).toBe("subject");
+      expect(detectTextKind((codes + plan).normalize("NFD")), plan).toBe("subject");
+    }
+    // A programme handbook may carry its grading rules or a sample plan: its many courses decide.
+    const handbook = `Chương trình đào tạo\n${Array.from({ length: 24 }, (_, i) => `CS${101 + i}`).join("\n")}\nGiữa kỳ: 40%\nCuối kỳ: 60%`;
+    expect(detectTextKind(handbook)).toBe("curriculum");
+    expect(detectTextKind(`${codes}Phần 1. Mục tiêu\nPhần 2. Các môn học`)).toBe("curriculum");
+    const unread = (name: string) => detectKind(new File(["%PDF broken"], name, { type: "application/pdf" }), "auto");
+    expect(await unread("chuong_trinh_mon_toan.pdf")).toBe("subject");
+    expect(await unread("systems_programming.pdf")).toBe("subject");
+    expect(await unread("chuong_trinh_dao_tao.pdf")).toBeNull(); // the name alone is no proof
+    expect(await detectKind(new File([""], "khung.pdf"), "curriculum")).toBe("curriculum");
+  });
+
+  it("reads the typed pages of a mostly scanned PDF and counts the ones it could not (#691)", async () => {
+    installSampleTransport(async (url) => {
+      const p = new URL(url, "http://x").pathname.split("/api/v1")[1] ?? "";
+      if (p === "/courses") return Response.json({ id: "c9", title: "mixed", level: "university" });
+      if (p === "/courses/c9/sources") return Response.json({ file_name: "mixed.pdf", pages: 6, warning: "scanned_pdf", unreadable_pages: [2, 3, 4, 5, 6] });
+      if (p === "/courses/c9/syllabus:parse")
+        return Response.json({ parsed: { course: {}, outcomes: [], weeks: [], assessments: [], textbooks: [] }, warnings: [], pages: 6, status: "draft", source_pages: { 1: "x" } });
+      return Response.json({ detail: "not_found" }, { status: 404 });
+    }, true);
+    const out = await runCoursePipeline(new File(["x"], "mixed.pdf", { type: "application/pdf" }), { level: "university" }, () => {});
+    expect(out).toMatchObject({ status: "review", unread: 5 });
   });
 
   it("maps syllabus_too_long to a clear limit message in English and Vietnamese", () => {

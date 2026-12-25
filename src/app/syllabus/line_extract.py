@@ -6,7 +6,8 @@ import itertools
 import re
 from collections.abc import Sequence
 
-from app.syllabus.anchors import SYLLABUS_HEADING
+from app.syllabus.anchors import SYLLABUS_HEADING, dated_rows, point_rows, point_scale
+from app.syllabus.headings import ASSESSMENT_HINT, WEEK_SEPARATOR
 from app.syllabus.preview_models import (
     _DATE,
     _LEADING_BULLET,
@@ -20,7 +21,7 @@ from app.syllabus.schema import MAX_WEEK
 # "Tuần 1 (07/09/2026 – 13/09/2026): ..." puts the week's dates between number and topic.
 _WEEK_DATES = r"(?:\s*\([^)]*\))?"
 _WEEK_LINE = re.compile(
-    rf"^\s*{_LEADING_BULLET}(?:week|tuần)\s*(\d{{1,2}}){_WEEK_DATES}\s*[:|.\-–]\s*(.+)$",
+    rf"^\s*{_LEADING_BULLET}(?:week|tuần)\s*(\d{{1,2}}){_WEEK_DATES}{WEEK_SEPARATOR}(.+)$",
     re.IGNORECASE,
 )
 _LONE_WEEK_LINE = re.compile(
@@ -32,6 +33,8 @@ _LONE_WEEK_LINE = re.compile(
 _OUTCOME_CODE = r"((?:(?i:CLO|CK)|CO|LO)\s*\d+(?:\.\d+)*|G\d+(?:\.\d+)+)"
 _CLO_LINE = re.compile(rf"^[^\w]*{_OUTCOME_CODE}\s*[:|.\-–]\s*(.+)$")
 _LONE_CLO_LINE = re.compile(rf"^[^\w]*{_OUTCOME_CODE}\s*[:|.\-–]?\s*$")
+# Units that hold lessons, whose numbers may start again in each.
+_CHAPTER_KINDS = {"chương", "chapter", "chủ đề", "chuyên đề", "phần", "module"}
 _CONTENT_HEADING = re.compile(
     r"^\W*(?:course\s+(?:content|outline)|nội\s+dung\s+(?:môn\s+học|học\s+phần|chi\s+tiết))\W*$",
     re.IGNORECASE,
@@ -139,11 +142,6 @@ _NOT_A_TITLE = re.compile(
     r"|instructor|about this|course|overview|general information|table of contents|introduction$)\b",
     re.IGNORECASE,
 )
-_ASSESSMENT_HINT = re.compile(
-    r"midterm|final|quiz|exam|homework|assignment|project|lab|test|rubric|attendance"
-    r"|giữa\s*k[ỳì]|cuối\s*k[ỳì]|kiểm\s*tra|bài\s*tập|đồ\s*án|thực\s*hành|chuyên\s*cần",
-    re.IGNORECASE,
-)
 
 
 def _kind(title: str) -> str:
@@ -187,7 +185,7 @@ def _grading_rows(pages: list[str]) -> list[tuple[int, str, str, str]]:
     A table starts at a header with a weight column ("No. | Assessment | Weight (%)") and
     reads that column, and the title column the header names, in each row ("1. Midterm |
     Week 9 | 30"). It ends at a numbered heading or once its weights reach 100%, and it
-    may continue onto the next page.
+    may continue onto the next page. Without a table, rows graded in points are read.
     """
     rows, column, title_at, total = [], None, 0, 0.0
     for page, content in enumerate(pages, 1):
@@ -226,7 +224,16 @@ def _grading_rows(pages: list[str]) -> list[tuple[int, str, str, str]]:
                     total += float(weight.replace(",", "."))
                     if total >= 100 - 1e-6:  # a grading table adds up to 100%
                         column = None
-    return rows
+    return rows or _point_weights(pages)
+
+
+def _point_weights(pages: list[str]) -> list[tuple[int, str, str, str]]:
+    """Rows graded in points, as percentages, when the points add up to 10 or 100."""
+    rows = point_rows(pages)
+    scale = point_scale(rows)
+    if scale is None:
+        return []
+    return [(page, title, f"{points * scale:g}", "") for page, title, points in rows]
 
 
 # A schedule table the text layer left without cell marks: "Tuần Nội dung giảng dạy …"
@@ -410,7 +417,7 @@ def _extract_unit_entries(
                 title = _TITLE_TAIL.sub("", cell).strip()
                 kind = " ".join(match.group(1).casefold().split())
                 number = match.group(2).upper()
-                if kind in ("chương", "chapter", "chủ đề"):
+                if kind in _CHAPTER_KINDS:
                     chapter = number
                 # Lessons restart in each chapter ("Bài 1" again in Chương 2): key them by chapter.
                 key = f"{chapter}.{number}" if kind == "bài" else number
@@ -455,11 +462,23 @@ def _estimated_weeks(pages: list[str]) -> list[dict]:
         chapter_rows = _chapter_table_topics(pages)
         rows = chapter_rows if len(chapter_rows) >= 2 else _goals_topics(pages)
     if len(rows) < 2:
-        return []
+        return _dated_weeks(pages)
     return [
         {"week": week, "topics": [title], "source_page": page, "estimated": True}
         for week, (title, page) in enumerate(rows[:MAX_WEEK], 1)
     ]
+
+
+def _dated_weeks(pages: list[str]) -> list[dict]:
+    """The rows of a schedule that writes class dates, grouped by weeks since the first one."""
+    rows = dated_rows(pages)
+    weeks: dict[int, dict] = {}
+    for day, title, page in rows:
+        number = (day - rows[0][0]).days // 7 + 1
+        if 1 <= number <= MAX_WEEK:
+            week = {"week": number, "topics": [], "source_page": page, "estimated": True}
+            weeks.setdefault(number, week)["topics"].append(title)
+    return [weeks[number] for number in sorted(weeks)]
 
 
 def _is_structural_line(line: str) -> bool:
@@ -491,7 +510,7 @@ def _valid_weight(raw: str) -> bool:
 # source_drop_warnings re-reads the rows the parser drops: any week number, signed weights.
 _SIGNED_NUMBER = r"[−-]?\s*\d+(?:[.,]\d+)?"
 _ANY_WEEK_LINE = re.compile(
-    rf"^\s*{_LEADING_BULLET}(?:week|tuần)\s*(-?\d+){_WEEK_DATES}\s*[:|.\-–]\s*(.+)$",
+    rf"^\s*{_LEADING_BULLET}(?:week|tuần)\s*(-?\d+){_WEEK_DATES}{WEEK_SEPARATOR}(.+)$",
     re.IGNORECASE,
 )
 _ANY_LONE_WEEK_LINE = re.compile(
@@ -600,11 +619,11 @@ def source_drop_warnings(
             assess_line = week_match.group(2).strip() if week_match and week_match.lastindex == 2 else line
             if (
                 (wm := _SIGNED_LABELLED_WEIGHT.match(assess_line))
-                and _ASSESSMENT_HINT.search(wm.group(1))
+                and ASSESSMENT_HINT.search(wm.group(1))
             ) or (
                 not week_match
                 and (wm := _SIGNED_BARE_WEIGHT.match(line))
-                and _ASSESSMENT_HINT.search(wm.group(1))
+                and ASSESSMENT_HINT.search(wm.group(1))
             ):
                 note_weight(wm.group(2))
 
@@ -834,14 +853,14 @@ def _line_extract(pages: list[str]) -> dict:
                     assess_line,
                 ):
                     if (
-                        (not week_match or _ASSESSMENT_HINT.search(match.group(1)))
+                        (not week_match or ASSESSMENT_HINT.search(match.group(1)))
                         and _valid_weight(match.group(2))
                     ):
                         add_assessment(_assessment(*match.groups(), page))
                 elif (
                     not week_match
                     and (match := _BARE_WEIGHT.match(line))
-                    and _ASSESSMENT_HINT.search(match.group(1))
+                    and ASSESSMENT_HINT.search(match.group(1))
                     and _valid_weight(match.group(2))
                 ):  # "Labs 30%"
                     add_assessment(_assessment(match.group(1), match.group(2), "", page))

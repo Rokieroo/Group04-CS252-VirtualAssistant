@@ -12,6 +12,7 @@ from itertools import pairwise
 from typing import Literal
 
 from app.language import detect_language
+from app.syllabus.headings import UNIT_LINE, WEEK_SEPARATOR
 from app.syllabus.synthetic_codes import COURSE_CODE_MAX_LEN, course_title_slug
 
 InputType = Literal["detailed_weekly", "outcomes_or_topics", "program_curriculum"]
@@ -44,16 +45,11 @@ _PACING_HEADING = re.compile(
 
 # Explicit weekly schedule rows ("Week 1: ...", "Tuần 2 | ...").
 _WEEK_SCHEDULE_LINE = re.compile(
-    r"^\s*(?:[-•*]\s*)?(?:week|tuần)\s*(\d{1,2})(?:\s*\([^)]*\))?\s*[:|.\-–]\s*(.+)$",
+    rf"^\s*(?:[-•*]\s*)?(?:week|tuần)\s*(\d{{1,2}})(?:\s*\([^)]*\))?{WEEK_SEPARATOR}(.+)$",
     re.IGNORECASE,
 )
 _EXAM_ONLY_WEEK = re.compile(
     r"^\s*(?:midterm|final|giữa\s+kỳ|cuối\s+kỳ|thi\s+(?:giữa|cuối)\s+kỳ|kiểm\s+tra|exam\b)",
-    re.IGNORECASE,
-)
-_UNIT_LINE = re.compile(
-    r"^\s*(?:[-•*]\s*)?(?:chương|chapter|chủ\s*đề|lecture|session|unit|bài|phần)"
-    r"\s+(\d{1,2}[a-z]?|[ivxlc]+)\s*[.:)\-–]\s*(.+)$",
     re.IGNORECASE,
 )
 
@@ -699,7 +695,7 @@ def classify_syllabus_pages(
     multi_grade = bool(_MULTI_GRADE_CURRICULUM.search(joined))
 
     weekly_lines = count_weekly_schedule_lines(pages)
-    unit_hits = sum(1 for page in pages for line in page.splitlines() if _UNIT_LINE.match(line))
+    unit_hits = sum(1 for page in pages for line in page.splitlines() if UNIT_LINE.match(line))
     explicit_parsed_weeks = sum(
         1 for w in (parsed_weeks or ()) if isinstance(w, dict) and w.get("estimated") is not True
     )

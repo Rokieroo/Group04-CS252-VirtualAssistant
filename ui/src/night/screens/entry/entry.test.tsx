@@ -213,6 +213,27 @@ describe("Upload pipeline failures", () => {
 });
 
 describe("Upload", () => {
+  it("asks which kind a document is when it cannot tell, before creating anything (#691)", async () => {
+    const calls: string[] = [];
+    renderNight(<Upload />, {
+      route: "upload",
+      api: (m, p) => {
+        calls.push(`${m} ${p}`);
+        if (m === "POST" && p === "/courses") return COURSE;
+        if (p === "/courses/c1/sources") return { file_name: "khung.txt", pages: 1 };
+        if (p === "/courses/c1/syllabus:parse") return Response.json({ detail: "not_a_syllabus" }, { status: 422 });
+      },
+    });
+    fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [new File(["Toán, Ngữ văn"], "khung_chuong_trinh.txt", { type: "text/plain" })] } });
+    fireEvent.click(screen.getByRole("button", { name: "Analyze & build" }));
+    expect(await screen.findByText("Is this one course or a whole curriculum?")).toBeTruthy();
+    expect(calls.filter((c) => c.startsWith("POST"))).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "One course" }));
+    expect(await screen.findByText("This doesn’t look like a syllabus.")).toBeTruthy();
+    expect(calls).toContain("POST /courses");
+    expect(screen.queryByText("Is this one course or a whole curriculum?")).toBeNull();
+  });
+
   it("sends the whole of a pasted text whose accents are stored apart from their letters (#638)", async () => {
     let sent = "";
     renderNight(<Upload />, {
@@ -858,6 +879,28 @@ describe("A syllabus for a course the learner already has (#694)", () => {
     await waitFor(() => expect(location.hash).toBe("#syllabus/c3"));
     expect(calls.filter((c) => c === "POST /courses")).toHaveLength(2);
     expect(list.map((c) => c.id)).toEqual(["c1", "c3"]);
+  });
+
+  it("keeps the choice of a separate course while asking which kind the document is (#691)", async () => {
+    const calls: string[] = [];
+    renderNight(<Upload />, {
+      route: "upload",
+      api: (m, p) => {
+        calls.push(`${m} ${p}`);
+        if (p === "/me") return ME;
+        if (m === "GET" && p === "/courses") return [MINE];
+        if (m === "POST" && p === "/courses") return { ...COURSE, id: "c2", title: "Syllabus" };
+        if (p.endsWith("/sources")) return { file_name: "x.docx", pages: 1 };
+        if (p.endsWith("/syllabus:parse")) return { parsed, warnings: [], pages: 1, status: "draft", source_pages: { 1: "x" } };
+        if (p.endsWith("/roadmaps")) return [];
+      },
+    });
+    // The code in the name matches CS 250, and the rest of it says curriculum.
+    fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [new File(["x"], "CS250_khung_chuong_trinh.docx")] } });
+    fireEvent.click(await screen.findByRole("button", { name: "Create new anyway" }));
+    fireEvent.click(await screen.findByRole("button", { name: "One course" }));
+    await waitFor(() => expect(location.hash).toBe("#syllabus/c2"));
+    expect(calls.some((c) => c.startsWith("DELETE"))).toBe(false);
   });
 
   it("removes a leftover temp course when a retried upload matches an existing course", async () => {

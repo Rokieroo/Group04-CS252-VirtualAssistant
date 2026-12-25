@@ -85,9 +85,10 @@ export function Card({ tight, className = "", children, ...rest }: React.HTMLAtt
 
 export function Alert({ tone, icon = "!", children, action }: { tone?: "red" | "teal"; icon?: ReactNode; children: ReactNode; action?: ReactNode }) {
   return (
-    <div className={`alert${tone ? " " + tone : ""}`} role={tone === "red" ? "alert" : "status"}>
+    <div className={`alert${tone ? " " + tone : ""}`} style={{ flexWrap: "wrap" }} role={tone === "red" ? "alert" : "status"}>
       <span aria-hidden="true">{icon}</span>
-      <div style={{ flex: 1 }}>{children}</div>
+      {/* On a phone the action drops below the text, and a long file name wraps. */}
+      <div style={{ flex: "1 1 160px", minWidth: 0, overflowWrap: "anywhere" }}>{children}</div>
       {action}
     </div>
   );

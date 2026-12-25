@@ -23,10 +23,16 @@ from app.llm import LLMClient
 from app.llm.blocks import BLOCKS
 from app.syllabus.anchors import (
     SYLLABUS_HEADING,
+    dated_rows,
     distinct_units,
     find_anchors,
+    has_objectives,
+    is_one_lecture,
     looks_like_syllabus,
     parse_date,
+    point_rows,
+    point_scale,
+    titled_syllabus,
 )
 from app.syllabus.checks import SyllabusWarning, check_syllabus
 from app.syllabus.classifier import (
@@ -60,7 +66,8 @@ VALID_SYLLABUS_KINDS = ("syllabus", "program_curriculum")
 COURSE_FIELDS = ("code", "title", "credits", "term_start", "term_end", "language")
 # A syllabus schedules many weeks or none (spec 9.3); exactly one is a lecture deck about
 # its own week, whatever rubric or homework weights it shows, unless CLO codes are written
-# in it. One weight alone is a row of an assignment's rubric, not a grading scheme.
+# in it or its title says syllabus. One weight alone is a row of an assignment's rubric,
+# not a grading scheme.
 LECTURE_WEEKS = 1
 MIN_WEIGHTS = 2
 
@@ -440,9 +447,21 @@ def _drop_unwritten(parsed: dict[str, Any], pages: list[str]) -> int:
         if outcome["code"] and outcome["code"].casefold() not in page:
             outcome["code"] = None
             count += 1
+    percents = {anchor.page: anchor.percents for anchor in find_anchors(pages)}
+    rows = point_rows(pages)
+    out_of_ten = point_scale(rows) == 10  # "Giữa kỳ: 3 điểm" is 30% of the grade
     for item in parsed["assessments"]:
         page = pages[item["source_page"] - 1]
+        titles = {title.casefold() for number, title, points in rows
+                  if (number, points) == (item["source_page"], item["weight"])}
+        # A weight the page also writes as "2%" is in points only on the row that says so.
+        if out_of_ten and titles and (
+                item["title"].casefold() in titles
+                or item["weight"] not in percents.get(item["source_page"], ())):
+            item["weight"] *= 10
         written = {float(n.replace(",", ".")) for n in re.findall(r"\d+(?:[.,]\d+)?", page)}
+        if out_of_ten:
+            written |= {number * 10 for number in written}
         if item["weight"] is not None and item["weight"] not in written:
             item["weight"] = None
             count += 1
@@ -450,15 +469,16 @@ def _drop_unwritten(parsed: dict[str, Any], pages: list[str]) -> int:
 
 
 def _has_syllabus_evidence(parsed: dict[str, Any], pages: list[str]) -> bool:
-    """A schedule, a grading scheme, CLO codes, or >= 2 curriculum courses (#59, #258, #328)."""
+    """A schedule, a grading scheme, stated outcomes, or >= 2 curriculum courses
+    (#59, #258, #328, #691)."""
     if len(parsed.get("program_courses") or []) >= 2:
         return True
     # The same outline rule looks_like_syllabus admits before the call: >= 2 distinct units.
     has_gdpt_plan = any(GDPT_HEADING.search(page) for page in pages)
-    planned = has_gdpt_plan or any(SYLLABUS_HEADING.search(page) for page in pages) or distinct_units(pages) >= 2
+    planned = (has_gdpt_plan or any(SYLLABUS_HEADING.search(page) for page in pages)
+               or distinct_units(pages) >= 2 or bool(dated_rows(pages)))
     weeks = sum(not week["estimated"] or planned for week in parsed["weeks"])
     has_codes = any(o["code"] for o in parsed["outcomes"])
-    has_grading = sum(a["weight"] is not None for a in parsed["assessments"]) >= MIN_WEIGHTS
     is_multi_unit_or_gdpt = has_gdpt_plan or distinct_units(pages) >= 2
     grounded_outcomes = sum(
         _written(o["text"], pages[o["source_page"] - 1])
@@ -468,14 +488,22 @@ def _has_syllabus_evidence(parsed: dict[str, Any], pages: list[str]) -> bool:
         _written(a["title"], pages[a["source_page"] - 1])
         for a in parsed["assessments"]
     )
+    titled = titled_syllabus(pages)
+    weights = [a["weight"] for a in parsed["assessments"] if a["weight"] is not None]
+    has_grading = (
+        len(weights) >= MIN_WEIGHTS
+        or (titled and 100 in weights)  # one final exam is the whole grade
+        or (grounded_assessments >= MIN_WEIGHTS and len(point_rows(pages)) >= MIN_WEIGHTS)
+    )
     has_gdpt_content = is_multi_unit_or_gdpt and (
         grounded_outcomes >= 2
         or grounded_assessments >= MIN_WEIGHTS
         or (weeks >= 1 and (grounded_outcomes >= 1 or grounded_assessments >= 1))
     )
     if weeks == LECTURE_WEEKS:
-        return has_codes or has_gdpt_content
-    return weeks > LECTURE_WEEKS or has_grading or has_codes or has_gdpt_content
+        return has_codes or has_gdpt_content or (titled and (has_grading or grounded_outcomes >= 2))
+    has_outcomes = grounded_outcomes >= 2 and has_objectives(pages) and not is_one_lecture(pages)
+    return weeks > LECTURE_WEEKS or has_grading or has_codes or has_gdpt_content or has_outcomes
 
 
 def _cited(raw: Any, clean, pages: range) -> dict[str, Any] | None:

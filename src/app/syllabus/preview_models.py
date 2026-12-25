@@ -16,6 +16,8 @@ from app.syllabus.grounding import (
     _wrapped_in,
     grounded_pieces,
 )
+from app.syllabus.headings import LEADING_BULLET as _LEADING_BULLET
+from app.syllabus.headings import UNIT_LINE as _UNIT_LINE
 
 __all__ = [
     "PROMPT_VERSION",
@@ -48,13 +50,6 @@ _PERCENT = re.compile(r"(\d+(?:[.,]\d+)?)\s*%")
 # CK ("chuẩn kiến thức") is how VNU-HUS syllabi number their course outcomes.
 # "LO1" counts only in upper case, so the Vietnamese word "lo" is not a code.
 _CLO = re.compile(r"\b(?:(?i:CLO|CK)|CO|LO)\s*\d+(?:\.\d+)*\b|\bG\d+(?:\.\d+)+\b")
-_LEADING_BULLET = r"(?:[-−–—•*·▪◦●○\uf0b7\uf02d\uf0a7]\s*)?"
-# Real syllabi without week numbers still list their units in teaching order.
-_UNIT_LINE = re.compile(
-    rf"^\s*{_LEADING_BULLET}(chương|chapter|chủ\s*đề|lecture|session|unit|bài)"
-    r"\s+(\d{1,2}[a-z]?(?:-[a-z]+)?|[ivxlc]+)\s*[.:)\-–]\s*(.+)$",
-    re.IGNORECASE,
-)
 
 
 class InvalidSyllabusResponse(ValueError):
