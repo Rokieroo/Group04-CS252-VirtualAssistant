@@ -9,11 +9,11 @@
 
 Tham chiếu kết quả Bug Bash / Lifecycle Lượt 2 ([`docs/qa/reports/lifecycle-round-2-2026-12-15.md`](./reports/lifecycle-round-2-2026-12-15.md)):
 
-| Mức độ | Định nghĩa | Yêu cầu trước Demo (`#319`) | Issue theo dõi từ `2026-12-15` (cập nhật `main@97e9cfa`) |
+| Mức độ | Định nghĩa | Yêu cầu trước Demo (`#319`) | Issue theo dõi từ `2026-12-15` (cập nhật 25/12/2026, `main@084275ab`) |
 | --- | --- | --- | --- |
-| **P0 (Blocker)** | Gãy core loop, mất dữ liệu, hỏng luồng chính `Curriculum` / `Practice` / `Goal` / `Sources` / `Roadmap` | **0 bug P0 mở** | **OPEN:** `#505` (`BUG-23`)<br>**CLOSED:** `#502` (`#511`), `#504` (`#510`) — *chờ re-test* |
-| **P1 (Major)** | Lỗi chức năng có ảnh hưởng UX/ngôn ngữ rõ rệt nhưng có đường vòng | **Đã sửa hoặc có hướng xử lý/ghi chú rõ** | **OPEN:** `#505` (`BUG-10, 11, 12, 15, 17`), `#514` *(PR `#515`)*<br>**CLOSED:** `#502` (`BUG-04, 20`), `#503` (`#509`), `#507` (`#508`) |
-| **P2 (Minor)** | Polish hiển thị nhỏ, viết hoa, gợi ý UX | Ghi nhận backlog hoặc sửa kịp nếu không gây regression | **OPEN:** `#506` (`BUG-02, 03, 05, 16, 19, 21, SUG-01/02`) |
+| **P0 (Blocker)** | Gãy core loop, mất dữ liệu, hỏng luồng chính `Curriculum` / `Practice` / `Goal` / `Sources` / `Roadmap` | **0 bug P0 mở** | **CLOSED:** `#502` (`#511`), `#504` (`#510`), `#505` (`BUG-23`) — *chờ re-test* |
+| **P1 (Major)** | Lỗi chức năng có ảnh hưởng UX/ngôn ngữ rõ rệt nhưng có đường vòng | **Đã sửa hoặc có hướng xử lý/ghi chú rõ** | **CLOSED:** `#502` (`BUG-04, 20`), `#503` (`#509`), `#505` (`BUG-10, 11, 12, 15, 17`), `#507` (`#508`), `#514` (`#515`) |
+| **P2 (Minor)** | Polish hiển thị nhỏ, viết hoa, gợi ý UX | Ghi nhận backlog hoặc sửa kịp nếu không gây regression | **CLOSED:** `#506` (`BUG-02, 03, 05, 16, 19, 21, SUG-01/02`) |
 
 ---
 

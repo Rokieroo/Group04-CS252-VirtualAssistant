@@ -8,12 +8,12 @@
 
 ---
 
-## 1. Offline Gate (Đã kiểm chứng trên nhánh hiện tại)
+## 1. Offline Gate (Đã chạy lại 25/12/2026 trên `main@084275ab`)
 
 | Lệnh kiểm tra | Kết quả | Chi tiết quan sát được |
 | --- | --- | --- |
-| `.\.venv\Scripts\python.exe dev.py ai benchmark validate` | **PASS** | `39` cases `benchmark.jsonl`; `30` stages (`150` resources) `resources.jsonl`; `33` syllabus + gold files; `60` exercise cases; `5` KG gold files; red-team fixtures hợp lệ. |
-| `.\.venv\Scripts\python.exe dev.py ai benchmark stats` | **PASS** | `39` cases (`UC-12=30, UC-10=5, UC-13=3, UC-14=1`); `resources.jsonl` (`good=90, bad=60`). |
+| `.\.venv\Scripts\python.exe dev.py ai benchmark validate` | **PASS** | `39` cases `benchmark.jsonl`; `30` stages (`161` resources) `resources.jsonl`; `43` syllabus + gold files; `60` exercise cases; `5` KG gold files; red-team fixtures hợp lệ. |
+| `.\.venv\Scripts\python.exe dev.py ai benchmark stats` | **PASS** | `39` cases (`UC-12=30, UC-10=5, UC-13=3, UC-14=1`); `resources.jsonl` (`good=97, bad=64`). |
 
 ---
 
@@ -29,10 +29,12 @@
 
 | Nhóm / `input_type` | Target (`#328`) | Kết quả Offline (`--offline`) | Kết quả Live (`--llm`) | Trạng thái |
 | --- | ---: | ---: | ---: | --- |
-| **Classification Accuracy (Overall, 33 mẫu)** | `>= 90%` | *Pending* | *Pending* | `Pending` |
-| `detailed_weekly` (Micro F1: `weeks`, `topics`, `milestones`, `weights`) | `>= 90%` | *Pending* | *Pending* | `Pending` |
-| `outcomes_or_topics` (Micro F1) | `>= 90%` | *Pending* | *Pending* | `Pending` |
-| `program_curriculum` (Classification Accuracy) | `>= 90%` | *Pending* | *Pending* | `Pending` |
+| **Classification Accuracy (Overall, 43 mẫu)** | `>= 90%` | `97.7%` (42/43) | *Pending* | Offline đạt · Live `Pending` |
+| `detailed_weekly` (Micro F1: `weeks`, `topics`, `milestones`, `weights`) | `>= 90%` | `0.951`, `0.951`, `0.870`, `0.923` | *Pending* | Offline **chưa đạt** ở `milestones` · Live `Pending` |
+| `outcomes_or_topics` (Micro F1, cùng thứ tự) | `>= 90%` | `1.000`, `0.247`, `0.429`, `0.522` | *Pending* | Offline **chưa đạt** · Live `Pending` |
+| `program_curriculum` (Classification Accuracy) | `>= 90%` | `100%` (4/4) | *Pending* | Offline đạt · Live `Pending` |
+
+Cột Offline chỉ đo bộ đọc theo quy tắc, không gọi Gemini, nên không thay được cột Live.
 
 ---
 
