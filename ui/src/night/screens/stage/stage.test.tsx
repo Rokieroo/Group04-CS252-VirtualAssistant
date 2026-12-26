@@ -1176,7 +1176,7 @@ it("formats inline LaTeX math in stage check questions without breaking prices (
         questions: [
           {
             id: "q_math",
-            prompt: "Solve $T(n) = 2T(n/2) + O(n)$ when the book costs $10 and $20.",
+            prompt: "The $10 book solves $T(n) = 2T(n/2) + O(n)$ and $\\frac{n+1}{2}$ (also $20).",
             choices: ["$\\Theta(n \\log n)$", "$O(n)$", "$O(n^2)$", "$O(1)$"],
             source_ref: "CLRS",
             source_page: 1,
@@ -1188,8 +1188,8 @@ it("formats inline LaTeX math in stage check questions without breaking prices (
     return undefined;
   });
   fireEvent.click(await screen.findByRole("button", { name: "Test me" }));
-  const prompt = await screen.findByText(/costs \$10 and \$20/);
-  expect(prompt.textContent).toBe("Solve T(n) = 2T(n/2) + O(n) when the book costs $10 and $20.");
+  const prompt = await screen.findByText(/The \$10 book solves/);
+  expect(prompt.textContent).toBe("The $10 book solves T(n) = 2T(n/2) + O(n) and (n+1)/2 (also $20).");
   expect(screen.getByText("Θ(n log n)")).toBeTruthy();
-  expect(prompt.querySelector(".st-math")?.textContent).toBe("T(n) = 2T(n/2) + O(n)");
+  expect(Array.from(prompt.querySelectorAll(".st-math"), (el) => el.textContent)).toEqual(["T(n) = 2T(n/2) + O(n)", "(n+1)/2"]);
 });

@@ -31,9 +31,14 @@ const LATEX_SYMBOLS: Record<string, string> = {
   "\\log": "log",
 };
 
+function wrapMathPart(part: string): string {
+  const trimmed = part.trim();
+  return /^[A-Za-z0-9]+$/.test(trimmed) ? trimmed : `(${trimmed})`;
+}
+
 function cleanMath(expr: string): string {
   return expr
-    .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, "$1/$2")
+    .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, (_m, a: string, b: string) => `${wrapMathPart(a)}/${wrapMathPart(b)}`)
     .replace(/\\sqrt\{([^}]+)\}/g, "√($1)")
     .replace(/\\[A-Za-z]+/g, (cmd) => LATEX_SYMBOLS[cmd] ?? cmd.slice(1));
 }
@@ -48,7 +53,11 @@ function MathText({ text }: { text: string }) {
   while ((match = re.exec(text)) !== null) {
     const inner = match[1];
     const isMath = inner === inner.trim() && !/^\d[\d.,]*$/.test(inner) && /[=+\-*/^_()\\<>A-Za-z]/.test(inner);
-    if (!isMath) continue;
+    if (!isMath) {
+      // Advance by one character so a skipped `$` (e.g. "$10 book runs in $O(n)$") cannot swallow the next math span.
+      re.lastIndex = match.index + 1;
+      continue;
+    }
     if (match.index > last) parts.push(text.slice(last, match.index));
     parts.push(
       <span className="st-math" key={match.index}>
