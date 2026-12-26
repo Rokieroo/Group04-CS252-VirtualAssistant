@@ -114,8 +114,8 @@ export function useStageSources(nodeId: string | null, preview: boolean): StageS
   const [pins, setPins] = useState<Record<string, boolean>>({});
   const [polls, setPolls] = useState(0);
   const version = useRef(0);
-  // The recorded preview never finishes a search; stop asking after a couple of polls.
-  const maxPolls = preview ? 1 : 40;
+  // Stop polling after ~1 minute to match the "Usually under a minute" notice when a worker stalls.
+  const maxPolls = preview ? 1 : 20;
 
   const load = useCallback(
     async (quiet = false) => {
