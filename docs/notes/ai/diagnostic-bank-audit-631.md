@@ -33,13 +33,20 @@ All 14 VI entries were replaced with script-verified verbatim excerpts (`<= 300`
 
 *Note on `dq_dsa_1`*: MIT 6.006 Fall 2011 Lecture 3 slide 17 literally reads `"Binary search with take Θ(log n) time."` — kept verbatim as printed.
 
-## 2. Relabelled 9 K-12 VN SGK Math Entries (Pending Physical Book Verification)
-The 9 entries below (`dq_m11_lg`, `dq_m11_ds`, `dq_m11_gh`, `dq_m11_dh`, `dq_m11_hkg`, `dq_m11_xs`, `dq_m12_ks`, `dq_m12_tp`, `dq_m12_oxyz`) are now:
-- `origin="ai_formative"`
-- `source_provider="nxbgd_sgk"`
-- `quote_kind="summary"`
+## 2. Verified 9 K-12 VN SGK Math Entries Against Physical Textbooks (`#631`)
+Verified against scanned pages of *SGK Toán 11/12 Kết nối tri thức với cuộc sống* (2026-12-26):
+- **8 entries upgraded to `quote_kind="verbatim"`** with corrected lesson/page numbers and exact textbook wording:
+  - `dq_m11_lg`: Tập 1 · Bài 3, p. 24 → **p. 26**
+  - `dq_m11_ds`: Tập 1 · Bài 6, **p. 49**
+  - `dq_m11_dh`: Tập 2 · Bài 32, **p. 88** (dropped unprinted hằng số clause)
+  - `dq_m11_hkg`: Tập 2 · Bài 23, p. 31 → **p. 32**
+  - `dq_m11_xs`: Tập 2 · Bài 29 → **Bài 30**, p. 69 → **p. 76**
+  - `dq_m12_ks`: Tập 1 · Bài 1, p. 8 → **p. 7**
+  - `dq_m12_tp`: Tập 2 · Bài 11, p. 7 → **p. 10**
+  - `dq_m12_oxyz`: Tập 2 · Bài 14, p. 34 → **p. 32**
+- **1 entry (`dq_m11_gh`) replaced and kept `quote_kind="summary"`:** `lim_{x->0} (sin x)/x = 1` does not appear anywhere in Tập 1 · Bài 16 (pp. 111–118). Replaced with `lim_{x->+∞} 1/x^k = 0` (p. 114), kept as `quote_kind="summary"` until exact sentence wording is transcribed from the scan.
 
-The Night entry test UI (`GoalGate.tsx`) renders `quote_kind="summary"` as **"Topic summary (not a verbatim quote)"** / **"Tóm tắt tham khảo (chưa đối chiếu nguyên văn)"** instead of a `<blockquote>`. A human reviewer still needs to check each formula/wording against the physical *SGK Toán 11/12 Kết nối tri thức* textbooks (since `taphuan.nxbgd.vn` is manual/all-rights-reserved).
+The Night entry test UI (`GoalGate.tsx`) still renders any `quote_kind="summary"` item as **"Topic summary (not a verbatim quote)"** / **"Tóm tắt tham khảo (chưa đối chiếu nguyên văn)"** instead of a `<blockquote>`.
 
 ## 3. Registered 8 Source Families in `catalog_sources.yaml` & ADR 004 §3 (Awaiting 2-Reviewer Sign-Off)
 All 8 families are registered as `use: source`, `method: manual`, `automated: false`, `rate_limit_per_sec: null`, `checked_on: 2026-12-23`, with live HTTP 200 verified evidence URLs:
@@ -60,5 +67,5 @@ All 8 families are registered as `use: source`, `method: manual`, `automated: fa
 - `tests/test_diagnostic_coverage.py::test_unregistered_source_fails_bank_validation` confirms negative enforcement.
 
 ## Remaining Before Closing #631
-- **Two-reviewer ADR 004 sign-off** on the PR modifying `data/policy/catalog_sources.yaml` and `docs/adr/004-verified-catalog.md`.
-- **Physical SGK verification** for the 9 relabelled K-12 VN Math `quote_kind="summary"` entries.
+- **Two-reviewer ADR 004 sign-off** on the 8 registered families in `data/policy/catalog_sources.yaml` and `docs/adr/004-verified-catalog.md` (all 8 evidence/license pages verified live).
+- Optional: upgrade `dq_m11_gh` from `summary` to `verbatim` once the exact sentence wording on Bài 16 p. 114 is added.
