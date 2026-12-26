@@ -11,8 +11,11 @@
 .st-prompt{font:400 18px/1.4 var(--serif);margin:4px 0 10px;white-space:pre-wrap}
 .st-choices-list{margin:0 0 6px;padding-left:22px;display:grid;gap:4px;color:var(--muted)}
 
-.st-q{border:1px solid var(--line);margin:0;min-width:0}
-.st-choice{position:relative;justify-content:flex-start;border-radius:12px;text-align:left;cursor:pointer;gap:10px}
+.st-q{border:1px solid var(--line);margin:0;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.st-q>.row.between{gap:8px}
+.st-q .chip.cite{display:block;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st-math{font-family:var(--serif);font-style:italic}
+.st-choice{position:relative;justify-content:flex-start;border-radius:12px;text-align:left;cursor:pointer;gap:10px;white-space:normal;overflow-wrap:anywhere;min-width:0}
 .st-choice input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .st-choice.on{border-color:var(--lav);color:var(--text);background:color-mix(in srgb,var(--lav) 8%,transparent)}
 .st-choice:focus-within{outline:2px solid var(--lav);outline-offset:2px}
