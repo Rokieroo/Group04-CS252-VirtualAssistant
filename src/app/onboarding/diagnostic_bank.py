@@ -898,7 +898,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_ref="SGK Toán 11 Kết nối tri thức (Tập 2) · Bài 32",
             source_page=88,
             quote="Hàm số y = x^n (n ∈ ℕ*) có đạo hàm trên ℝ và (x^n)' = nx^{n-1}.",
-            public_quote="Quy tắc tính đạo hàm của hàm luỹ thừa và đạo hàm của hằng số.",
+            public_quote="Quy tắc tính đạo hàm của hàm luỹ thừa y = x^n.",
             source_provider="nxbgd_sgk",
             quote_kind="verbatim",
             explanation="(x^3)' = 3x^2, (-2x)' = -2, (5)' = 0.",
