@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Mina, findNearestClearX, hitPath, menuOpensBelow, protectedZone, resetLauncherMemory, viewportBounds } from "./Mina";
+import { Mina, findNearestClearX, hasStoredLauncher, hitPath, menuOpensBelow, protectedZone, resetLauncherMemory, viewportBounds } from "./Mina";
 
 beforeEach(() => {
   localStorage.clear();
@@ -67,6 +67,24 @@ describe("Mina", () => {
     fireEvent.click(restoredLauncher);
     fireEvent.click(screen.getByRole("button", { name: "Open chat" }));
     expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  it("renders Vietnamese labels when vi={true}", () => {
+    render(<Mina onOpen={vi.fn()} vi={true} />);
+    const launcher = screen.getByRole("button", { name: "Tùy chọn Mina" });
+    fireEvent.click(launcher);
+    expect(screen.getByRole("button", { name: "Mở trò chuyện" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Dừng lại" })).toBeTruthy();
+  });
+
+  it("handles blocked localStorage under reduced motion without crashing (#709)", () => {
+    const getItemSpy = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("blocked", "SecurityError");
+    });
+    expect(hasStoredLauncher()).toBe(false);
+    expect(() => render(<Mina onOpen={vi.fn()} />)).not.toThrow();
+    expect(screen.getByRole("button", { name: "Mina’s options" })).toBeTruthy();
+    expect(getItemSpy).toHaveBeenCalled();
   });
 });
 
@@ -313,6 +331,42 @@ describe("Mina control avoidance, modals, and lift reset", () => {
       await waitFor(() => expect(rail.dataset.behindModal).toBe("false"));
     } finally {
       modal.remove();
+      unmount();
+      view.remove();
+    }
+  });
+
+  it("skips redundant clip-path writes when the overlap geometry has not changed (#709)", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    localStorage.setItem("pathly.mina.launcher", JSON.stringify({ pose: "walking", x: 50 }));
+    const rect = (left: number, top: number, width: number, height: number) =>
+      ({ left, top, right: left + width, bottom: top + height, width, height, x: left, y: top, toJSON: () => {} }) as DOMRect;
+    const view = document.createElement("main");
+    view.id = "view";
+    const target = document.createElement("button");
+    view.appendChild(target);
+    document.body.appendChild(view);
+    vi.spyOn(view, "getBoundingClientRect").mockReturnValue(rect(0, 0, 1000, 800));
+    vi.spyOn(target, "getBoundingClientRect").mockReturnValue(rect(400, 650, 120, 44));
+    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
+      cb(0);
+      return 1;
+    });
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+
+    const { container, unmount } = render(<Mina onOpen={vi.fn()} />);
+    try {
+      const rail = container.querySelector(".mina-path") as HTMLElement;
+      const hitEl = container.querySelector(".mina-hit") as HTMLElement;
+      vi.spyOn(rail, "getBoundingClientRect").mockReturnValue(rect(100, 760, 800, 0));
+      vi.spyOn(screen.getByRole("button", { name: "Mina’s options" }), "getBoundingClientRect").mockReturnValue(rect(410, 620, 100, 140));
+      const setPropSpy = vi.spyOn(hitEl.style, "setProperty");
+
+      view.dispatchEvent(new Event("scroll"));
+      view.dispatchEvent(new Event("scroll"));
+      const clipWrites = setPropSpy.mock.calls.filter(([prop]) => prop === "clip-path");
+      expect(clipWrites).toHaveLength(1);
+    } finally {
       unmount();
       view.remove();
     }

@@ -3,9 +3,9 @@
 /* ---- Mina ---- */
 /* The walking sprite (components/Mina) reuses .mina-launcher: undo Night's orb launcher. */
 .mina-path{z-index:20;--color-surface:var(--surface-menu);--color-text:var(--text);--color-line:var(--line2);--color-tint:color-mix(in srgb,var(--lav) 12%,transparent);--color-primary-ink:var(--lav)}
-/* Modals inside .app live in .app's stacking context (z-index:1); drop Mina below .app when any modal is open. */
-body:has(.modal:not([hidden]),[role="dialog"][aria-modal="true"]:not([hidden]),dialog[open]) .mina-path,.mina-path[data-behind-modal="true"]{z-index:0}
-body:has(.modal:not([hidden]),[role="dialog"][aria-modal="true"]:not([hidden]),dialog[open]) .mina-path .mina-launcher,.mina-path[data-behind-modal="true"] .mina-launcher{pointer-events:none}
+/* Modals inside .app live in .app's stacking context (z-index:1); drop Mina launcher & floating panel below .app when any modal is open. */
+body:has(.modal:not([hidden]),[role="dialog"][aria-modal="true"]:not([hidden]),dialog[open]) :is(.mina-path,.mina.acc-mina:not([data-docked="true"])),.mina-path[data-behind-modal="true"]{z-index:0}
+body:has(.modal:not([hidden]),[role="dialog"][aria-modal="true"]:not([hidden]),dialog[open]) :is(.mina-path .mina-launcher,.mina.acc-mina:not([data-docked="true"])),.mina-path[data-behind-modal="true"] .mina-launcher{pointer-events:none}
 .mina-path .mina-launcher{position:absolute;right:auto;top:auto;bottom:var(--mina-lift,0px);z-index:auto;width:clamp(85px,11vw,130px);height:auto;display:block;border:0;border-radius:14px;background:transparent;box-shadow:none}
 .mina-path .mina-launcher[hidden]{display:none}
 @media (max-width:720px){.mina-path{bottom:76px}}
