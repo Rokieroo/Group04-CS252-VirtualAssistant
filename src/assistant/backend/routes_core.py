@@ -745,11 +745,15 @@ def _build_roadmap(
     if course_ref is not None:
         enqueue_mapping(db, course_ref, now)
     roadmap_id = roadmap.id
+    node_order = {spec.id: idx for idx, spec in enumerate(allocated_specs)}
     db.commit()
     # Refresh sources after committing so live taxonomy/embedding calls never hold
     # the roadmap generation transaction or advisory lock (#704, matching routes_syllabus.py).
     roadmap = db.get(Roadmap, roadmap_id)
-    nodes = _roadmap_nodes(db, roadmap_id)
+    nodes = sorted(
+        _roadmap_nodes(db, roadmap_id),
+        key=lambda n: node_order.get(n.id, len(node_order)),
+    )
     course_ref = db.get(Course, course_id)
     if roadmap is not None and course_ref is not None and nodes:
         refresh_node_sources(db, nodes, roadmap, course_ref, now)
