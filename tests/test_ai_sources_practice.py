@@ -375,7 +375,10 @@ def test_pg_quota_lock_is_not_rolled_back_before_search(client, app, headers, mo
     from app.curator import Curation
 
     node_id = _goal_first_stage(client, headers)["up_next"]["node_id"]
+    commits = []
+    commits_before_search = []
     rollbacks = []
+    released = []
     pg = False
 
     class FakeDialect:
@@ -386,6 +389,7 @@ def test_pg_quota_lock_is_not_rolled_back_before_search(client, app, headers, mo
 
     def stop_search(target, learner, course, service):
         nonlocal pg
+        commits_before_search.append(len(commits))
         pg = False
         return Curation("empty", []), None
 
@@ -394,13 +398,20 @@ def test_pg_quota_lock_is_not_rolled_back_before_search(client, app, headers, mo
         pg = True
         return SearchService([], quota=quota)
 
-    monkeypatch.setattr(resources, "remaining_calls", lambda db, uid, now: {"ai": 3})
+    monkeypatch.setattr(
+        resources, "reserve_calls", lambda db, uid, now: ({"ai": 3}, ["res-1"])
+    )
+    monkeypatch.setattr(
+        resources, "release_reservations", lambda db, ids: released.append(list(ids))
+    )
     monkeypatch.setattr(resources, "needs_external", lambda sources: True)
     monkeypatch.setattr(resources, "_search", stop_search)
     monkeypatch.setattr(resources, "make_search", make_pg_search)
     with app.state.database.sessions() as db:
+        orig_commit = db.commit
         orig_rollback = db.rollback
         orig_get_bind = db.get_bind
+        monkeypatch.setattr(db, "commit", lambda: (commits.append(1), orig_commit()))
         monkeypatch.setattr(db, "rollback", lambda: (rollbacks.append(1), orig_rollback()))
         monkeypatch.setattr(
             db,
@@ -412,6 +423,8 @@ def test_pg_quota_lock_is_not_rolled_back_before_search(client, app, headers, mo
         result = resources.search_resources(db, {"node_id": node_id}, app.state.now())
     assert result["status"] == "empty"
     assert rollbacks == []
+    assert commits_before_search == [2]  # initial refresh commit + quota reservation commit
+    assert released == [["res-1"]]
 
 
 def test_search_signature_separates_courses_with_same_stage_title(app):

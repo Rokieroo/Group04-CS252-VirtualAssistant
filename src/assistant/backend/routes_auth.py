@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import os
 import secrets
 from collections import defaultdict, deque
 from datetime import datetime, timedelta
@@ -82,10 +83,22 @@ def _client_ip(request: Request) -> str:
     return request.client.host if request.client and request.client.host else "unknown"
 
 
+def _auth_ip_limit(env_name: str, default: int) -> int:
+    raw = os.getenv(env_name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return int(raw.strip())
+    except ValueError:
+        return default
+
+
 def _enforce_auth_ip_limit(
     request: Request, action: str, limit: int, now: datetime
 ) -> None:
     """Sliding-window per-IP rate limit on auth endpoints to stop Argon2id DoS (#704)."""
+    if limit <= 0:
+        return
     buckets: dict[tuple[str, str], deque[datetime]] | None = getattr(
         request.app.state, "_auth_ip_buckets", None
     )
@@ -240,7 +253,12 @@ def issue_session(db, user, request):
 @router.post("/auth/register", response_model=TokenOut, status_code=201)
 async def register(data: Register, request: Request):
     now = request.app.state.now()
-    _enforce_auth_ip_limit(request, "register", AUTH_REGISTER_IP_PER_MINUTE, now)
+    _enforce_auth_ip_limit(
+        request,
+        "register",
+        _auth_ip_limit("AUTH_REGISTER_IP_PER_MINUTE", AUTH_REGISTER_IP_PER_MINUTE),
+        now,
+    )
     # We store only birth_year, so anyone turning 18 this calendar year may still be 17 (#628).
     may_be_minor = now.year - data.birth_year <= 18
     if may_be_minor and not data.parental_consent:
@@ -283,7 +301,12 @@ async def register(data: Register, request: Request):
 )
 async def login(data: Login, request: Request):
     now = request.app.state.now()
-    _enforce_auth_ip_limit(request, "login", AUTH_LOGIN_IP_PER_MINUTE, now)
+    _enforce_auth_ip_limit(
+        request,
+        "login",
+        _auth_ip_limit("AUTH_LOGIN_IP_PER_MINUTE", AUTH_LOGIN_IP_PER_MINUTE),
+        now,
+    )
 
     # 1. Read user credentials in a short session and release the pooled DB connection
     #    before running Argon2id so connections are never held idle-in-transaction (#233).

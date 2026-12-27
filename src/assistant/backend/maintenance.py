@@ -45,6 +45,7 @@ def schedule_hourly(db: Session, now: datetime) -> None:
 @handler("check_links")
 def check_links(db: Session, payload: dict, now: datetime) -> dict:
     """Check one batch of shown links that are due; chain a job for the rest."""
+    was_in_txn = db.in_transaction()
     shown = select(NodeResource.resource_id).where(NodeResource.status == "shown")
     due = db.scalars(
         select(Resource)
@@ -59,8 +60,10 @@ def check_links(db: Session, payload: dict, now: datetime) -> dict:
         .limit(BATCH)
     ).all()
     due_items = [(resource.id, resource.url) for resource in due]
-    # Close the read transaction before sequential HTTP checks (#704).
-    db.rollback()
+    # Close the read transaction before sequential HTTP checks (#704), unless the caller
+    # already had an open transaction before calling this handler.
+    if not was_in_txn:
+        db.rollback()
     statuses = [vetting.check_url(url) for _, url in due_items]
     if len(due_items) >= 3 and all(status is None for status in statuses):
         raise NetworkDown  # retried later with backoff
@@ -82,6 +85,7 @@ def check_pointer_links(db: Session, payload: dict, now: datetime) -> dict:
     Pointers of an ``automated: false`` provider are left to an admin (ADR 004
     section 7), and a server that refuses HEAD has said nothing about the page.
     """
+    was_in_txn = db.in_transaction()
     automated = [p.id for p in load_sources().providers.values() if p.automated]
     due = db.scalars(
         select(ExercisePointer)
@@ -97,8 +101,10 @@ def check_pointer_links(db: Session, payload: dict, now: datetime) -> dict:
         .limit(BATCH)
     ).all()
     due_items = [(pointer.id, pointer.url) for pointer in due]
-    # Close the read transaction before sequential HEAD requests (#704).
-    db.rollback()
+    # Close the read transaction before sequential HEAD requests (#704), unless the caller
+    # already had an open transaction before calling this handler.
+    if not was_in_txn:
+        db.rollback()
     statuses = [vetting.check_url(url, head_only=True) for _, url in due_items]
     if len(due_items) >= 3 and all(status is None for status in statuses):
         raise NetworkDown
