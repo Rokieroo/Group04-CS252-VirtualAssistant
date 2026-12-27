@@ -104,7 +104,9 @@ def grade_formative_answer(
     if kind in _CHOICE_KINDS:
         return (
             selected_index is not None
+            and not isinstance(selected_index, bool)
             and correct_index is not None
+            and not isinstance(correct_index, bool)
             and selected_index == correct_index
         )
 

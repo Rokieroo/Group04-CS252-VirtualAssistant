@@ -46,6 +46,7 @@ _PIECE_BREAK = re.compile(r"\s+[-–—]\s+|:\s+|;\s*|,\s+|\s*\(|\)\s*")
 _PIECE_TRIM = " \t,;:-–—()."
 _LESSON_LENGTH = re.compile(r"\d+\s*(?:tiết|t|periods?|hours?|giờ|h)", re.IGNORECASE)
 _MAX_PIECE_SPANS = 16
+_MAX_DFS_STEPS = 50_000
 
 
 def _key(value: str) -> str:
@@ -137,6 +138,8 @@ def _next_run_end(word: str, at: int, slack: int, page: _Words) -> list[int]:
 def _run_in(words: Sequence[str], page: _Words, allowed: int) -> bool:
     """``words`` in order on ``page``, laid out as a table wraps them, with at most
     ``allowed`` of them missing."""
+    if any(word.isdigit() and not page.has(word) for word in words):
+        return False
     if sum(not page.has(word) for word in words) > allowed:
         return False
     last = len(words) - 1
@@ -153,7 +156,9 @@ def _run_in(words: Sequence[str], page: _Words, allowed: int) -> bool:
         )
     ]
     best: dict[tuple[int, int, int], int] = {}
-    while stack:
+    steps = 0
+    while stack and steps < _MAX_DFS_STEPS:
+        steps += 1
         k, at, missed, slack = stack.pop()
         state = (k, at, slack)
         if best.get(state, allowed + 1) <= missed:

@@ -129,7 +129,21 @@ _COURSE_PREREQ_SCHEMA = {
 # Known progression pairs (parent keywords -> child keywords, reason)
 _KNOWN_COURSE_PROGRESSIONS: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (
-        ("intro", "programming", "cs160", "cs161", "cs101", "nmlt", "nhập môn lập trình", "nhap mon lap trinh", "nhập môn tin học", "nhap mon tin hoc"),
+        (
+            "intro to programming",
+            "introduction to programming",
+            "intro programming",
+            "intro to cs",
+            "programming",
+            "cs160",
+            "cs161",
+            "cs101",
+            "nmlt",
+            "nhập môn lập trình",
+            "nhap mon lap trinh",
+            "nhập môn tin học",
+            "nhap mon tin hoc",
+        ),
         ("data structures", "dsa", "algorithms", "cs163", "ctdl", "cấu trúc dữ liệu"),
         "Programming fundamentals and recursion are prerequisites for data structures and algorithms.",
     ),
@@ -398,7 +412,9 @@ def extract_program_curriculum(raw_text: str) -> tuple[list[dict], list[dict]]:
 
     for page_idx, line in enumerate(lines, start=1):
         if page_match := _PAGE_MARKER_RE.match(line):
-            current_page = int(page_match.group(1))
+            parsed_page = int(page_match.group(1))
+            if parsed_page >= 1:
+                current_page = parsed_page
             continue
         if sem_head := _SEMESTER_HEADING_RE.match(line):
             sem_num = int(sem_head.group(1))

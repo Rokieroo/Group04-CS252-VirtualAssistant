@@ -134,7 +134,10 @@ def canonical_url(url: str) -> str:
     value = (url or "").strip()
     if not value:
         return ""
-    parts = urlsplit(value)
+    try:
+        parts = urlsplit(value)
+    except ValueError:
+        return ""
     netloc = parts.netloc.casefold()
     path = parts.path.rstrip("/")
     if netloc in {"youtu.be", "www.youtu.be"} and path:

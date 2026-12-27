@@ -14,7 +14,7 @@ from app.catalog.exercises import ANSWER, collapse
 
 SHORT_KEY_WORDS = 4  # a longer key is a worked solution, not a phrase to match
 NEVER_MARKED = {"proof", "code"}
-NUMBER = re.compile(r"[-+]?\d+(?:[.,]\d+)?(?:\s*/\s*\d+)?")
+NUMBER = re.compile(r"[-+]?\d+(?:[.,]\d+)?(?:\s*/\s*\d+(?:[.,]\d+)?)?")
 OPTION = re.compile(r"\(?([a-h])\)?[.):]?(?:\s+(.+))?")
 
 
@@ -74,4 +74,11 @@ def _number(value):
     tokens = NUMBER.findall(ANSWER.sub("", value, count=1).rsplit("=", 1)[-1])
     if len(tokens) != 1:
         return None  # none, or a hedge such as "20 or 30"
-    return Fraction(re.sub(r"\s+", "", tokens[0]).replace(",", "."))
+    raw = re.sub(r"\s+", "", tokens[0]).replace(",", ".")
+    try:
+        if "/" in raw:
+            num, den = raw.split("/", 1)
+            return Fraction(num) / Fraction(den)
+        return Fraction(raw)
+    except (ValueError, ZeroDivisionError):
+        return None

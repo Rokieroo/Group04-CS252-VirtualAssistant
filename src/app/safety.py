@@ -300,11 +300,6 @@ def crisis_language(text: str | None) -> Literal["vi", "en"] | None:
     return None
 
 
-def _strip_invisible_and_accents(text: str) -> str:
-    """Drop invisible format characters (e.g. zero-width spaces) and diacritics."""
-    return _strip_accents(_strip_invisible(text))
-
-
 def is_crisis_message(text: str | None) -> bool:
     """True when the message contains indications of self-harm or suicidal ideation."""
     return crisis_language(text) is not None
