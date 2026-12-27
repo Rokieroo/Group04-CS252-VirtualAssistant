@@ -187,7 +187,7 @@ export function prereqCandidates(courseId: string, map: Pick<ProgramMap, "course
 export const courseName = (c: Pick<ProgramCourse, "code" | "title">) => c.code || c.title;
 
 /** UI strings for the active language. */
-export function labels(vi: boolean) {
+export function labels(vi: boolean, k12 = false) {
   return vi
     ? {
         crumb: "Lộ trình của bạn",
@@ -199,10 +199,10 @@ export function labels(vi: boolean) {
         progress: "Tiến độ chương trình",
         tier: (t: number, label: string) => `Tầng ${t} · ${label}`,
         state: { needs: "Cần tài liệu", ready: "Đã có đề cương", built: "Đã dựng" } as Record<CourseState, string>,
-        legend: { built: "Đã dựng lộ trình", ready: "Sẵn sàng dựng", needs: "Cần đề cương" },
+        legend: { built: "Đã dựng lộ trình", ready: "Sẵn sàng dựng", needs: k12 ? "Cần tài liệu" : "Cần đề cương" },
         legendHint: "Các môn của bạn là đồ thị phía sau trang này. Rê chuột lên thẻ để thấy node của môn.",
         dropTitle: "Thả nhiều tệp cùng lúc",
-        dropHint: "Ghép theo mã môn trong tên tệp, ví dụ CS202_decuong.pdf",
+        dropHint: k12 ? "Ghép theo mã môn trong tên tệp, ví dụ TOAN11_ontap.pdf" : "Ghép theo mã môn trong tên tệp, ví dụ CS202_decuong.pdf",
         choose: "Chọn tệp",
         syllabus: "Đề cương",
         neededToBuild: "cần để dựng",

@@ -1168,3 +1168,28 @@ it("opens the stages a passed check unlocks in the preview too", async () => {
   expect(after[1]).toMatchObject({ status: "available", gate_locked: false });
   expect(after[2]).toMatchObject({ status: "locked", gate_locked: true });
 });
+
+it("formats inline LaTeX math in stage check questions without breaking prices (#700)", async () => {
+  setup((_m, p) => {
+    if (p === "/roadmap-nodes/n1/assessment")
+      return {
+        questions: [
+          {
+            id: "q_math",
+            prompt: "The $10 book solves $T(n) = 2T(n/2) + O(n)$ and $\\frac{n+1}{2}$ (also $20).",
+            choices: ["$\\Theta(n \\log n)$", "$O(n)$", "$O(n^2)$", "$O(1)$"],
+            source_ref: "CLRS",
+            source_page: 1,
+            quote: "Master theorem.",
+          },
+        ],
+        threshold_pct: 80,
+      };
+    return undefined;
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Test me" }));
+  const prompt = await screen.findByText(/The \$10 book solves/);
+  expect(prompt.textContent).toBe("The $10 book solves T(n) = 2T(n/2) + O(n) and (n+1)/2 (also $20).");
+  expect(screen.getByText("Θ(n log n)")).toBeTruthy();
+  expect(Array.from(prompt.querySelectorAll(".st-math"), (el) => el.textContent)).toEqual(["T(n) = 2T(n/2) + O(n)", "(n+1)/2"]);
+});

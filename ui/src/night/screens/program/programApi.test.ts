@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { installSampleTransport } from "../../../api/backend";
+import { labels } from "./model";
 import { buildRoadmap, keepDraft } from "./programApi";
 import type { SyllabusDraft } from "../../../api/core";
 
@@ -49,5 +50,17 @@ describe("buildRoadmap", () => {
   it("falls back to the confirmed syllabus when nothing is pending", async () => {
     await buildRoadmap("crs_c");
     expect(calls.find((c) => c.call === "POST /courses/crs_c/roadmap:generate")?.body).toMatchObject({ syllabus_id: "syl_old" });
+  });
+});
+
+describe("program labels for K-12 (#700)", () => {
+  it("uses K-12 Vietnamese copy instead of CS202 syllabus examples", () => {
+    const k12 = labels(true, true);
+    expect(k12.legend.needs).toBe("Cần tài liệu");
+    expect(k12.dropHint).toContain("TOAN11_ontap.pdf");
+    expect(k12.dropHint).not.toContain("CS202_decuong.pdf");
+    const uni = labels(true, false);
+    expect(uni.legend.needs).toBe("Cần đề cương");
+    expect(uni.dropHint).toContain("CS202_decuong.pdf");
   });
 });

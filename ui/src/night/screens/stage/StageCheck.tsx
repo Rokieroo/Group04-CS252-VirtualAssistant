@@ -10,6 +10,67 @@ import { BLANK, domainOf, fetchAssessment, isGrounded, isHttp, kindOf, recordOpe
 import { citeLabel, noQuestionsReason, useLabels } from "./labels";
 import type { SourceRef } from "./SourcePage";
 
+const LATEX_SYMBOLS: Record<string, string> = {
+  "\\Theta": "Θ",
+  "\\Omega": "Ω",
+  "\\alpha": "α",
+  "\\beta": "β",
+  "\\lambda": "λ",
+  "\\cdot": "·",
+  "\\times": "×",
+  "\\le": "≤",
+  "\\leq": "≤",
+  "\\ge": "≥",
+  "\\geq": "≥",
+  "\\ne": "≠",
+  "\\neq": "≠",
+  "\\infty": "∞",
+  "\\to": "→",
+  "\\rightarrow": "→",
+  "\\sum": "∑",
+  "\\log": "log",
+};
+
+function wrapMathPart(part: string): string {
+  const trimmed = part.trim();
+  return /^[A-Za-z0-9]+$/.test(trimmed) ? trimmed : `(${trimmed})`;
+}
+
+function cleanMath(expr: string): string {
+  return expr
+    .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, (_m, a: string, b: string) => `${wrapMathPart(a)}/${wrapMathPart(b)}`)
+    .replace(/\\sqrt\{([^}]+)\}/g, "√($1)")
+    .replace(/\\[A-Za-z]+/g, (cmd) => LATEX_SYMBOLS[cmd] ?? cmd.slice(1));
+}
+
+/** Render inline `$...$` math without raw dollar signs while leaving currency like `$10` untouched. */
+function MathText({ text }: { text: string }) {
+  if (!text.includes("$")) return <>{text}</>;
+  const parts: ReactNode[] = [];
+  const re = /\$([^$\n]+?)\$/g;
+  let last = 0;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(text)) !== null) {
+    const inner = match[1];
+    const isMath = inner === inner.trim() && !/^\d[\d.,]*$/.test(inner) && /[=+\-*/^_()\\<>A-Za-z]/.test(inner);
+    if (!isMath) {
+      // Advance by one character so a skipped `$` (e.g. "$10 book runs in $O(n)$") cannot swallow the next math span.
+      re.lastIndex = match.index + 1;
+      continue;
+    }
+    if (match.index > last) parts.push(text.slice(last, match.index));
+    parts.push(
+      <span className="st-math" key={match.index}>
+        {cleanMath(inner)}
+      </span>,
+    );
+    last = match.index + match[0].length;
+  }
+  if (last === 0) return <>{text}</>;
+  if (last < text.length) parts.push(text.slice(last));
+  return <>{parts}</>;
+}
+
 /** Stage check: questions copied from cited sources, graded on the server (≥ threshold passes). */
 export function StageCheck({
   nodeId,
@@ -159,21 +220,21 @@ export function StageCheck({
                 </div>
                 {shownAnswer != null && (
                   <div className="st-answer">
-                    <span className="faint">{L.answerWas}</span> {shownAnswer}
+                    <span className="faint">{L.answerWas}</span> <MathText text={shownAnswer} />
                   </div>
                 )}
                 {shownExpected && !q.correct && (
                   <div className="st-answer">
-                    <span className="faint">{L.accepted}</span> {shownExpected}
+                    <span className="faint">{L.accepted}</span> <MathText text={shownExpected} />
                   </div>
                 )}
                 {wrongChoiceReason && (
                   <div className="st-answer" data-testid="wrong-choice-explanation">
-                    <span className="faint">{L.whyChoiceWrong}</span> {wrongChoiceReason}
+                    <span className="faint">{L.whyChoiceWrong}</span> <MathText text={wrongChoiceReason} />
                   </div>
                 )}
-                <div style={{ marginTop: 4 }}>{q.explanation}</div>
-                {q.quote && <p className="excerpt">“{q.quote}”</p>}
+                <div style={{ marginTop: 4 }}><MathText text={q.explanation} /></div>
+                {q.quote && <p className="excerpt">“<MathText text={q.quote} />”</p>}
                 <button
                   type="button"
                   className="chip cite"
@@ -294,16 +355,16 @@ function QuestionInput({ q, value, onChange }: { q: StageQuestion; value: number
     const [before, after] = BLANK.test(q.prompt) ? q.prompt.split(BLANK, 2) : [q.prompt, ""];
     return (
       <div className="q st-fill">
-        {before}
+        <MathText text={before} />
         <input type="text" className="st-blank" aria-label={L.blankLabel} value={text} maxLength={120} autoComplete="off" spellCheck={false} onChange={(e) => onChange(e.target.value)} />
-        {after}
+        <MathText text={after} />
       </div>
     );
   }
   if (kind === "short_answer")
     return (
       <>
-        <div className="q">{q.prompt}</div>
+        <div className="q"><MathText text={q.prompt} /></div>
         <textarea className="st-written" rows={3} maxLength={600} aria-label={L.writtenLabel} aria-describedby={`${q.id}-hint`} value={text} onChange={(e) => onChange(e.target.value)} />
         <div className="row between faint st-written-foot" id={`${q.id}-hint`}>
           <span>{L.writtenHint}</span>
@@ -314,12 +375,12 @@ function QuestionInput({ q, value, onChange }: { q: StageQuestion; value: number
   const tf = kind === "true_false";
   return (
     <>
-      <div className="q">{q.prompt}</div>
+      <div className="q"><MathText text={q.prompt} /></div>
       <div className={tf ? "st-tf" : "stack"} style={tf ? undefined : { gap: 8 }}>
         {q.choices.map((c, j) => (
           <label key={j} className={`btn st-choice${value === j ? " on" : ""}`}>
             <input type="radio" name={q.id} checked={value === j} onChange={() => onChange(j)} />
-            {!tf && <span className="mono faint">{"ABCDEFGH"[j]}</span>} {tf ? L.tf(c) : c}
+            {!tf && <span className="mono faint">{"ABCDEFGH"[j]}</span>} <MathText text={tf ? L.tf(c) : c} />
           </label>
         ))}
       </div>

@@ -71,7 +71,7 @@ export default function Program({ arg }: { arg?: string }) {
     const started = liveSession();
     return bindSession(() => liveSession() === started);
   }, [liveSession]);
-  const t = labels(vi);
+  const t = labels(vi, app.k12);
   const toast = useToast();
   useCrumb([t.crumb]);
 
