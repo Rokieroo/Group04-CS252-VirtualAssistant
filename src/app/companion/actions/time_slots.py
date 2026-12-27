@@ -151,7 +151,7 @@ def _slots(clause: str, lang: MinaLanguage, now: datetime) -> Iterator[str]:
         if clause[match.start():match.end()] != "Mai"  # also a name; the day is in lower case
     ]
     ranges = _range_tokens(_mask(folded, days, " "), clause)
-    requests = _requests(clause, plain, _mask(folded, [*days, *ranges], "#"), days, ranges)
+    requests = _requests(clause, plain, _mask(folded, [*days, *ranges], "#"), days, ranges, lang)
     for start, end, cue_at, kind, words in requests:
         own_days = [token for token in days if start <= token.start < end]
         own_ranges = [token for token in ranges if start <= token.start < end]
@@ -343,7 +343,12 @@ def _range_tokens(masked: str, clause: str) -> list[_Token]:
 
 
 def _requests(
-    clause: str, plain: str, masked: str, days: list[_Token], ranges: list[_Token]
+    clause: str,
+    plain: str,
+    masked: str,
+    days: list[_Token],
+    ranges: list[_Token],
+    lang: MinaLanguage,
 ) -> list[_Request]:
     """Cut where a new request starts: "mình rảnh ... và mình bận ..." is two."""
     words = re.sub(r"[^a-z0-9]", " ", plain)
@@ -351,12 +356,16 @@ def _requests(
     first = min(cues, default=None)
     if first is None:  # a pasted timetable asks for nothing
         return [_Request(0, len(clause), 0, None, "")]
+    busy_prefix = "mình bận" if lang == "vi" else "I'm busy"
+    free_prefix = "mình rảnh" if lang == "vi" else "I'm available"
     for match in _BARE_CUE_RE.finditer(masked, first):
         busy = match["cue"] in ("ban", "busy")
-        cues[match.start("cue")] = ("busy", "I'm busy") if busy else ("free", "I'm available")
+        cues[match.start("cue")] = ("busy", busy_prefix) if busy else ("free", free_prefix)
 
     # "bạn" (you) folds to "ban" (busy).
-    cue_starts = [at for at in sorted(cues) if at == first or not clause[at:].lower().startswith("bạn")]
+    cue_starts = [at for at in sorted(cues) if not clause[at:].lower().startswith("bạn")]
+    if not cue_starts:
+        return [_Request(0, len(clause), 0, None, "")]
     day_starts = [token.start for token in days]
     range_starts = [token.start for token in ranges]
     range_ends = [token.end for token in ranges]
@@ -364,7 +373,7 @@ def _requests(
     split_ends = list(splits)
 
     requests: list[_Request] = []
-    start, current = 0, first
+    start, current = 0, cue_starts[0]
     for idx, at in enumerate(cue_starts[1:], start=1):
         next_at = cue_starts[idx + 1] if idx + 1 < len(cue_starts) else len(clause)
         after_splits = _between(split_ends, at + 1, next_at)

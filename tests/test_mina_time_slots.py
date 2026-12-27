@@ -283,3 +283,43 @@ def test_long_multi_slot_inputs_stay_fast(message):
     elapsed = time.perf_counter() - t0
     assert elapsed < 1.0, f"took {elapsed:.3f}s"
     assert result.actions or result.clarification
+
+
+# --- Issue #707 regressions ---
+
+
+def test_vi_dung_and_tranh_thu_are_not_blocked_as_negations():
+    lang_res = _parse("dùng tiếng anh cho giao diện nhé")
+    assert lang_res.clarification is None
+    assert len(lang_res.actions) == 1
+    assert lang_res.actions[0].kind == "update_profile"
+    assert lang_res.actions[0].payload == {"language": "en"}
+
+    assert _slots("mình rảnh ngày mai 8h-10h, tranh thủ ôn tập") == [
+        ("free", f"{WED} 08", f"{WED} 10")
+    ]
+    # True accented and unaccented negations remain blocked.
+    assert _parse("đừng đổi ngôn ngữ sang tiếng anh").actions == ()
+    assert _parse("dung them lich ban thu 2 8h-10h").actions == ()
+    assert _parse("tránh xếp lịch thứ 2 8h-10h").actions == ()
+
+
+def test_vi_ban_you_not_busy_and_ban_ngay_parses():
+    you_res = _parse("bạn thứ 2 8h-10h")
+    assert you_res.actions == ()
+    assert you_res.clarification is None
+
+    assert _slots("bận ngày 30/12 từ 8h đến 10h") == [
+        ("busy", f"{WED2} 08", f"{WED2} 10")
+    ]
+
+
+def test_vi_expand_time_slots_uses_vietnamese_prefixes():
+    expanded = expand_time_slots("mình bận thứ 2 8h-10h, rảnh thứ 3 14h-16h", "vi", NOW)
+    assert len(expanded) == 2
+    assert all("I'm " not in slot for slot in expanded)
+    assert expanded[1].startswith("mình rảnh ")
+    assert _slots("mình bận thứ 2 8h-10h, rảnh thứ 3 14h-16h") == [
+        ("busy", f"{MON} 08", f"{MON} 10"),
+        ("free", f"{TUE} 14", f"{TUE} 16"),
+    ]
