@@ -144,7 +144,7 @@ def test_grade_diagnostic_score_pct_reflects_only_mapped_reported_courses():
         ("dq_os_1", ("heap memory", "open files", "separate registers")),
         ("dq_m11_lg", ("[-1; 1]", "tập giá trị")),
         ("dq_m11_ds", ("(n - 1)d", "19")),
-        ("dq_m11_gh", ("= 1",)),
+        ("dq_m11_gh", ("= 0",)),
         ("dq_m11_dh", ("n x^{n-1}", "bằng 0", "3x^2")),
         ("dq_m11_hkg", ("hai đường thẳng cắt nhau",)),
         ("dq_m11_xs", ("P(A) · P(B)", "P(AB)")),
