@@ -643,6 +643,8 @@ def companion_reply(
             context_snapshot=snapshot,
             language=user.language,
         )
+        # Release the read transaction before live LLM calls (#704).
+        db.rollback()
         try:
             reply = companion.reply(context, data.message, require_live=data.require_live)
         except ProviderTimeout as exc:

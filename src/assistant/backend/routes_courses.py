@@ -423,7 +423,10 @@ def propose_concepts(
     previous = [decode_concept(row) for row in db.execute(text(
                     "SELECT slug, title, summary, source_pages, source_refs FROM concepts "
                     "WHERE course_id = :course_id"), {"course_id": course_id}).mappings()]
+    # Release the read transaction before live LLM concept extraction (#704).
+    db.rollback()
     with track_llm_usage(db, "concepts_propose", now):
+        extracted_by_deck: list[tuple[str, list[dict]]] = []
         for name, (pages, notes) in decks.items():
             # Each deck revises only what it cites; other decks' concepts stay known by name.
             deck_previous = [{**c, "source_pages": pages_in(c, name)} for c in previous]
@@ -434,6 +437,8 @@ def propose_concepts(
             # reported rather than shown as an empty deck.
             if not concepts and failed:
                 raise HTTPException(503, "concepts_unavailable")
+            extracted_by_deck.append((name, concepts))
+        for name, concepts in extracted_by_deck:
             save_concepts(db, course_id, concepts, name)
         try:
             db.commit()

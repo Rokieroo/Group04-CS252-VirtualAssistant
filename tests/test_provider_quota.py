@@ -11,7 +11,9 @@ from assistant.backend.provider_quota import (
     DAILY_ENV,
     LEARNER_ENV,
     parse_limits,
+    release_reservations,
     remaining_calls,
+    reserve_calls,
 )
 
 NOW = datetime(2030, 1, 7, 12, tzinfo=UTC)
@@ -99,3 +101,21 @@ def test_report_gives_each_provider_its_error_rate_and_p95_latency(db):
     [web] = cost_report(db, now=NOW, days=7)["providers"]
     assert web["p95_latency_ms"] == 19  # nearest rank: the 19th of 20 calls
     assert web["error_rate"] == pytest.approx(0.1)
+
+
+def test_reserve_calls_commits_quota_and_excludes_reservations_from_cost_report(db, monkeypatch):
+    monkeypatch.setenv(DAILY_ENV, "web=3")
+    monkeypatch.delenv(LEARNER_ENV, raising=False)
+    ann, bob = learner(db, "ann@example.com"), learner(db, "bob@example.com")
+    db.commit()
+
+    granted, reserved_ids = reserve_calls(db, ann, NOW, max_per_provider=2)
+    db.commit()
+    assert granted == {"web": 2}
+    assert len(reserved_ids) == 2
+    assert remaining_calls(db, bob, NOW) == {"web": 1}
+    assert cost_report(db, now=NOW, days=7)["providers"] == []
+
+    release_reservations(db, reserved_ids)
+    db.commit()
+    assert remaining_calls(db, bob, NOW) == {"web": 3}

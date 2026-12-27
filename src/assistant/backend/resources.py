@@ -61,7 +61,7 @@ from .models import (
     Syllabus,
     User,
 )
-from .provider_quota import remaining_calls
+from .provider_quota import release_reservations, reserve_calls
 
 log = logging.getLogger(__name__)
 
@@ -472,17 +472,30 @@ def search_resources(db: Session, payload: dict, now: datetime) -> dict:
     if cached is not None:
         curation, stats = Curation.from_dict(cached), None
     else:
-        quota = remaining_calls(db, user_id, now)
+        quota, reserved_ids = reserve_calls(db, user_id, now)
         service = make_search(db, quota)
-        holds_pg_quota_lock = bool(quota) and db.get_bind().dialect.name == "postgresql"
-        if not holds_pg_quota_lock:
+        # Commit quota reservations (releasing PostgreSQL advisory locks) or close the read
+        # transaction BEFORE running slow external HTTP/LLM calls (#704).
+        if reserved_ids:
+            db.commit()
+        else:
             db.rollback()
-        curation, stats = _search(target, learner, SimpleNamespace(title=course_title), service)
+        try:
+            curation, stats = _search(target, learner, SimpleNamespace(title=course_title), service)
+        except Exception:
+            if reserved_ids:
+                db.rollback()
+                release_reservations(db, reserved_ids)
+                db.commit()
+            raise
+        if reserved_ids:
+            release_reservations(db, reserved_ids)
         # Results a quota cut short would stand in for a full search for 7 days.
         if not getattr(service, "last_skipped", None):
             store_search(db, signature, asdict(curation), now)
 
-    if db.get(RoadmapNode, node_id, populate_existing=True) is None:
+    node = db.get(RoadmapNode, node_id, populate_existing=True)
+    if node is None:
         return {"status": "node_deleted"}
     _link(db, node_id, curation)
     search = _log(db, node, user_id, curation, stats, now)

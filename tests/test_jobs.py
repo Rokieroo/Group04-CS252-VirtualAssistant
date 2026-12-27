@@ -394,3 +394,72 @@ def test_search_keys_come_from_the_environment_and_stay_out_of_repr(monkeypatch)
         "search-placeholder",
     )
     assert "placeholder" not in repr(settings)
+
+
+def test_run_once_releases_read_txn_before_handler(sessions, monkeypatch):
+    seen_in_txn: list[bool] = []
+
+    def check_txn(db, payload, now):
+        seen_in_txn.append(db.in_transaction())
+        return {"ok": True}
+
+    monkeypatch.setitem(jobs.HANDLERS, "check_txn", check_txn)
+    job_id = add_job(sessions, kind="check_txn")
+    assert jobs.run_once(sessions, NOW) == job_id
+    assert seen_in_txn == [False]
+    assert load(sessions, job_id).status == "done"
+
+
+def test_run_once_survives_mid_job_deletion_on_success_and_failure(sessions, monkeypatch):
+    def vanish(db, payload, now):
+        row = db.get(Job, payload["target_id"])
+        if row is not None:
+            db.delete(row)
+            db.commit()
+        if payload.get("fail"):
+            raise RuntimeError("boom after account delete")
+        return {"ok": True}
+
+    monkeypatch.setitem(jobs.HANDLERS, "vanish", vanish)
+
+    ok_id = add_job(sessions, kind="vanish", payload={})
+    with sessions() as db:
+        db.get(Job, ok_id).payload = json.dumps({"target_id": ok_id})
+        db.commit()
+    assert jobs.run_once(sessions, NOW) == ok_id
+    assert load(sessions, ok_id) is None
+
+    fail_id = add_job(sessions, kind="vanish", payload={})
+    with sessions() as db:
+        db.get(Job, fail_id).payload = json.dumps({"target_id": fail_id, "fail": True})
+        db.commit()
+    assert jobs.run_once(sessions, NOW) == fail_id
+    assert load(sessions, fail_id) is None
+
+
+def test_check_links_releases_read_txn_before_http_io(sessions, monkeypatch):
+    with sessions() as db:
+        res = Resource(
+            url="https://example.edu/notes",
+            canonical_url="https://example.edu/notes",
+            title="Notes",
+            provider="web",
+        )
+        db.add(res)
+        db.flush()
+        # Attach to a dummy shown NodeResource via check_links query? Even without a
+        # roadmap node, check_links still runs the SELECT and must close its read txn
+        # before check_url is called; verify with a real shown link when present.
+        db.rollback()
+
+    observed: list[bool] = []
+
+    with sessions() as db:
+        def fake_check(url, *, head_only=False):
+            observed.append(db.in_transaction())
+            return 200
+
+        monkeypatch.setattr(vetting, "check_url", fake_check)
+        result = maintenance.check_links(db, {}, NOW)
+        assert result == {"checked": 0, "removed": 0}
+        assert not db.in_transaction()

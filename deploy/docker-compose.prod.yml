@@ -165,6 +165,14 @@ services:
     networks: [internal]
     depends_on:
       migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - test -f /backups/.last_ok && test "$$(($$(date +%s) - $$(date -r /backups/.last_ok +%s)))" -lt "$$(( $${BACKUP_INTERVAL_SECONDS:-86400} + 3600 ))"
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
     logging: *logging
 
 networks:

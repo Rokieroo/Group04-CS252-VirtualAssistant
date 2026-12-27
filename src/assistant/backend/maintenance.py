@@ -58,16 +58,20 @@ def check_links(db: Session, payload: dict, now: datetime) -> dict:
         .order_by(Resource.id)
         .limit(BATCH)
     ).all()
-    statuses = [vetting.check_url(resource.url) for resource in due]
-    if len(due) >= 3 and all(status is None for status in statuses):
+    due_items = [(resource.id, resource.url) for resource in due]
+    # Close the read transaction before sequential HTTP checks (#704).
+    db.rollback()
+    statuses = [vetting.check_url(url) for _, url in due_items]
+    if len(due_items) >= 3 and all(status is None for status in statuses):
         raise NetworkDown  # retried later with backoff
     removed = 0
-    for resource, status in zip(due, statuses):
-        if _record_check(resource, status, now):
+    for (resource_id, _), status in zip(due_items, statuses):
+        resource = db.get(Resource, resource_id)
+        if resource is not None and _record_check(resource, status, now):
             removed += _remove_everywhere(db, resource.id)
-    if len(due) == BATCH:
+    if len(due_items) == BATCH:
         enqueue(db, "check_links", now=now)
-    return {"checked": len(due), "removed": removed}
+    return {"checked": len(due_items), "removed": removed}
 
 
 @handler("check_pointer_links")
@@ -92,18 +96,24 @@ def check_pointer_links(db: Session, payload: dict, now: datetime) -> dict:
         .order_by(ExercisePointer.id)
         .limit(BATCH)
     ).all()
-    statuses = [vetting.check_url(pointer.url, head_only=True) for pointer in due]
-    if len(due) >= 3 and all(status is None for status in statuses):
+    due_items = [(pointer.id, pointer.url) for pointer in due]
+    # Close the read transaction before sequential HEAD requests (#704).
+    db.rollback()
+    statuses = [vetting.check_url(url, head_only=True) for _, url in due_items]
+    if len(due_items) >= 3 and all(status is None for status in statuses):
         raise NetworkDown
     dead = 0
-    for pointer, status in zip(due, statuses):
+    for (pointer_id, _), status in zip(due_items, statuses):
+        pointer = db.get(ExercisePointer, pointer_id)
+        if pointer is None:
+            continue
         if status in HEAD_REFUSED:  # only a GET could tell, and we may not send one
             pointer.last_checked_at, pointer.http_status = now, status
         else:
             dead += _record_check(pointer, status, now)
-    if len(due) == BATCH:
+    if len(due_items) == BATCH:
         enqueue(db, "check_pointer_links", now=now)
-    return {"checked": len(due), "dead": dead}
+    return {"checked": len(due_items), "dead": dead}
 
 
 def _record_check(row: Resource | ExercisePointer, status: int | None, now: datetime) -> bool:

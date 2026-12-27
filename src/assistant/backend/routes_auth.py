@@ -5,7 +5,7 @@ import hashlib
 import json
 import logging
 import secrets
-from collections import defaultdict
+from collections import defaultdict, deque
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -66,6 +66,53 @@ _dummy_hash = hash_password("unregistered-account-placeholder")
 MAX_FAILED_LOGINS = 5
 LOCKOUT = timedelta(minutes=15)
 _UNKNOWN_EMAIL_CACHE_CAP = 10_000
+AUTH_LOGIN_IP_PER_MINUTE = 30
+AUTH_REGISTER_IP_PER_MINUTE = 20
+_AUTH_IP_WINDOW = timedelta(minutes=1)
+_AUTH_IP_BUCKET_CAP = 10_000
+
+
+def _client_ip(request: Request) -> str:
+    """Return the caller IP (Caddy sets X-Forwarded-For; rightmost entry avoids spoofing)."""
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        parts = [part.strip() for part in forwarded.split(",") if part.strip()]
+        if parts:
+            return parts[-1]
+    return request.client.host if request.client and request.client.host else "unknown"
+
+
+def _enforce_auth_ip_limit(
+    request: Request, action: str, limit: int, now: datetime
+) -> None:
+    """Sliding-window per-IP rate limit on auth endpoints to stop Argon2id DoS (#704)."""
+    buckets: dict[tuple[str, str], deque[datetime]] | None = getattr(
+        request.app.state, "_auth_ip_buckets", None
+    )
+    if buckets is None:
+        buckets = {}
+        request.app.state._auth_ip_buckets = buckets
+    cutoff = now - _AUTH_IP_WINDOW
+    key = (action, _client_ip(request))
+    hits = buckets.get(key)
+    if hits is None:
+        if len(buckets) >= _AUTH_IP_BUCKET_CAP:
+            # Drop stale buckets first; fall back to oldest insertion if all are hot.
+            stale = [k for k, q in buckets.items() if not q or q[-1] <= cutoff]
+            for k in stale[:1000] or [next(iter(buckets))]:
+                buckets.pop(k, None)
+        hits = deque()
+        buckets[key] = hits
+    while hits and hits[0] <= cutoff:
+        hits.popleft()
+    if len(hits) >= limit:
+        retry_after = max(1, int((hits[0] + _AUTH_IP_WINDOW - now).total_seconds()))
+        raise HTTPException(
+            429,
+            "Too many requests. Try again later.",
+            headers={"Retry-After": str(retry_after)},
+        )
+    hits.append(now)
 
 
 def _unknown_email_key(email: str) -> str:
@@ -193,6 +240,7 @@ def issue_session(db, user, request):
 @router.post("/auth/register", response_model=TokenOut, status_code=201)
 async def register(data: Register, request: Request):
     now = request.app.state.now()
+    _enforce_auth_ip_limit(request, "register", AUTH_REGISTER_IP_PER_MINUTE, now)
     # We store only birth_year, so anyone turning 18 this calendar year may still be 17 (#628).
     may_be_minor = now.year - data.birth_year <= 18
     if may_be_minor and not data.parental_consent:
@@ -235,6 +283,7 @@ async def register(data: Register, request: Request):
 )
 async def login(data: Login, request: Request):
     now = request.app.state.now()
+    _enforce_auth_ip_limit(request, "login", AUTH_LOGIN_IP_PER_MINUTE, now)
 
     # 1. Read user credentials in a short session and release the pooled DB connection
     #    before running Argon2id so connections are never held idle-in-transaction (#233).
