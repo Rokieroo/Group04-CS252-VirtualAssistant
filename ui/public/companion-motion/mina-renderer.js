@@ -1,5 +1,5 @@
 const artwork = new Image();
-artwork.src = new URL("./mina-sprites.png", import.meta.url).href;
+artwork.src = new URL("./mina-sprites.webp", import.meta.url).href;
 
 function findSprite(artwork, column, row) {
   const width = Math.floor(artwork.naturalWidth / 2);
@@ -60,7 +60,7 @@ function drawSprite(pen, sprite, scale, bottom, direction) {
 // Mina's arms rest on whatever sits under the canvas (the chat card's top edge).
 const DESK_TOP = 498;
 const blinkArtwork = new Image();
-blinkArtwork.src = new URL("./mina-portrait-blink.png", import.meta.url).href;
+blinkArtwork.src = new URL("./mina-portrait-blink.webp", import.meta.url).href;
 // Same trimmed box as the open-eyed portrait above the desk; only the eyes differ.
 const blinkReady = blinkArtwork.decode().then(() => blinkArtwork, () => null);
 const BLINK_EVERY = 4300;
@@ -148,7 +148,7 @@ function makeSeatedBlink(seated, eyesClosed) {
 
 export async function loadMinaIdleRenderer(canvas) {
   const artwork = new Image();
-  artwork.src = new URL("./mina-idle-sprites.png", import.meta.url).href;
+  artwork.src = new URL("./mina-idle-sprites.webp", import.meta.url).href;
   const frames = await loadSprites(artwork);
   const pen = canvas.getContext("2d");
   if (!pen) throw new Error("Mina needs a canvas context");
@@ -171,7 +171,7 @@ export const scruffAnchor = { x: 166, y: 158 };
 
 export async function loadMinaLiftRenderer(canvas) {
   const artwork = new Image();
-  artwork.src = new URL("./mina-lift-sprites.png", import.meta.url).href;
+  artwork.src = new URL("./mina-lift-sprites.webp", import.meta.url).href;
   const frames = await loadSprites(artwork);
   const carry = frames[0];
   // Position of the pinched collar inside the trimmed first frame.
