@@ -213,7 +213,7 @@ def list_sources(
     course_id: str,
     db: DB,
     user: CurrentUser,
-    limit: int = Query(default=200, ge=1, le=1000),
+    limit: int | None = Query(default=None, ge=1, le=1000),
     offset: int = Query(default=0, ge=0),
     file_name: str | None = None,
     include_text: bool = True,
@@ -223,14 +223,13 @@ def list_sources(
     if file_name is not None:
         filters.append(Source.file_name == file_name)
     if include_text:
-        return db.scalars(
-            select(Source)
-            .where(*filters)
-            .order_by(Source.file_name, Source.page)
-            .offset(offset)
-            .limit(limit)
-        ).all()
-    rows = db.execute(
+        stmt = select(Source).where(*filters).order_by(Source.file_name, Source.page)
+        if offset > 0:
+            stmt = stmt.offset(offset)
+        if limit is not None:
+            stmt = stmt.limit(limit)
+        return db.scalars(stmt).all()
+    stmt = (
         select(
             Source.id,
             Source.file_name,
@@ -241,9 +240,12 @@ def list_sources(
         )
         .where(*filters)
         .order_by(Source.file_name, Source.page)
-        .offset(offset)
-        .limit(limit)
-    ).all()
+    )
+    if offset > 0:
+        stmt = stmt.offset(offset)
+    if limit is not None:
+        stmt = stmt.limit(limit)
+    rows = db.execute(stmt).all()
     return [
         SourceOut(
             id=r.id,

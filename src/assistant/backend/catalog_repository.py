@@ -6,6 +6,7 @@ selects for them again once new sources are verified.
 
 import json
 import threading
+import weakref
 from collections import OrderedDict, defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
@@ -14,7 +15,7 @@ from typing import NamedTuple
 
 import numpy as np
 from sqlalchemy import exists, func, inspect, select
-from sqlalchemy.orm import aliased
+from sqlalchemy.orm import aliased, defer
 
 from app.catalog.institutions import domain_of, parent_domains
 from app.catalog.matching import CatalogIndex
@@ -138,6 +139,23 @@ def _passes_read_gate(resource: Resource, checks, now, policy) -> tuple[bool, in
     return True, policy_tier
 
 
+_PROFICIENCY_COLUMN_CACHE: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+
+
+def _has_resource_proficiency_column(db) -> bool:
+    bind = db.get_bind()
+    engine = getattr(bind, "engine", bind)
+    cached = _PROFICIENCY_COLUMN_CACHE.get(engine)
+    if cached is not None:
+        return cached
+    has_col = any(
+        col["name"] == "proficiency_level"
+        for col in inspect(db.connection()).get_columns(Resource.__tablename__)
+    )
+    _PROFICIENCY_COLUMN_CACHE[engine] = has_col
+    return has_col
+
+
 def verified_resource_map(db, now, resource_ids) -> dict[str, str]:
     """Scoped ``resource_id -> canonical_url`` for already-identified resources.
 
@@ -150,6 +168,8 @@ def verified_resource_map(db, now, resource_ids) -> dict[str, str]:
     policy = default_policy()
     checks = _load_verified_checks(db, ids)
     stmt = select(Resource).where(Resource.id.in_(ids), *_verified_resource_filter())
+    if not _has_resource_proficiency_column(db):
+        stmt = stmt.options(defer(Resource.proficiency_level))
     rows = db.scalars(stmt)
     return {
         r.id: r.canonical_url
@@ -233,11 +253,14 @@ def _build_catalog(db, now) -> tuple[VerifiedCatalog, datetime | None]:
         )
     }
     rows = []
+    has_proficiency = _has_resource_proficiency_column(db)
     catalog_stmt = (
         select(Resource, CatalogCourse)
         .outerjoin(CatalogCourse, Resource.catalog_course_id == CatalogCourse.id)
         .where(*verified_filter)
     )
+    if not has_proficiency:
+        catalog_stmt = catalog_stmt.options(defer(Resource.proficiency_level))
     for resource, course in db.execute(catalog_stmt):
         ok, policy_tier = _passes_read_gate(resource, checks, now, policy)
         if not ok:
@@ -263,7 +286,7 @@ def _build_catalog(db, now) -> tuple[VerifiedCatalog, datetime | None]:
                 "verification_status": "verified",
                 "lang": resource.lang,
                 "level": course.level if course else "undergrad",
-                "proficiency_level": resource.proficiency_level,
+                "proficiency_level": resource.proficiency_level if has_proficiency else None,
                 "domain": domain_of(resource.url),
                 "tier": tier,
                 "subjects": tags[resource.id],
