@@ -732,7 +732,7 @@ def companion_daily_minutes(db: Session, user: User, now: datetime) -> float:
     zone = _user_zone(user.timezone)
     local_date = now.astimezone(zone).date()
     day_start_utc = datetime.combine(local_date, time.min, zone).astimezone(UTC)
-    day_end_utc = day_start_utc + timedelta(days=1)
+    day_end_utc = datetime.combine(local_date + timedelta(days=1), time.min, zone).astimezone(UTC)
     timestamps = list(
         db.scalars(
             select(ChatMessage.created_at)
@@ -756,7 +756,7 @@ def companion_status(
     zone = _user_zone(user.timezone)
     local_date = now.astimezone(zone).date()
     day_start_utc = datetime.combine(local_date, time.min, zone).astimezone(UTC)
-    day_end_utc = day_start_utc + timedelta(days=1)
+    day_end_utc = datetime.combine(local_date + timedelta(days=1), time.min, zone).astimezone(UTC)
 
     mode = companion_mode(user, local_date, girlfriend_enabled)
     access = girlfriend_access_state(user, local_date, girlfriend_enabled)

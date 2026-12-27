@@ -67,9 +67,13 @@ def search_node_resources(
         raise HTTPException(404, "Roadmap node not found")
 
     now = request.app.state.now()
+    dedupe_key = f"search_resources:{node.id}:{now.date().isoformat()}"
     # Hold the learner's quota lock until commit so parallel requests at 19/20 can't
     # both pass the count and go over the hourly limit.
     lock_search_quota(db, user.id)
+    existing = db.scalar(select(Job).where(Job.dedupe_key == dedupe_key))
+    if existing is not None:
+        return {"run_id": existing.id}
     if recent_searches(db, user.id, now) >= SEARCHES_PER_HOUR:
         raise HTTPException(
             429,
@@ -78,8 +82,16 @@ def search_node_resources(
         )
 
     job = enqueue(
-        db, "search_resources", {"node_id": node.id}, now=now, user_id=user.id
+        db,
+        "search_resources",
+        {"node_id": node.id},
+        now=now,
+        user_id=user.id,
+        dedupe_key=dedupe_key,
     )
+    if job is None:
+        existing = db.scalar(select(Job).where(Job.dedupe_key == dedupe_key))
+        return {"run_id": existing.id}
     db.commit()
     return {"run_id": job.id}
 

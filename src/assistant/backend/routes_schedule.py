@@ -1,6 +1,6 @@
 """Availability, calendar, today's study list, planning/replanning, check-ins and reminders."""
 
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated
 from zoneinfo import ZoneInfo
 
@@ -230,19 +230,20 @@ def check_in(entry_id: str, data: CheckIn, request: Request, db: DB, user: Curre
 def weekly_report(
     request: Request, db: DB, user: CurrentUser, start_date: date | None = None
 ):
-    local = request.app.state.now().astimezone(ZoneInfo(user.timezone)).date()
+    zone = ZoneInfo(user.timezone)
+    local = request.app.state.now().astimezone(zone).date()
     start_date = start_date or local - timedelta(days=local.weekday())
     report = progress_report(db, user, start_date)
-    start = datetime.combine(start_date, time.min, ZoneInfo(user.timezone))
+    start = datetime.combine(start_date, time.min, zone).astimezone(UTC)
+    end = datetime.combine(start_date + timedelta(days=7), time.min, zone).astimezone(UTC)
     count = db.scalar(
         select(func.count(ReviewLog.id)).where(
             ReviewLog.user_id == user.id,
             ReviewLog.reviewed_at >= start,
-            ReviewLog.reviewed_at < start + timedelta(days=7),
+            ReviewLog.reviewed_at < end,
         )
     )
     now = request.app.state.now()
-    end = start + timedelta(days=7)
     tasks = select(func.count(func.distinct(Task.roadmap_node_id))).where(
         Task.assignee_id == user.id, Task.due_at >= start, Task.due_at < end
     )

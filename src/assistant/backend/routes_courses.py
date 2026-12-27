@@ -209,13 +209,53 @@ def get_course_insights(course_id: str, request: Request, db: DB, user: CurrentU
 
 
 @router.get("/courses/{course_id}/sources", response_model=list[SourceOut])
-def list_sources(course_id: str, db: DB, user: CurrentUser):
+def list_sources(
+    course_id: str,
+    db: DB,
+    user: CurrentUser,
+    limit: int = Query(default=200, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
+    file_name: str | None = None,
+    include_text: bool = True,
+):
     owned_course(db, course_id, user.id)
-    return db.scalars(
-        select(Source)
-        .where(Source.course_id == course_id)
+    filters = [Source.course_id == course_id]
+    if file_name is not None:
+        filters.append(Source.file_name == file_name)
+    if include_text:
+        return db.scalars(
+            select(Source)
+            .where(*filters)
+            .order_by(Source.file_name, Source.page)
+            .offset(offset)
+            .limit(limit)
+        ).all()
+    rows = db.execute(
+        select(
+            Source.id,
+            Source.file_name,
+            Source.page,
+            Source.kind,
+            Source.material_kind,
+            Source.created_at,
+        )
+        .where(*filters)
         .order_by(Source.file_name, Source.page)
+        .offset(offset)
+        .limit(limit)
     ).all()
+    return [
+        SourceOut(
+            id=r.id,
+            file_name=r.file_name,
+            page=r.page,
+            text="",
+            kind=r.kind,
+            material_kind=r.material_kind,
+            created_at=r.created_at,
+        )
+        for r in rows
+    ]
 
 
 def _sanitize_file_name(raw: str | None) -> str:

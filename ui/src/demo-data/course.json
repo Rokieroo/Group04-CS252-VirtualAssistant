@@ -1,5 +1,5 @@
 {
-  "schema": "93982feedb09104bcb39b9a2dcb6f42dc53279e66b053398cf104ea38fe6c67a",
+  "schema": "eb11a71e5e4a523800915d835e5e06620c9e33b235db26f0a18e858d3aa68ae8",
   "responses": {
     "POST /roadmap-nodes/00000000-0000-0000-0000-00010000000a/exercises/7020eda5-dd40-5119-95e9-bb5c09ca34e0/hints": {
       "exercise_id": "7020eda5-dd40-5119-95e9-bb5c09ca34e0",
@@ -1665,7 +1665,7 @@
       ],
       "reminder_due": false,
       "reminder_enabled": true,
-      "next_week_deadline": "2026-12-06T23:59:59+07:00",
+      "next_week_deadline": "2026-12-06T16:59:59Z",
       "review_count": 0,
       "start_date": "2026-11-23",
       "end_date": "2026-11-29",
