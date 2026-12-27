@@ -877,6 +877,36 @@ it("translates proactive trigger page names in Vietnamese", async () => {
   expect(await screen.findByRole("button", { name: "Mở Lịch học" })).toBeTruthy();
 });
 
+it("dismisses proactive triggers using user timezone date and prunes expired trigger keys (#709)", async () => {
+  // 2026-06-15T18:00:00Z is already 2026-06-16 01:00 in Asia/Ho_Chi_Minh (UTC+7).
+  const nowSpy = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-06-15T18:00:00Z"));
+  localStorage.setItem("pathly.mina.trigger.2026-06-10.review_due", "1");
+  localStorage.setItem("pathly.mina.trigger.2026-06-16.other", "1");
+  const user = { ...adult, timezone: "Asia/Ho_Chi_Minh", girlfriend_access: "hidden" };
+  const api = (m: string, p: string, b: unknown) => {
+    if (p === "/ai/status") {
+      return {
+        ...status("hidden"),
+        triggers: [{ kind: "review_due", title: "Review due", message: "Time to review.", cta_page: "Schedule" }],
+      };
+    }
+    return minaApi(user, "hidden")(m, p, b);
+  };
+  try {
+    renderNight(<Mina />, { api });
+    fireEvent.click(await screen.findByRole("button", { name: "Mina’s options" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open chat" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Dismiss" }));
+
+    expect(localStorage.getItem("pathly.mina.trigger.2026-06-16.review_due")).toBe("1");
+    expect(localStorage.getItem("pathly.mina.trigger.2026-06-15.review_due")).toBeNull();
+    expect(localStorage.getItem("pathly.mina.trigger.2026-06-10.review_due")).toBeNull();
+    expect(localStorage.getItem("pathly.mina.trigger.2026-06-16.other")).toBe("1");
+  } finally {
+    nowSpy.mockRestore();
+  }
+});
+
 const studyBudget = (user: object, weekly_hours: number, max_daily_minutes: number) =>
   renderNight(<Settings />, {
     route: "settings",
