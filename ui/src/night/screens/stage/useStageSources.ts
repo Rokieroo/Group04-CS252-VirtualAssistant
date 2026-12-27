@@ -166,7 +166,9 @@ export function useStageSources(nodeId: string | null, preview: boolean): StageS
 
   const searchAgain = useCallback(async () => {
     if (!nodeId) return;
+    const v = version.current;
     await searchNodeResources(nodeId);
+    if (v !== version.current) return;
     setPolls(0);
     setFound((f) => ({ status: "searching", resources: f?.resources ?? [], gaps: f?.gaps ?? [] }));
     await load(true);

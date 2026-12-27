@@ -377,6 +377,29 @@ it("keeps girlfriend mode in Settings after switching modes back and forth", asy
   await waitFor(() => expect(me.companion_mode).toBe("girlfriend"));
 });
 
+it("sends PATCH /me to recover Study buddy when girlfriend mode is disallowed (#708)", async () => {
+  const patches: unknown[] = [];
+  renderNight(<Settings />, {
+    route: "settings",
+    api: (m, p, body) => {
+      if (p === "/me" && m === "PATCH") {
+        patches.push(body);
+        return { ...adult, account_level: "k12", language: "en", girlfriend_access: "hidden", ...(body as object) };
+      }
+      if (p === "/me") return { ...adult, account_level: "k12", language: "en", companion_mode: "girlfriend", girlfriend_access: "hidden" };
+      if (p === "/courses") return [];
+      if (p === "/me/learning-preferences") return { guide_enabled: true, weekly_reminder: false };
+      return undefined;
+    },
+  });
+  const toggle = await screen.findByRole("switch", { name: "Mina on" });
+  expect(toggle.getAttribute("aria-checked")).toBe("false");
+  fireEvent.click(toggle);
+  await waitFor(() => expect(patches).toContainEqual({ companion_mode: "buddy" }));
+  const modes = within(await screen.findByRole("radiogroup", { name: "Mina's mode" }));
+  expect(modes.getByRole("radio", { name: "Study buddy" }).getAttribute("aria-checked")).toBe("true");
+});
+
 const queueItem = (id: string, title: string, fail = false) => ({
   id,
   title,

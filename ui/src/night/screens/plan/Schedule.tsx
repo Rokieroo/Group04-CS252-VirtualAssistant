@@ -893,6 +893,7 @@ type KeptTask = { task: Task | null; values: Record<string, string> };
 
 function TaskModal({ task, goals, onClose, onSaved }: { task: Task | null; goals: { id: string; title: string }[]; onClose: () => void; onSaved: (task: Task, msg: string) => void }) {
   const L = useL();
+  const tz = useApp().user?.timezone;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [kept] = useState(() => readUnsaved<KeptTask>(TASK_KEY)?.values);
@@ -911,7 +912,7 @@ function TaskModal({ task, goals, onClose, onSaved }: { task: Task | null; goals
         const saved = await editTask(task.id, { title: s("title"), duration_minutes: Number(s("minutes")), priority: Number(s("priority")) });
         onSaved(saved, L("Task updated. Propose a new plan to reschedule it.", "Đã cập nhật nhiệm vụ. Hãy xếp lại lịch."));
       } else {
-        const saved = await addTask({ title: s("title"), duration_minutes: Number(s("minutes")), priority: Number(s("priority")), due_at: isoOf(s("due")), goal_id: s("goal") || null });
+        const saved = await addTask({ title: s("title"), duration_minutes: Number(s("minutes")), priority: Number(s("priority")), due_at: isoOf(s("due"), tz), goal_id: s("goal") || null });
         onSaved(saved, L("Task added. Plan your week to schedule it.", "Đã thêm nhiệm vụ. Hãy xếp lịch tuần để đưa vào lịch."));
       }
     } catch (err) {
@@ -949,7 +950,7 @@ function TaskModal({ task, goals, onClose, onSaved }: { task: Task | null; goals
           <div className="grid g2">
             <label className="field">
               {L("Deadline", "Hạn chót")}
-              <input name="due" type="datetime-local" required defaultValue={kept?.due ?? localAfter(1440)} />
+              <input name="due" type="datetime-local" required defaultValue={kept?.due ?? localAfter(1440, tz)} />
             </label>
             <label className="field">
               {L("Goal", "Mục tiêu")}

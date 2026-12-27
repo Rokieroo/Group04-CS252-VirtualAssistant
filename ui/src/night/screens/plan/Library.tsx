@@ -1,14 +1,14 @@
 import "./preview";
 import "./plan.css";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { errorMessage } from "../../../api/backend";
+import { BackendError, call, errorMessage } from "../../../api/backend";
 import { fileInventory, jobStatuses, rememberJob, type Inventory } from "../../../api/courseFiles";
 import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Button, Chip, Empty, Head, Modal, Skeleton, Tabs, useToast } from "../../ui/kit";
-import { BUILTIN_PREPARED_ID, enrollPreparedCourse, fetchPreparedCourses, leavePreparedCourse, loadAllCourseBooks, loadAllCourseMaterialCounts, loadCourseBooks, uploadMaterial, type Book, type CourseBooksEntry, type PreparedCourse } from "./api";
+import { BUILTIN_PREPARED_ID, countMaterials, enrollPreparedCourse, fetchPreparedCourses, leavePreparedCourse, loadCourseBooks, uploadMaterial, type Book, type CourseBooksEntry, type LibraryResult, type PreparedCourse, type Resource } from "./api";
 import { ResourceLink, SourceReader, useL } from "./common";
 import { LibrarySaved } from "./LibrarySaved";
 import { guessKind, toApiMaterialKind, type ApiMaterialKind } from "../program/model";
@@ -29,6 +29,14 @@ type OverviewMaterialsState = {
 type OverviewBooksState = {
   ids: string;
   byCourse: Record<string, CourseBooksEntry>;
+  loading: boolean;
+  error: string | null;
+};
+
+export type OverviewLibState = {
+  ids: string;
+  data?: LibraryResult;
+  legacy404?: boolean;
   loading: boolean;
   error: string | null;
 };
@@ -64,6 +72,11 @@ export default function Library({ arg }: { arg?: string }) {
   const idsRef = useRef(ids);
   idsRef.current = ids;
 
+  const [libState, setLibState] = useState<OverviewLibState>({
+    ids: "",
+    loading: false,
+    error: null,
+  });
   const [materialsState, setMaterialsState] = useState<OverviewMaterialsState>({
     ids: "",
     byCourse: {},
@@ -78,19 +91,14 @@ export default function Library({ arg }: { arg?: string }) {
     error: null,
   });
 
+  const overviewReqRef = useRef(0);
   const matReqRef = useRef(0);
   const bookReqRef = useRef(0);
   const editedMineRef = useRef(new Set<string>());
   const editedBooksRef = useRef(new Set<string>());
 
-  const loadOverviewMaterials = useCallback((targetIds: string, replace = false) => {
+  const loadLegacyMaterials = useCallback((targetIds: string, replace = false) => {
     const req = ++matReqRef.current;
-    if (replace) editedMineRef.current.clear();
-    if (!targetIds) {
-      editedMineRef.current.clear();
-      setMaterialsState({ ids: "", byCourse: {}, failed: {}, loading: false, error: null });
-      return;
-    }
     const each = targetIds.split("|");
     const valid = new Set(each);
     setMaterialsState((prev) => {
@@ -99,52 +107,27 @@ export default function Library({ arg }: { arg?: string }) {
       for (const [k, v] of Object.entries(prev.byCourse)) if (valid.has(k)) byCourse[k] = v;
       return { ids: targetIds, byCourse, failed: {}, loading: true, error: null };
     });
-    loadAllCourseMaterialCounts(each).then(
-      (res) => {
-        if (req !== matReqRef.current || targetIds !== idsRef.current) return;
-        setMaterialsState((prev) => {
-          const byCourse: Record<string, number> = {};
-          const failed: Record<string, boolean> = {};
-          for (const id of each) {
-            if (!replace && editedMineRef.current.has(id) && hasOwn(prev.byCourse, id)) {
-              byCourse[id] = prev.byCourse[id];
-              continue;
-            }
-            if (hasOwn(res.byCourse, id)) byCourse[id] = res.byCourse[id];
-            if (res.failed[id]) failed[id] = true;
+    Promise.allSettled(each.map((id) => countMaterials(id))).then((results) => {
+      if (req !== matReqRef.current || targetIds !== idsRef.current) return;
+      setMaterialsState((prev) => {
+        const byCourse: Record<string, number> = {};
+        const failed: Record<string, boolean> = {};
+        results.forEach((res, i) => {
+          const id = each[i];
+          if (!replace && editedMineRef.current.has(id) && hasOwn(prev.byCourse, id)) {
+            byCourse[id] = prev.byCourse[id];
+            return;
           }
-          return { ids: targetIds, byCourse, failed, loading: false, error: null };
+          if (res.status === "fulfilled") byCourse[id] = res.value;
+          else failed[id] = true;
         });
-      },
-      (e: unknown) => {
-        if (req !== matReqRef.current || targetIds !== idsRef.current) return;
-        setMaterialsState((prev) => {
-          const byCourse: Record<string, number> = {};
-          if (!replace) {
-            for (const id of each) {
-              if (editedMineRef.current.has(id) && hasOwn(prev.byCourse, id)) byCourse[id] = prev.byCourse[id];
-            }
-          }
-          return {
-            ids: targetIds,
-            byCourse,
-            failed: {},
-            loading: false,
-            error: errorMessage(e, LRef.current("Could not load your files.", "Không tải được tệp của bạn.")),
-          };
-        });
-      },
-    );
+        return { ids: targetIds, byCourse, failed, loading: false, error: null };
+      });
+    });
   }, []);
 
-  const loadOverviewBooks = useCallback((targetIds: string, replace = false) => {
+  const loadLegacyBooks = useCallback((targetIds: string, replace = false) => {
     const req = ++bookReqRef.current;
-    if (replace) editedBooksRef.current.clear();
-    if (!targetIds) {
-      editedBooksRef.current.clear();
-      setBooksState({ ids: "", byCourse: {}, loading: false, error: null });
-      return;
-    }
     const each = targetIds.split("|");
     const valid = new Set(each);
     setBooksState((prev) => {
@@ -153,48 +136,136 @@ export default function Library({ arg }: { arg?: string }) {
       for (const [k, v] of Object.entries(prev.byCourse)) if (valid.has(k)) byCourse[k] = v;
       return { ids: targetIds, byCourse, loading: true, error: null };
     });
-    loadAllCourseBooks(each).then(
-      (res) => {
-        if (req !== bookReqRef.current || targetIds !== idsRef.current) return;
-        setBooksState((prev) => {
-          const byCourse: Record<string, CourseBooksEntry> = {};
-          for (const id of each) {
-            if (!replace && editedBooksRef.current.has(id) && hasOwn(prev.byCourse, id)) {
-              byCourse[id] = prev.byCourse[id];
-              continue;
-            }
-            if (hasOwn(res, id)) byCourse[id] = res[id];
+    Promise.allSettled(each.map((id) => loadCourseBooks(id))).then((results) => {
+      if (req !== bookReqRef.current || targetIds !== idsRef.current) return;
+      setBooksState((prev) => {
+        const byCourse: Record<string, CourseBooksEntry> = {};
+        results.forEach((res, i) => {
+          const id = each[i];
+          if (!replace && editedBooksRef.current.has(id) && hasOwn(prev.byCourse, id)) {
+            byCourse[id] = prev.byCourse[id];
+            return;
           }
-          return { ids: targetIds, byCourse, loading: false, error: null };
+          if (res.status === "fulfilled") byCourse[id] = { books: res.value.books, fromSyllabus: res.value.fromSyllabus };
+          else byCourse[id] = { books: [], fromSyllabus: false, failed: true };
         });
-      },
-      (e: unknown) => {
-        if (req !== bookReqRef.current || targetIds !== idsRef.current) return;
-        setBooksState((prev) => {
-          const byCourse: Record<string, CourseBooksEntry> = {};
-          if (!replace) {
-            for (const id of each) {
-              if (editedBooksRef.current.has(id) && hasOwn(prev.byCourse, id)) byCourse[id] = prev.byCourse[id];
-            }
-          }
-          return {
-            ids: targetIds,
-            byCourse,
-            loading: false,
-            error: errorMessage(e, LRef.current("Could not load textbooks.", "Không tải được sách giáo khoa.")),
-          };
-        });
-      },
-    );
+        return { ids: targetIds, byCourse, loading: false, error: null };
+      });
+    });
   }, []);
+
+  const loadOverview = useCallback(
+    (targetIds: string, replace = false) => {
+      const req = ++overviewReqRef.current;
+      ++matReqRef.current;
+      ++bookReqRef.current;
+      if (replace) {
+        editedMineRef.current.clear();
+        editedBooksRef.current.clear();
+      }
+      if (!targetIds) {
+        editedMineRef.current.clear();
+        editedBooksRef.current.clear();
+        setLibState({ ids: "", loading: false, error: null });
+        setMaterialsState({ ids: "", byCourse: {}, failed: {}, loading: false, error: null });
+        setBooksState({ ids: "", byCourse: {}, loading: false, error: null });
+        return;
+      }
+      const each = targetIds.split("|");
+      const valid = new Set(each);
+      setLibState((prev) => ({ ids: targetIds, data: replace ? undefined : prev.ids === targetIds ? prev.data : undefined, loading: true, error: null }));
+      setMaterialsState((prev) => {
+        if (replace) return { ids: targetIds, byCourse: {}, failed: {}, loading: true, error: null };
+        const byCourse: Record<string, number> = {};
+        for (const [k, v] of Object.entries(prev.byCourse)) if (valid.has(k)) byCourse[k] = v;
+        return { ids: targetIds, byCourse, failed: {}, loading: true, error: null };
+      });
+      setBooksState((prev) => {
+        if (replace) return { ids: targetIds, byCourse: {}, loading: true, error: null };
+        const byCourse: Record<string, CourseBooksEntry> = {};
+        for (const [k, v] of Object.entries(prev.byCourse)) if (valid.has(k)) byCourse[k] = v;
+        return { ids: targetIds, byCourse, loading: true, error: null };
+      });
+      call<{ items: (Resource & Book)[] }>("/library").then(
+        (result) => {
+          if (req !== overviewReqRef.current || targetIds !== idsRef.current) return;
+          if (!Array.isArray(result.items)) throw new Error("Resource catalog unavailable.");
+          const matCounts: Record<string, number> = {};
+          const booksByCourse: Record<string, CourseBooksEntry> = {};
+          for (const id of each) {
+            matCounts[id] = 0;
+            booksByCourse[id] = { books: [], fromSyllabus: false };
+          }
+          for (const item of result.items) {
+            if (item.kind === "user_material" && hasOwn(matCounts, item.course_id)) matCounts[item.course_id] += 1;
+            else if (item.kind === "textbook" && item.course_id && hasOwn(booksByCourse, item.course_id)) booksByCourse[item.course_id].books.push(item);
+          }
+          setLibState({ ids: targetIds, data: { items: result.items, legacy: false }, loading: false, error: null });
+          setMaterialsState((prev) => {
+            const byCourse: Record<string, number> = {};
+            for (const id of each) {
+              byCourse[id] = !replace && editedMineRef.current.has(id) && hasOwn(prev.byCourse, id) ? prev.byCourse[id] : matCounts[id];
+            }
+            return { ids: targetIds, byCourse, failed: {}, loading: false, error: null };
+          });
+          setBooksState((prev) => {
+            const byCourse: Record<string, CourseBooksEntry> = {};
+            for (const id of each) {
+              byCourse[id] = !replace && editedBooksRef.current.has(id) && hasOwn(prev.byCourse, id) ? prev.byCourse[id] : booksByCourse[id];
+            }
+            return { ids: targetIds, byCourse, loading: false, error: null };
+          });
+        },
+        (e: unknown) => {
+          if (req !== overviewReqRef.current || targetIds !== idsRef.current) return;
+          if (e instanceof BackendError && e.status === 404) {
+            setLibState({ ids: targetIds, legacy404: true, loading: false, error: null });
+            loadLegacyMaterials(targetIds, replace);
+            loadLegacyBooks(targetIds, replace);
+            return;
+          }
+          setLibState({ ids: targetIds, loading: false, error: errorMessage(e, LRef.current("Could not load Library.", "Không tải được Thư viện.")) });
+          setMaterialsState((prev) => {
+            const byCourse: Record<string, number> = {};
+            if (!replace) {
+              for (const id of each) {
+                if (editedMineRef.current.has(id) && hasOwn(prev.byCourse, id)) byCourse[id] = prev.byCourse[id];
+              }
+            }
+            return {
+              ids: targetIds,
+              byCourse,
+              failed: {},
+              loading: false,
+              error: errorMessage(e, LRef.current("Could not load your files.", "Không tải được tệp của bạn.")),
+            };
+          });
+          setBooksState((prev) => {
+            const byCourse: Record<string, CourseBooksEntry> = {};
+            if (!replace) {
+              for (const id of each) {
+                if (editedBooksRef.current.has(id) && hasOwn(prev.byCourse, id)) byCourse[id] = prev.byCourse[id];
+              }
+            }
+            return {
+              ids: targetIds,
+              byCourse,
+              loading: false,
+              error: errorMessage(e, LRef.current("Could not load textbooks.", "Không tải được sách giáo khoa.")),
+            };
+          });
+        },
+      );
+    },
+    [loadLegacyMaterials, loadLegacyBooks],
+  );
 
   useEffect(() => {
     const valid = new Set(ids ? ids.split("|") : []);
     for (const k of [...editedMineRef.current]) if (!valid.has(k)) editedMineRef.current.delete(k);
     for (const k of [...editedBooksRef.current]) if (!valid.has(k)) editedBooksRef.current.delete(k);
-    loadOverviewMaterials(ids, false);
-    loadOverviewBooks(ids, false);
-  }, [ids, loadOverviewMaterials, loadOverviewBooks]);
+    loadOverview(ids, false);
+  }, [ids, loadOverview]);
 
   const onMineCourseCount = useCallback((courseId: string, n: number) => {
     const currentIds = idsRef.current;
@@ -230,8 +301,23 @@ export default function Library({ arg }: { arg?: string }) {
     });
   }, []);
 
-  const reloadMaterials = useCallback(() => loadOverviewMaterials(idsRef.current, true), [loadOverviewMaterials]);
-  const reloadBooks = useCallback(() => loadOverviewBooks(idsRef.current, true), [loadOverviewBooks]);
+  const reloadOverview = useCallback(() => loadOverview(idsRef.current, true), [loadOverview]);
+  const reloadMaterials = useCallback(() => {
+    if (libState.legacy404) {
+      editedMineRef.current.clear();
+      loadLegacyMaterials(idsRef.current, true);
+    } else {
+      loadOverview(idsRef.current, true);
+    }
+  }, [libState.legacy404, loadLegacyMaterials, loadOverview]);
+  const reloadBooks = useCallback(() => {
+    if (libState.legacy404) {
+      editedBooksRef.current.clear();
+      loadLegacyBooks(idsRef.current, true);
+    } else {
+      loadOverview(idsRef.current, true);
+    }
+  }, [libState.legacy404, loadLegacyBooks, loadOverview]);
 
   const mineCount = ids && materialsState.ids === ids ? sumKnown(materialsState.byCourse, courseList) : undefined;
   const booksCount =
@@ -261,7 +347,7 @@ export default function Library({ arg }: { arg?: string }) {
         ]}
       />
       <div role="tabpanel">
-        {tab === "saved" && <LibrarySaved onCount={onSaved} />}
+        {tab === "saved" && <LibrarySaved onCount={onSaved} prefetched={{ ...libState, reload: reloadOverview }} />}
         {tab === "mine" && <MyMaterials overview={materialsState} onReloadOverview={reloadMaterials} onCourseCount={onMineCourseCount} />}
         {tab === "books" && <Textbooks overview={booksState} onReloadOverview={reloadBooks} onCourseCount={onBooksCourseCount} />}
         {tab === "prepared" && <Prepared onCount={onPrepared} />}

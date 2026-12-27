@@ -7,6 +7,7 @@ import { BackendError, call } from "../../../api/backend";
 import { uploadSource, type ApiMaterialKind } from "../../../api/courses";
 import { liveCoreService, type SyllabusDraft } from "../../../api/core";
 import { fetchRoadmapGraph } from "../../../api/graph";
+import { latestRoadmap } from "../../../api/latestRoadmap";
 import { checkSyllabusInput, uploadSyllabus } from "../../../api/syllabus";
 import type { Syllabus } from "../../../api/types";
 import { postSource } from "../../../api/uploads";
@@ -207,8 +208,7 @@ export async function buildRoadmap(
  */
 export async function committedRoadmap(courseId: string): Promise<string | null> {
   const list = await call<{ id: string; created_at?: string }[]>(`/courses/${enc(courseId)}/roadmaps`);
-  const latest = [...list].sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""))[0];
-  return latest?.id ?? null;
+  return latestRoadmap(list)?.id ?? null;
 }
 
 /** Topics of a mapped course, for the background graph. */

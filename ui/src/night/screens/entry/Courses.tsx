@@ -391,7 +391,7 @@ export default function Courses() {
   const list = app.courses ?? null;
   const visible = (list ?? []).filter((c) => !hidden.includes(c.id));
   const hiddenCourses = (list ?? []).filter((c) => hidden.includes(c.id));
-  const name = app.user?.name?.split(" ").slice(-1)[0] ?? "";
+  const name = app.user?.name?.trim().split(/\s+/).slice(-1)[0] ?? "";
 
   return (
     <>

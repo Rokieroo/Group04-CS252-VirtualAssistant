@@ -139,13 +139,17 @@ export function stamp(at: string, tz: string | undefined, vi: boolean) {
   }
 }
 
-/** A `datetime-local` value `minutes` from now (browser time, like the classic forms). */
-export function localAfter(minutes: number) {
-  const date = new Date(Date.now() + minutes * 60_000);
-  date.setSeconds(0, 0);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+/** A `datetime-local` value `minutes` from now in `tz` (or browser time when omitted). */
+export function localAfter(minutes: number, tz?: string) {
+  const target = Date.now() + minutes * 60_000;
+  const p = parts(target, tz);
+  return `${p.key}T${formatClock(minutesOfDay(target, tz))}`;
 }
-export const isoOf = (local: string) => new Date(local).toISOString();
+export function isoOf(local: string, tz?: string) {
+  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/.exec(local.trim());
+  if (!m) return new Date(local).toISOString();
+  return new Date(zonedTimeToUtcMs(m[1], Number(m[2]) * 60 + Number(m[3]), tz)).toISOString();
+}
 
 export interface DaySegment {
   day: string;

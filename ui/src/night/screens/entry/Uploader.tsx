@@ -81,6 +81,9 @@ export function entryLabels(vi: boolean) {
     duplicateBody: vi
       ? "Bạn có thể cập nhật đề cương cho môn này hoặc mở lại để tránh tạo khóa học trùng."
       : "Update that course’s syllabus instead, or open it to avoid creating a duplicate course.",
+    duplicateCleanupFailed: vi
+      ? "Không thể xóa tự động môn tạm vừa tạo — hãy xóa môn trống trong danh sách môn học."
+      : "Could not remove the temporary empty course automatically — please delete it from your courses list.",
     updateExisting: vi ? "Cập nhật môn đã có" : "Update existing",
     openExisting: vi ? "Mở môn đã có" : "Open existing",
     mismatchK12: vi
@@ -102,7 +105,7 @@ type Run =
   /** "Detect for me" could not tell: the learner picks, and the same input runs on. */
   | { phase: "ask"; name: string; pick: (kind: "subject" | "curriculum") => void }
   /** The document is for a course the learner already has: `again` runs it the way they choose. */
-  | { phase: "duplicate"; course: Course; again: (choice: { existing: Course } | { separate: true }) => void }
+  | { phase: "duplicate"; course: Course; cleanupFailed?: boolean; again: (choice: { existing: Course } | { separate: true }) => void }
   /** `retry` resumes this run (the same input, or the same finished course); a new file starts over. */
   | { phase: "error"; problem: Problem; retry?: () => void };
 
@@ -328,8 +331,14 @@ export function useLaunch() {
         if (!guard.ok()) return;
         if (out.status === "duplicate") {
           void app.reloadCourses();
-          if (alive.current) setRun({ phase: "duplicate", course: out.course, again: (choice) => void launch(input, chosen, { goals, ...choice }) });
-          else toast(L.duplicateTitle(out.course.title)); // left the page: say why no course was added
+          if (alive.current)
+            setRun({
+              phase: "duplicate",
+              course: out.course,
+              cleanupFailed: out.cleanupFailed,
+              again: (choice) => void launch(input, chosen, { goals, ...choice }),
+            });
+          else toast([L.duplicateTitle(out.course.title), ...(out.cleanupFailed ? [L.duplicateCleanupFailed] : [])].join(" ")); // left the page: say why no course was added
           return;
         }
         if (!alive.current) {
@@ -466,7 +475,7 @@ export function Uploader({ variant, onGoalMode }: { variant: "start" | "page"; o
   const pasteMismatch = text.trim() ? detectLevelMismatch(level, text) : null;
 
   const seg = <Seg label={L.kindLabel} options={L.kinds} value={kind} onChange={setKind} />;
-  const duplicateAlert = (dup: Course, onUpdate: () => void, onCreate?: () => void) => {
+  const duplicateAlert = (dup: Course, onUpdate: () => void, onCreate?: () => void, cleanupFailed?: boolean) => {
     const actions = (
       <div className="row" style={onCreate ? { gap: 6, marginTop: 10 } : { gap: 6, flexWrap: "nowrap" }}>
         <Button sm variant="primary" onClick={onUpdate}>
@@ -486,6 +495,12 @@ export function Uploader({ variant, onGoalMode }: { variant: "start" | "page"; o
       // Three buttons beside the text would squeeze it on a phone: they go below it.
       <Alert action={onCreate ? undefined : actions}>
         <b>{L.duplicateTitle(dup.title)}</b> {L.duplicateBody}
+        {cleanupFailed && (
+          <>
+            <br />
+            {L.duplicateCleanupFailed}
+          </>
+        )}
         {onCreate && actions}
       </Alert>
     );
@@ -578,7 +593,7 @@ export function Uploader({ variant, onGoalMode }: { variant: "start" | "page"; o
   const outcome =
     run.phase === "duplicate" ? (
       <div className={big ? "en-error-start" : undefined}>
-        {duplicateAlert(run.course, () => run.again({ existing: run.course }), () => run.again({ separate: true }))}
+        {duplicateAlert(run.course, () => run.again({ existing: run.course }), () => run.again({ separate: true }), run.cleanupFailed)}
       </div>
     ) : run.phase === "error" ? (
       <div className={big ? "en-error-start" : undefined}>

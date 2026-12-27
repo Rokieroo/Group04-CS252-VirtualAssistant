@@ -15,6 +15,7 @@ import Library from "./Library";
 import Recap from "./Recap";
 import Schedule from "./Schedule";
 import { formatTodayReason } from "./todayReason";
+import { isoOf, localAfter } from "./when";
 
 /** Like renderNight, but passes pathname + search so tests can inspect query parameters. */
 function renderWithUrl(
@@ -248,27 +249,25 @@ it("shows the first-week empty state on the recap", async () => {
 });
 
 it("shows a count on every Library tab before it is opened", async () => {
+  const calls: Call[] = [];
   renderWithUrl(<Library />, {
     route: "library",
-    api: api([], (_m, p) => {
-      if (p === "/library?kind=user_material")
+    api: api(calls, (_m, p) => {
+      if (p === "/library")
         return {
           items: [
             { id: "m1", course_id: "c1", kind: "user_material", title: "Week06_Slides.pdf", pages: 2 },
             { id: "m2", course_id: "c1", kind: "user_material", title: "Notes.docx", pages: 1 },
+            { id: "tb1", course_id: "c1", kind: "textbook", title: "Introduction to Algorithms", source_page: 4 },
           ],
         };
-      if (p === "/library?kind=textbook")
-        return {
-          items: [{ id: "tb1", course_id: "c1", kind: "textbook", title: "Introduction to Algorithms", source_page: 4 }],
-        };
-      if (p === "/library") return { items: RESOURCES };
       return undefined;
     }),
   });
   const tabs = await screen.findByRole("tablist", { name: "Library sections" });
   await waitFor(() => expect(within(tabs).getByRole("tab", { name: /My materials/ }).textContent).toContain("2"));
   await waitFor(() => expect(within(tabs).getByRole("tab", { name: /Textbooks/ }).textContent).toContain("1"));
+  expect(calls.filter((c) => c.path.startsWith("/library"))).toHaveLength(1);
 });
 
 const hours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
@@ -476,7 +475,7 @@ it("shows only the picked course's textbooks and opens that course's syllabus", 
     route: "library",
     api: api([], (_m, p) => {
       if (p === "/courses") return two;
-      if (p === "/library?kind=textbook")
+      if (p === "/library")
         return {
           items: [
             { id: "tb1", course_id: "c1", kind: "textbook", title: "Introduction to Algorithms", source_page: 4 },
@@ -597,18 +596,12 @@ it("clears a prior /library error alert when filtering strictly to Saved from st
 it("does not overwrite the unfiltered Saved count with stale Textbooks data when switching back to All types", async () => {
   let stage: "initial" | "textbook" | "reset" = "initial";
   let resetRequested = false;
-  let releaseReset!: () => void;
   renderNight(<Library />, {
     route: "library",
     api: api([], (_m, p) => {
       if (p === "/library") {
         if (stage === "textbook") return { items: RESOURCES.filter((r) => r.kind === "textbook") };
-        if (stage === "reset") {
-          resetRequested = true;
-          return new Promise((resolve) => {
-            releaseReset = () => resolve({ items: RESOURCES });
-          });
-        }
+        if (stage === "reset") resetRequested = true;
         return { items: RESOURCES };
       }
       return undefined;
@@ -624,13 +617,10 @@ it("does not overwrite the unfiltered Saved count with stale Textbooks data when
 
   stage = "reset";
   fireEvent.change(screen.getByLabelText("Resource type"), { target: { value: "" } });
-  await waitFor(() => expect(resetRequested).toBe(true));
-  // While the unfiltered refetch is still pending, stale Textbooks data (1 item) must not drop the count to 2.
-  expect(within(tabs).getByRole("tab", { name: /Saved/ }).textContent).toContain("4");
-
-  releaseReset();
+  // Returning to All types reuses the unfiltered Library response without dropping the count or refetching.
   expect(await screen.findByText("Week06_Slides.pdf")).toBeTruthy();
   expect(within(tabs).getByRole("tab", { name: /Saved/ }).textContent).toContain("4");
+  expect(resetRequested).toBe(false);
 });
 
 it("renders Week and Month calendars with valid ARIA grid rows and a focusable scroll region (#505)", async () => {
@@ -951,17 +941,12 @@ it("keeps multi-course tab badges at the all-courses total across opening a cour
     route: "library",
     api: api(calls, (m, p) => {
       if (p === "/courses") return two;
-      if (p === "/library?kind=user_material")
+      if (p === "/library")
         return {
           items: [
             { id: "m1", course_id: "c1", kind: "user_material", title: "a.pdf", pages: 1 },
             { id: "m2", course_id: "c2", kind: "user_material", title: "b.pdf", pages: 1 },
             { id: "m3", course_id: "c2", kind: "user_material", title: "c.pdf", pages: 1 },
-          ],
-        };
-      if (p === "/library?kind=textbook")
-        return {
-          items: [
             { id: "tb1", course_id: "c1", kind: "textbook", title: "CLRS", required: true },
             { id: "tb2", course_id: "c2", kind: "textbook", title: "OSTEP", required: false },
           ],
@@ -1006,10 +991,10 @@ it("lets learners return to All courses via CoursePicker in both My materials an
     route: "library",
     api: api([], (_m, p) => {
       if (p === "/courses") return two;
-      if (p === "/library?kind=user_material") return { items: [{ id: "m1", course_id: "c1", kind: "user_material", title: "a.pdf", pages: 1 }] };
-      if (p === "/library?kind=textbook")
+      if (p === "/library")
         return {
           items: [
+            { id: "m1", course_id: "c1", kind: "user_material", title: "a.pdf", pages: 1 },
             { id: "tb1", course_id: "c1", kind: "textbook", title: "CLRS", required: true },
             { id: "tb2", course_id: "c2", kind: "textbook", title: "OSTEP", required: false },
           ],
@@ -1035,27 +1020,28 @@ it("lets learners return to All courses via CoursePicker in both My materials an
   expect(screen.getByText("OSTEP")).toBeTruthy();
 });
 
-it("batches Library overview fetches into single /library calls without hitting any course's own files", async () => {
+it("batches Library overview fetches into a single /library call without hitting any course's own files", async () => {
   const calls: Call[] = [];
   const two = [...COURSES, { id: "c2", title: "Operating Systems", code: "CS333" }];
   renderWithUrl(<Library arg="mine" />, {
     route: "library",
     api: api(calls, (_m, p) => {
       if (p === "/courses") return two;
-      if (p === "/library?kind=user_material")
-        return { items: [{ id: "m1", course_id: "c1", kind: "user_material", title: "notes.pdf", pages: 1 }] };
-      if (p === "/library?kind=textbook")
-        return { items: [{ id: "tb1", course_id: "c1", kind: "textbook", title: "CLRS", required: true }] };
+      if (p === "/library")
+        return {
+          items: [
+            { id: "m1", course_id: "c1", kind: "user_material", title: "notes.pdf", pages: 1 },
+            { id: "tb1", course_id: "c1", kind: "textbook", title: "CLRS", required: true },
+          ],
+        };
       return undefined;
     }),
   });
   await screen.findByLabelText("My materials", { selector: ".lib-grid" });
-  await waitFor(() => expect(calls.some((c) => c.path === "/library?kind=textbook")).toBe(true));
   fireEvent.click(screen.getByRole("tab", { name: /Textbooks/ }));
   expect(await screen.findByRole("region", { name: "CS163 · Data Structures" })).toBeTruthy();
 
-  expect(calls.filter((c) => c.path === "/library?kind=user_material")).toHaveLength(1);
-  expect(calls.filter((c) => c.path === "/library?kind=textbook")).toHaveLength(1);
+  expect(calls.filter((c) => c.path.startsWith("/library"))).toHaveLength(1);
   expect(calls.some((c) => /\/courses\/.+\/(sources|materials)/.test(c.path))).toBe(false);
   expect(calls.some((c) => c.path.includes("course_id="))).toBe(false);
 });
@@ -1153,7 +1139,7 @@ it("handles dynamic courses growth while BooksOverview is mounted without crashi
       route: "library",
       api: api([], (_m, p) => {
         if (p === "/courses") return courseList;
-        if (p === "/library?kind=textbook")
+        if (p === "/library")
           return {
             items: [
               { id: "tb1", course_id: "c1", kind: "textbook", title: "CLRS", required: true },
@@ -1189,15 +1175,14 @@ it("uses Vietnamese K-12 labels, distinct accessible Open button names, and h2 c
     api: api([], (_m, p) => {
       if (p === "/me") return { ...ME, account_level: "k12" };
       if (p === "/courses") return two;
-      if (p === "/library?kind=textbook")
+      if (p === "/library")
         return {
           items: [
             { id: "tb1", course_id: "c1", kind: "textbook", title: "CLRS", authors: "Cormen", required: true, source_page: 3 },
             { id: "tb2", course_id: "c1", kind: "textbook", title: "Sedgewick", required: false },
+            { id: "m1", course_id: "c1", kind: "user_material", title: "bai-tap.pdf", pages: 1 },
           ],
         };
-      if (p === "/library?kind=user_material")
-        return { items: [{ id: "m1", course_id: "c1", kind: "user_material", title: "bai-tap.pdf", pages: 1 }] };
       return undefined;
     }),
   });
@@ -1245,4 +1230,16 @@ it("keeps the material picker locked until the last file settles (#640)", async 
   expect((screen.getByRole("button", { name: "Uploading…" }) as HTMLButtonElement).disabled).toBe(true);
   finish();
   await waitFor(() => expect(input.disabled).toBe(false));
+});
+
+it("formats and parses task deadlines in user.timezone (#708)", () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    // 2026-12-27 07:00Z = 14:00 in Asia/Ho_Chi_Minh (UTC+7).
+    vi.setSystemTime(new Date("2026-12-27T07:00:00Z"));
+    expect(localAfter(1440, "Asia/Ho_Chi_Minh")).toBe("2026-12-28T14:00");
+    expect(isoOf("2026-12-28T14:00", "Asia/Ho_Chi_Minh")).toBe("2026-12-28T07:00:00.000Z");
+  } finally {
+    vi.useRealTimers();
+  }
 });
