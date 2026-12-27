@@ -68,4 +68,4 @@ Chạy kiểm tra trên `main` trước buổi demo ít nhất 2 giờ:
 | Lần diễn tập | Ngày / Giờ | Commit / Môi trường | Tổng thời gian | Lỗi / Trục trặc gặp phải | Kết quả (`PASS` / `FAIL`) |
 | ---: | --- | --- | ---: | --- | --- |
 | **Lần 1** | `2026-12-26 10:02–10:12` *(UTC+7)* | Vercel prod (`pathly-cs252` + `cs252-virtual-assistant`) @ `15d68550` | `10m 41s` | 0 lỗi console; 9/9 bước chạy được. Chậm ở `parse` (22.8s), `confirm` (26.4s), `Mina` (12.4s), `K-12 map` (8.9s). `Sources` treo >40s (`0` nguồn) và 4 lỗi UI nhỏ — đã tạo `#700`. | `FAIL` *(vượt 10m + `#700`)* |
-| **Lần 2** | | | | | |
+| **Lần 2** | `2026-12-27 13:24–13:31` *(UTC+7)* | Vercel prod (`pathly-cs252` + `cs252-virtual-assistant`) @ `b54ed45d` | `6m 37s` | 0 lỗi console; 9/9 bước pass; toàn bộ fix `#702`/`#703` verify live (`LaTeX`, `1016x722`, K-12 copy, `GoalGate`, SGK tr. 26/49). `Sources` kết thúc gọn (~15s). Bắt gặp 1 lỗi z-index nhỏ Mina đè dialog Sign out (đã fix ở `#715`). | **`PASS`** |

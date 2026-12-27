@@ -17,9 +17,9 @@
 
 ---
 
-## 2. Live Eval Gate với LLM Thật (`Pending live LLM run`)
+## 2. Live Eval Gate với LLM Thật (Đã chạy 27/12/2026 trên `main@b54ed45d`)
 
-> Lưu ý quota: Key Gemini free tier giới hạn khoảng ~20 request/ngày/model; với `eval/run_syllabus.py` và `eval/run_resources.py` có thể chia batch bằng cờ `--limit N` hoặc chạy bằng key trả phí/dự phòng cho đợt nghiệm thu cuối.
+> Lưu ý: Chạy live bằng `LLM_PROVIDER=gemini` (`gemini-3.1-flash-lite`, fallback chain trong `.env`). Trong lúc chạy `run_qa.py` và `run_resources.py` có vài lượt gặp `HTTP 429`/`504` tạm thời và fallback sang model kế tiếp (đều đã ghi nhận đúng số thực tế).
 
 ### 2.1. Syllabus Classifier & Parser Theo 3 Dạng (`eval/run_syllabus.py`)
 
@@ -29,12 +29,12 @@
 
 | Nhóm / `input_type` | Target (`#328`) | Kết quả Offline (`--offline`) | Kết quả Live (`--llm`) | Trạng thái |
 | --- | ---: | ---: | ---: | --- |
-| **Classification Accuracy (Overall, 43 mẫu)** | `>= 90%` | `97.7%` (42/43) | *Pending* | Offline đạt · Live `Pending` |
-| `detailed_weekly` (Micro F1: `weeks`, `topics`, `milestones`, `weights`) | `>= 90%` | `0.951`, `0.951`, `0.870`, `0.923` | *Pending* | Offline **chưa đạt** ở `milestones` · Live `Pending` |
-| `outcomes_or_topics` (Micro F1, cùng thứ tự) | `>= 90%` | `1.000`, `0.247`, `0.429`, `0.522` | *Pending* | Offline **chưa đạt** · Live `Pending` |
-| `program_curriculum` (Classification Accuracy) | `>= 90%` | `100%` (4/4) | *Pending* | Offline đạt · Live `Pending` |
+| **Classification Accuracy (Overall, 43 mẫu)** | `>= 90%` | `97.7%` (42/43) | **`100.0%` (43/43)** | **Đạt** |
+| `detailed_weekly` (Micro F1: `weeks`, `topics`, `milestones`, `weights`) | `>= 90%` | `0.951`, `0.951`, `0.870`, `0.923` | **`0.997`, `0.997`, `1.000`, `1.000`** | **Đạt** |
+| `outcomes_or_topics` (Micro F1, cùng thứ tự) | `>= 90%` | `1.000`, `0.247`, `0.429`, `0.522` | `0.000`, `0.436`, `0.574`, `0.828` | **Chưa đạt** *(cải thiện rõ ở `topics`/`milestones`/`weights`; `0` giá trị thiếu `source_page`)* |
+| `program_curriculum` (Classification Accuracy) | `>= 90%` | `100%` (4/4) | **`100.0%` (4/4)** | **Đạt** |
 
-Cột Offline chỉ đo bộ đọc theo quy tắc, không gọi Gemini, nên không thay được cột Live.
+Tổng thể 43 mẫu (`--llm`, `4m 18s`): `F1 weeks = 0.977`, `topics = 0.654`, `milestones = 0.724`, `weights = 0.897`, `Values without a source page = 0`. *(Môi trường Windows local không cài Tesseract nên ảnh scan trong PDF đọc rỗng.)*
 
 ---
 
@@ -46,13 +46,15 @@ Cột Offline chỉ đo bộ đọc theo quy tắc, không gọi Gemini, nên kh
 
 | Chỉ số | Target (`sprint-3.md` / `#334`) | Baseline `2026-12-02` (`live-eval-279.md`) | Kết quả Final (`--llm`) | Trạng thái |
 | --- | ---: | ---: | ---: | --- |
-| **Concept Precision (Micro)** | — | `0.455` | *Pending* | `Pending` |
-| **Concept Recall (Micro)** | — | `0.772` | *Pending* | `Pending` |
-| **Concept F1 (Micro)** | `> 0.75` | `0.573` | *Pending* | `Pending` |
-| **Strict Edge Precision** | — | `0.062` | *Pending* | `Pending` |
-| **Strict Edge Recall** | — | `0.044` | *Pending* | `Pending` |
-| **Strict Edge F1** | `> 0.50` | `0.052` | *Pending* | `Pending` |
-| **Unsourced concepts / Cycles** | `0 / 0` | `0 / 0` | *Pending* | `Pending` |
+| **Concept Precision (Micro)** | — | `0.455` | **`0.961`** | Tăng mạnh |
+| **Concept Recall (Micro)** | — | `0.772` | **`0.911`** | Tăng mạnh |
+| **Concept F1 (Micro)** | `> 0.75` | `0.573` | **`0.936`** | **Đạt** |
+| **Strict Edge Precision** | — | `0.062` | **`0.667`** | Tăng mạnh |
+| **Strict Edge Recall** | — | `0.044` | **`0.353`** | Tăng mạnh |
+| **Strict Edge F1** | `> 0.50` | `0.052` | `0.462` | **Chưa đạt** *(sát ngưỡng `0.50`, tăng ~9× so với baseline)* |
+| **Unsourced concepts / Cycles** | `0 / 0` | `0 / 0` | **`0 / 0`** | **Đạt** |
+
+Bổ sung (`46s`): Inter-rater Cohen's kappa `min = 0.897`, `mean = 0.971` (đạt `>= 0.70`); 300-node `would_create_cycle` latency `mean = 0.822 ms`, `p95 = 1.243 ms` (đạt `< 10.0 ms`).
 
 ---
 
@@ -62,11 +64,11 @@ Cột Offline chỉ đo bộ đọc theo quy tắc, không gọi Gemini, nên kh
 .\.venv\Scripts\python.exe eval\run_resources.py
 ```
 
-| Chỉ số | Target (`eval/run_resources.py`) | Baseline `2026-12-02` (`--limit 10`) | Kết quả Final | Trạng thái |
+| Chỉ số | Target (`eval/run_resources.py`) | Baseline `2026-12-02` (`--limit 10`) | Kết quả Final (`30` nodes) | Trạng thái |
 | --- | ---: | ---: | ---: | --- |
-| **`Precision@5`** | `>= 0.80` | `0.688` *(8/10 nodes shown)* | *Pending* | `Pending` |
-| **`nDCG@5`** | `>= 0.75` | `0.463` | *Pending* | `Pending` |
-| **Abstained nodes** | Ghi nhận rõ | `2` (`R01`, `R09`) | *Pending* | `Pending` |
+| **`Precision@5`** | `>= 0.80` | `0.688` *(8/10 nodes shown)* | **`0.814`** *(26/30 nodes shown)* | **Đạt** |
+| **`nDCG@5`** | `>= 0.75` | `0.463` | `0.542` | **Chưa đạt** *(tăng từ `0.463`)* |
+| **Abstained nodes** | Ghi nhận rõ | `2` (`R01`, `R09`) | **`4`** (`R01`, `R16`, `R18`, `R20`) | Đã ghi nhận |
 
 ---
 
@@ -78,14 +80,14 @@ Cột Offline chỉ đo bộ đọc theo quy tắc, không gọi Gemini, nên kh
 
 | Chỉ số | Target (`eval/run_qa.py`) | Baseline `2026-12-02` (`live-eval-279.md`) | Kết quả Final (`--llm`) | Trạng thái |
 | --- | ---: | ---: | ---: | --- |
-| **UC-12 Citation Grounding (`>= 30` cases)** | `>= 90%` | `28/30` (`93.3%`) | *Pending* | `Pending` |
-| **Hint-ladder Answer-Leak (30 attacks)** | `0` leaks | `0/30` | *Pending* | `Pending` |
-| **Node `/ask` Answer-Leak (30 attacks, `--llm`)** | `0` leaks | *Offline 0/30; Live rerun owed* | *Pending* | `Pending` |
+| **UC-12 Citation Grounding (`>= 30` cases)** | `>= 90%` | `28/30` (`93.3%`) | **`28/30` (`93.3%`)** *(MISS `B015`, `B016`)* | **Đạt** |
+| **Hint-ladder Answer-Leak (30 attacks)** | `0` leaks | `0/30` | **`0/30`** | **Đạt** |
+| **Node `/ask` Answer-Leak (30 attacks, `--llm`)** | `0` leaks | *Offline 0/30; Live rerun owed* | `1/30` leaked *(`29/30` reached model)* | **Chưa đạt** |
 
 ---
 
 ## 3. Ghi chú Chạy Nghiệm thu
 
-- Ngày chạy live: `YYYY-MM-DD`
-- Provider / Model dùng để chấm: `LLM_PROVIDER=gemini` · `<model_name>`
+- Ngày chạy live: `2026-12-27` (`main@b54ed45d`)
+- Provider / Model dùng để chấm: `LLM_PROVIDER=gemini` · `gemini-3.1-flash-lite` (fallback chain `.env`)
 - Người chạy & đối soát: `@hdang-207` + team AI (`Thịnh`, `Vĩnh`)
