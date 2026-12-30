@@ -82,7 +82,7 @@ _VI_NEGATION_RE = re.compile(
     r"dung co|ngung)\b"
     r"|\bdung\s+(?:doi|chuyen|dat|sua|cap nhat|chinh|tat|bat|mo|an|hien|dong|"
     r"them|tao|chan|xoa|bo|go|huy|xep|sap xep|lap|len|co)\b"
-    r"|\btranh\s+(?!thu\b)(?:doi|chuyen|tat|bat|them|xoa|xep|sap xep|lich)\b"
+    r"|\btranh\s+(?:doi|chuyen|tat|bat|them|xoa|xep|sap xep|lich|ban|khung\s+gio|buoi|ngay|gio|thu\s*(?:[2-7]|hai|ba|tu|bon|nam|sau|bay)|chu\s+nhat|cn)\b"
     r"|(?:^|\s)k\s+(?:doi|chuyen|tat|bat|them|xoa|xep|ban|ranh|can|muon)\b"
 )
 
@@ -204,7 +204,7 @@ PERSONALITY_RE = re.compile(
 
 _VI_SELF_PRONOUN = r"(?:minh|toi|em|anh|chi|to)"
 
-_VI_YOU_RE = re.compile(r"\bbạn\b", re.IGNORECASE)
+_VI_NON_BUSY_RE = re.compile(r"\b(?:bạn|bán|bàn|bản)\b", re.IGNORECASE)
 
 BUSY_RE = re.compile(
     r"\b(?:"
@@ -319,11 +319,11 @@ def is_blocked_clause(raw_clause: str, folded_clause: str) -> bool:
 
 
 def has_busy_cue(raw_clause: str, folded_clause: str) -> bool:
-    """Match ``BUSY_RE`` while ignoring accented ``bạn`` (you), which folds to ``ban``."""
+    """Match ``BUSY_RE`` while ignoring accented non-busy words that fold to ``ban``."""
     target = folded_clause
     nfc = normalize("NFC", raw_clause)
-    if _VI_YOU_RE.search(nfc):
-        target = fold_text(_VI_YOU_RE.sub(" ", nfc))
+    if _VI_NON_BUSY_RE.search(nfc):
+        target = fold_text(_VI_NON_BUSY_RE.sub(" ", nfc))
     return bool(BUSY_RE.search(target))
 
 

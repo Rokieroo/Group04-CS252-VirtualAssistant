@@ -318,8 +318,49 @@ def test_vi_expand_time_slots_uses_vietnamese_prefixes():
     expanded = expand_time_slots("mình bận thứ 2 8h-10h, rảnh thứ 3 14h-16h", "vi", NOW)
     assert len(expanded) == 2
     assert all("I'm " not in slot for slot in expanded)
-    assert expanded[1].startswith("mình rảnh ")
+    assert expanded[1] == "mình rảnh thứ 3 14h-16h"
+    assert "rảnh rảnh" not in expanded[1].lower()
     assert _slots("mình bận thứ 2 8h-10h, rảnh thứ 3 14h-16h") == [
         ("busy", f"{MON} 08", f"{MON} 10"),
         ("free", f"{TUE} 14", f"{TUE} 16"),
     ]
+
+
+def test_vi_edge_cases_nfd_negations_and_ban_homographs():
+    import unicodedata
+
+    # Accented and unaccented negation before times, weekdays, periods, and busy slots.
+    for phrase in (
+        "tránh thứ 2 8h-10h",
+        "tránh khung giờ 8h-10h",
+        "tránh buổi sáng",
+        "tránh bận thứ 2 8h-10h",
+        "tranh lich thu 2 8h-10h",
+        "tranh thu 2 8h-10h",
+        "tranh khung gio 8h-10h",
+        "tranh buoi sang",
+    ):
+        assert _parse(phrase).actions == (), f"should block: {phrase}"
+
+    # NFD decomposed Vietnamese (macOS paste, #670).
+    nfd_lang = unicodedata.normalize("NFD", "dùng tiếng anh cho giao diện nhé")
+    res_lang = _parse(nfd_lang)
+    assert len(res_lang.actions) == 1
+    assert res_lang.actions[0].payload == {"language": "en"}
+
+    nfd_you_then_busy = unicodedata.normalize("NFD", "bạn ơi mình bận thứ 2 8h-10h")
+    assert _slots(nfd_you_then_busy) == [("busy", f"{MON} 08", f"{MON} 10")]
+
+    nfd_neg = unicodedata.normalize("NFD", "tránh thứ 2 8h-10h")
+    assert _parse(nfd_neg).actions == ()
+
+    # Learning phrase must not switch app language.
+    assert _parse("dùng tiếng anh để viết bài luận").actions == ()
+
+    # Non-busy Vietnamese homographs folding to "ban" must not create busy blocks.
+    assert _parse("mình bán sách thứ 2 8h-10h").actions == ()
+    assert _parse("mình bàn về thuật toán thứ 2 8h-10h").actions == ()
+    assert _parse("bạn ơi mình bận thứ 2 8h-10h, bận thứ 3 14h-16h").actions
+    expanded_busy = expand_time_slots("bạn ơi mình bận thứ 2 8h-10h, bận thứ 3 14h-16h", "vi", NOW)
+    assert all("bận bận" not in slot.lower() for slot in expanded_busy)
+
