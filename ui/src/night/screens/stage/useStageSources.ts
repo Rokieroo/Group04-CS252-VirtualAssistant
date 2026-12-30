@@ -90,6 +90,8 @@ export interface StageSources {
   ownCount: number;
   /** A search job is running and nothing better is known yet. */
   searching: boolean;
+  /** The search job kept returning "searching" past the polling cap. */
+  timedOut: boolean;
   /** No source passed the quality bar. */
   insufficient: boolean;
   /** A source disappeared from its site since the last search. */
@@ -141,38 +143,51 @@ export function useStageSources(nodeId: string | null, preview: boolean): StageS
     [nodeId],
   );
 
+  const pollsRef = useRef<Record<string, number>>({});
+  const setPollsForNode = useCallback(
+    (next: number | ((n: number) => number)) => {
+      setPolls((prev) => {
+        const value = typeof next === "function" ? next(prev) : next;
+        if (nodeId) pollsRef.current[nodeId] = value;
+        return value;
+      });
+    },
+    [nodeId],
+  );
+
   useEffect(() => {
     setRanked(null);
     setFound(null);
     setExtra([]);
     setHidden(new Set());
     setPins({});
-    setPolls(0);
+    setPolls(nodeId ? (pollsRef.current[nodeId] ?? 0) : 0);
     void load();
     return () => {
       ++version.current;
     };
-  }, [load]);
+  }, [load, nodeId]);
 
   const jobRunning = found?.status === "searching" && polls < maxPolls;
+  const timedOut = found?.status === "searching" && !jobRunning;
   useEffect(() => {
     if (!jobRunning) return;
     const t = setTimeout(() => {
-      setPolls((n) => n + 1);
+      setPollsForNode((n) => n + 1);
       void load(true);
     }, POLL_MS);
     return () => clearTimeout(t);
-  }, [jobRunning, polls, load]);
+  }, [jobRunning, polls, load, setPollsForNode]);
 
   const searchAgain = useCallback(async () => {
     if (!nodeId) return;
     const v = version.current;
     await searchNodeResources(nodeId);
     if (v !== version.current) return;
-    setPolls(0);
+    setPollsForNode(0);
     setFound((f) => ({ status: "searching", resources: f?.resources ?? [], gaps: f?.gaps ?? [] }));
     await load(true);
-  }, [nodeId, load]);
+  }, [nodeId, load, setPollsForNode]);
 
   const replace = useCallback((key: string, next: Resource | null) => {
     setHidden((h) => new Set(h).add(key));
@@ -205,14 +220,15 @@ export function useStageSources(nodeId: string | null, preview: boolean): StageS
     return { items: list, takenDown: gone };
   }, [ranked, found, extra, hidden, pins]);
 
-  const insufficient = !items.some((i) => i.group !== "own") && (ranked?.status === "insufficient" || found?.status === "insufficient" || (found?.status === "searching" && !jobRunning));
+  const insufficient = !items.some((i) => i.group !== "own") && (ranked?.status === "insufficient" || found?.status === "insufficient");
   return {
     loading,
     error,
     items,
     ownCount: items.filter((i) => i.group === "own").length,
     searching: jobRunning,
-    insufficient: insufficient && !items.length,
+    timedOut,
+    insufficient: insufficient && !items.length && !timedOut,
     takenDown,
     reload: () => void load(),
     searchAgain,

@@ -1243,3 +1243,52 @@ it("formats and parses task deadlines in user.timezone (#708)", () => {
     vi.useRealTimers();
   }
 });
+
+it("splits overnight free-time windows at week boundaries and includes overnight sessions in Today (#708)", async () => {
+  // 2026-12-28 is Monday in UTC.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(new Date("2026-12-28T09:00:00.000Z"));
+    const ownTask = {
+      id: "t1",
+      owner_id: "u1",
+      assignee_id: "u1",
+      goal_id: null,
+      team_id: null,
+      title: "Overnight review",
+      description: "",
+      duration_minutes: 90,
+      completed_minutes: 0,
+      priority: 2,
+      due_at: "2026-12-29T00:00:00.000Z",
+      status: "pending",
+    };
+    renderNight(<Schedule />, {
+      route: "schedule",
+      api: scheduleApi({
+        "/tasks": [ownTask],
+        "/availability": [
+          // Sunday 23:00 -> Monday 01:00: only 60 min belongs to the week starting Mon 2026-12-28.
+          { id: "w1", starts_at: "2026-12-27T23:00:00.000Z", ends_at: "2026-12-28T01:00:00.000Z", recurring: false },
+        ],
+        "/schedule": [
+          {
+            id: "e1",
+            task_id: "t1",
+            starts_at: "2026-12-27T23:30:00.000Z",
+            ends_at: "2026-12-28T01:00:00.000Z",
+            status: "planned",
+            actual_minutes: 0,
+          },
+        ],
+        "/today": { day: "2026-12-28", total_minutes: 0, free_minutes: 0, items: [], deferred: [] },
+      }),
+    });
+    expect(await screen.findByRole("button", { name: /Free time: 1 h\/week/ })).toBeTruthy();
+    const strip = screen.getByLabelText("Daily plan");
+    expect(within(strip).getByText("Overnight review")).toBeTruthy();
+    expect(within(strip).getByText(/60 min/)).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+  }
+});

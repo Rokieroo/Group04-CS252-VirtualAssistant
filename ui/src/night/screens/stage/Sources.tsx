@@ -145,6 +145,23 @@ export function Sources({ nodeId, data, onOpenSource, onAddFiles }: { nodeId: st
         <Skeleton height={64} />
       </div>
     );
+  if (data.timedOut && !data.items.length)
+    return (
+      <div className="stack">
+        <Alert
+          action={
+            <div className="row" style={{ gap: 6 }}>
+              <Button sm onClick={onAddFiles}>{L.addNotes}</Button>
+              <Button sm variant="primary" disabled={busy} onClick={() => void searchAgain()}>
+                {L.searchAgain}
+              </Button>
+            </div>
+          }
+        >
+          <b>{L.searchTimedOutTitle}</b> {L.searchTimedOutBody}
+        </Alert>
+      </div>
+    );
   if (data.insufficient)
     return (
       <Empty
@@ -268,6 +285,17 @@ export function Sources({ nodeId, data, onOpenSource, onAddFiles }: { nodeId: st
       {(data.takenDown || replaced) && (
         <Alert>
           <b>{data.takenDown ? L.takenDown : L.replaced}</b> {data.takenDown ? L.takenDownSub : ""}
+        </Alert>
+      )}
+      {data.timedOut && (
+        <Alert
+          action={
+            <Button sm disabled={busy} onClick={() => void searchAgain()}>
+              {L.searchAgain}
+            </Button>
+          }
+        >
+          <b>{L.searchTimedOutTitle}</b> {L.searchTimedOutBody}
         </Alert>
       )}
       {data.searching && (
