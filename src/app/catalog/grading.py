@@ -14,7 +14,11 @@ from app.catalog.exercises import ANSWER, collapse
 
 SHORT_KEY_WORDS = 4  # a longer key is a worked solution, not a phrase to match
 NEVER_MARKED = {"proof", "code"}
-NUMBER = re.compile(r"[-+]?\d+(?:[.,]\d+)?(?:\s*/\s*\d+(?:[.,]\d+)?)?")
+MAX_NUMBER_LEN = 64
+MAX_FRACTION_PART_LEN = 32
+NUMBER = re.compile(
+    r"[-+]?\d+(?:[.,]\d+)?(?:\s+\d+(?:[.,]\d+)?\s*/\s*\d+(?:[.,]\d+)?|\s*/\s*\d+(?:[.,]\d+)?)?"
+)
 OPTION = re.compile(r"\(?([a-h])\)?[.):]?(?:\s+(.+))?")
 
 
@@ -74,11 +78,28 @@ def _number(value):
     tokens = NUMBER.findall(ANSWER.sub("", value, count=1).rsplit("=", 1)[-1])
     if len(tokens) != 1:
         return None  # none, or a hedge such as "20 or 30"
-    raw = re.sub(r"\s+", "", tokens[0]).replace(",", ".")
+    raw = re.sub(r"\s+", " ", tokens[0]).strip().replace(",", ".")
+    if len(raw) > MAX_NUMBER_LEN:
+        return None
     try:
-        if "/" in raw:
-            num, den = raw.split("/", 1)
+        if " " in raw and "/" in raw:
+            whole_raw, frac_raw = raw.split(" ", 1)
+            num, den = (part.strip() for part in frac_raw.replace(" ", "").split("/", 1))
+            if (
+                len(whole_raw) > MAX_FRACTION_PART_LEN
+                or len(num) > MAX_FRACTION_PART_LEN
+                or len(den) > MAX_FRACTION_PART_LEN
+            ):
+                return None
+            whole = Fraction(whole_raw)
+            frac = Fraction(num) / Fraction(den)
+            return whole - frac if whole_raw.startswith("-") else whole + frac
+        compact = raw.replace(" ", "")
+        if "/" in compact:
+            num, den = compact.split("/", 1)
+            if len(num) > MAX_FRACTION_PART_LEN or len(den) > MAX_FRACTION_PART_LEN:
+                return None
             return Fraction(num) / Fraction(den)
-        return Fraction(raw)
+        return Fraction(compact)
     except (ValueError, ZeroDivisionError):
         return None

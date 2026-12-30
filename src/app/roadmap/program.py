@@ -336,6 +336,9 @@ def propose_course_prerequisites(
             fallback_reason = classify_llm_error(exc)
 
     # Supplement with deterministic academic progressions cleanly when offline or sparse.
+    # Keep origin="llm_inferred" to stay within db/schema.sql's ck_course_prereqs_origin
+    # (adding a dedicated "heuristic" enum requires a coordinated migration + pathly-v1.md update).
+    # Disclose heuristic provenance in the reason text instead.
     for parent_kws, child_kws, reason in _KNOWN_COURSE_PROGRESSIONS:
         parents = [c for c in courses if _course_matches_keywords(c, parent_kws)]
         children = [c for c in courses if _course_matches_keywords(c, child_kws)]
@@ -349,7 +352,7 @@ def propose_course_prerequisites(
                         "child_course_id": ch["id"],
                         "origin": "llm_inferred",
                         "confidence": 0.9,
-                        "reason": reason,
+                        "reason": f"[Heuristic] {reason}"[:300],
                     }
                 )
 
