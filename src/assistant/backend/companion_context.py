@@ -7,7 +7,7 @@ from datetime import UTC, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
-from sqlalchemy import func, inspect, or_, select, text
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -41,25 +41,6 @@ def _insight_facts_fn():
 
 # Mirrors exercise_repository.REQUIRED["checkpoint"] (importing it here is circular).
 CHECKPOINT_REQUIRED_ANSWERS = 10
-
-
-def _stage_progress_rows(db: Session, node_ids: list[str]) -> dict[str, dict]:
-    """Read optional node_stage_progress rows if that table exists in the DB."""
-    if not node_ids:
-        return {}
-    conn = db.connection()
-    if not inspect(conn).has_table("node_stage_progress"):
-        return {}
-    placeholders = ", ".join(f":id_{i}" for i in range(len(node_ids)))
-    params = {f"id_{i}": nid for i, nid in enumerate(node_ids)}
-    rows = db.execute(
-        text(
-            "SELECT node_id, status, best_test_score, material_opened_at "
-            f"FROM node_stage_progress WHERE node_id IN ({placeholders})"
-        ),
-        params,
-    ).mappings()
-    return {row["node_id"]: dict(row) for row in rows}
 
 
 def course_insights(
@@ -113,7 +94,6 @@ def _course_insight_facts(
     node_ids = [n.id for n in stage_nodes]
     # Test metrics also count milestone checkpoints (Midterm/Final), not only topics (#409).
     metric_node_ids = [n.id for n in canonical]
-    progress_by_node = _stage_progress_rows(db, node_ids)
 
     tasks_by_node = (
         {
@@ -216,7 +196,6 @@ def _course_insight_facts(
             earliest_study_by_task.setdefault(entry.task_id, entry.starts_at)
 
     for node in stage_nodes:
-        prog = progress_by_node.get(node.id)
         task = tasks_by_node.get(node.id)
         node_attempts = attempts_by_node.get(node.id, [])
         latest_node_attempts: dict[str, object] = {}
@@ -232,8 +211,7 @@ def _course_insight_facts(
         # A milestone checkpoint only counts once its full answer set is in (#409).
         enough_answers = node.type == "topic" or len(gradable) >= CHECKPOINT_REQUIRED_ANSWERS
         is_verified = (
-            (prog is not None and prog.get("status") == "verified_passed")
-            or node.status == "verified_passed"
+            node.status == "verified_passed"
             or node.known == "tested"
             or (node.best_test_score is not None and node.best_test_score >= PASS_THRESHOLD_PCT)
             or (node_pct is not None and node_pct >= PASS_THRESHOLD_PCT and enough_answers)
@@ -241,8 +219,7 @@ def _course_insight_facts(
         is_self_marked = (
             not is_verified
             and (
-                (prog is not None and prog.get("status") == "self_marked")
-                or node.status == "self_marked"
+                node.status == "self_marked"
                 or node.known == "learner"
                 or (task is not None and task.status == "completed")
             )
@@ -257,14 +234,7 @@ def _course_insight_facts(
             if active_node is None:
                 active_node = node
 
-        opened_at = prog.get("material_opened_at") if prog else None
-        if isinstance(opened_at, str):
-            try:
-                opened_at = datetime.fromisoformat(opened_at)
-            except ValueError:
-                opened_at = None
-        if opened_at is None:
-            opened_at = node.material_opened_at
+        opened_at = node.material_opened_at
         if opened_at is not None and opened_at.tzinfo is None:
             opened_at = opened_at.replace(tzinfo=UTC)
         if opened_at is None and task is not None:

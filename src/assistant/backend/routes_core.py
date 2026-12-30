@@ -10,7 +10,7 @@ import json
 import logging
 import threading
 from collections import defaultdict
-from datetime import timedelta
+from datetime import UTC, datetime, time, timedelta
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -62,6 +62,7 @@ from .models import (
     RoadmapNode,
     ScheduleEntry,
     Task,
+    User,
 )
 from .personalize_repository import (
     accept_course_roadmap,
@@ -953,10 +954,12 @@ def replan_roadmap(
     should_commit = bool(data and (data.approve or data.commit))
 
     if not should_commit:
+        # Serialize daily proposal checks on PostgreSQL (SQLite uses @serialize_schedule_changes).
+        db.execute(select(User).where(User.id == user.id).with_for_update()).scalar_one()
         zone = ZoneInfo(user.timezone)
-        user_today_start = now.astimezone(zone).replace(
-            hour=0, minute=0, second=0, microsecond=0
-        )
+        user_today_start = datetime.combine(
+            now.astimezone(zone).date(), time.min, zone
+        ).astimezone(UTC)
         recent_proposal = db.scalar(
             select(Notification).where(
                 Notification.user_id == user.id,
@@ -972,6 +975,8 @@ def replan_roadmap(
                 headers={"Retry-After": "86400"},
             )
 
+    # Preview rolls back synthesized tasks before committing only the proposal notification.
+    preview_sp = db.begin_nested() if not should_commit else None
     existing = {
         task.roadmap_node_id: task
         for task in db.scalars(
@@ -1071,8 +1076,14 @@ def replan_roadmap(
             for s in committed_sessions
         ]
     else:
+        sessions = [
+            ProposedEntry(task_id=s.task_id, starts_at=s.starts_at, ends_at=s.ends_at)
+            for s in new_sessions
+        ]
         # The learner reads it: the roadmap's title, never its id (#292).
         title = roadmap.title if len(roadmap.title) <= 200 else roadmap.title[:199] + "…"
+        if preview_sp is not None:
+            preview_sp.rollback()
         db.add(
             Notification(
                 user_id=user.id,
@@ -1082,10 +1093,6 @@ def replan_roadmap(
             )
         )
         db.commit()
-        sessions = [
-            ProposedEntry(task_id=s.task_id, starts_at=s.starts_at, ends_at=s.ends_at)
-            for s in new_sessions
-        ]
 
     return {
         "roadmap_id": roadmap.id,

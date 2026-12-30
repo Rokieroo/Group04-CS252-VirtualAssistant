@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import urllib.parse
+from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy import func, select
@@ -67,9 +68,24 @@ def search_node_resources(
         raise HTTPException(404, "Roadmap node not found")
 
     now = request.app.state.now()
+    base_key = f"search_resources:{node.id}:{now.date().isoformat()}"
+    escaped_node = node.id.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     # Hold the learner's quota lock until commit so parallel requests at 19/20 can't
     # both pass the count and go over the hourly limit.
     lock_search_quota(db, user.id)
+    active = db.scalar(
+        select(Job)
+        .where(
+            Job.kind == "search_resources",
+            Job.status.in_(("queued", "running")),
+            Job.user_id == user.id,
+            Job.dedupe_key.like(f"search_resources:{escaped_node}:%", escape="\\"),
+        )
+        .order_by(Job.created_at.desc())
+        .limit(1)
+    )
+    if active is not None:
+        return {"run_id": active.id}
     if recent_searches(db, user.id, now) >= SEARCHES_PER_HOUR:
         raise HTTPException(
             429,
@@ -77,9 +93,21 @@ def search_node_resources(
             headers={"Retry-After": "3600"},
         )
 
-    job = enqueue(
-        db, "search_resources", {"node_id": node.id}, now=now, user_id=user.id
+    existing_daily = db.scalar(select(Job.id).where(Job.dedupe_key == base_key))
+    dedupe_key = (
+        base_key if existing_daily is None else f"{base_key}:manual:{uuid4().hex[:8]}"
     )
+    job = enqueue(
+        db,
+        "search_resources",
+        {"node_id": node.id},
+        now=now,
+        user_id=user.id,
+        dedupe_key=dedupe_key,
+    )
+    if job is None:
+        existing = db.scalar(select(Job).where(Job.dedupe_key == dedupe_key))
+        return {"run_id": existing.id}
     db.commit()
     return {"run_id": job.id}
 

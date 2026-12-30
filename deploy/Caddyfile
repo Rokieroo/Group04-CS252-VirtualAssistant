@@ -22,8 +22,8 @@
 		}
 	}
 
-	# API and its docs go to FastAPI; upload size is capped by the API itself.
-	@api path /api/* /docs /openapi.json
+	# API goes to FastAPI (docs/openapi stay internal in prod); upload size is capped by the API itself.
+	@api path /api/*
 	handle @api {
 		reverse_proxy api:8000
 	}

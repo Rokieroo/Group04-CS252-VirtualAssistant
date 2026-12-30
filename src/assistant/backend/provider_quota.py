@@ -7,7 +7,7 @@ from ``search_runs``, the rows the cost dashboard reads, so both always agree.
 """
 
 import os
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import case, delete, func, select
 from sqlalchemy.orm import Session
@@ -19,6 +19,7 @@ LEARNER_ENV = "PROVIDER_LEARNER_DAILY_QUOTA"
 RESERVED_STATUS = "reserved"
 _RESERVED_QUERY = "__quota_reservation__"
 DEFAULT_RESERVE_SLOTS = 5
+STALE_RESERVATION_TTL = timedelta(minutes=10)
 
 
 class QuotaConfigError(ValueError):
@@ -54,7 +55,15 @@ def remaining_calls(db: Session, user_id: str, now: datetime) -> dict[str, int]:
     if not limited:
         return {}
     _lock_providers(db, limited)
-    today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    # Reclaim orphaned reservation rows left behind if a worker died mid-search.
+    db.execute(
+        delete(SearchRun).where(
+            SearchRun.status == RESERVED_STATUS,
+            SearchRun.created_at < now - STALE_RESERVATION_TTL,
+            SearchRun.provider.in_(limited),
+        )
+    )
+    today = now.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
     used = {
         provider: (everyone, mine)
         for provider, everyone, mine in db.execute(

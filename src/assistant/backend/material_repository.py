@@ -15,6 +15,7 @@ import re
 import unicodedata
 from collections import defaultdict
 from collections.abc import Collection
+from dataclasses import dataclass
 from datetime import datetime
 
 from sqlalchemy import delete, func, select
@@ -124,6 +125,15 @@ def is_mapped(db, course_id: str, file_name: str) -> bool:
     )
 
 
+@dataclass(frozen=True)
+class _SourceSnap:
+    id: str
+    file_name: str
+    page: int
+    text: str
+    visual_notes: str | None
+
+
 @handler(MAP_JOB)
 def map_materials(db, payload: dict, now: datetime) -> dict:
     """Suggest a node for every page of the course's material (or of one file)."""
@@ -131,6 +141,8 @@ def map_materials(db, payload: dict, now: datetime) -> dict:
     roadmap = latest_roadmap(db, course.id) if course else None
     if roadmap is None:
         return {"status": "nothing_to_map"}
+    course_id = course.id
+    owner_id = course.owner_id
     # Milestones examine topics; material is attached to the topics themselves.
     nodes = [
         Node(node.id, node.title)
@@ -140,15 +152,26 @@ def map_materials(db, payload: dict, now: datetime) -> dict:
             .order_by(RoadmapNode.week.asc().nulls_last(), RoadmapNode.title)
         )
     ]
-    query = select(Source).where(Source.course_id == course.id, Source.kind == "material")
+    query = select(Source).where(Source.course_id == course_id, Source.kind == "material")
     if payload.get("file_name"):
         query = query.where(Source.file_name == payload["file_name"])
-    files = defaultdict(list)
+    files: dict[str, list[_SourceSnap]] = defaultdict(list)
     for source in db.scalars(query.order_by(Source.file_name, Source.page)):
-        files[source.file_name].append(source)
-    only = payload.get("source_ids")
+        files[source.file_name].append(
+            _SourceSnap(
+                id=source.id,
+                file_name=source.file_name,
+                page=source.page,
+                text=source.text,
+                visual_notes=source.visual_notes,
+            )
+        )
+    only = set(payload["source_ids"]) if payload.get("source_ids") is not None else None
+    # Release read transaction before running per-file embedding/LLM calls (#704).
+    db.rollback()
     raw_llm, embedding = get_client(), get_embedding_encoder()
     llm = raw_llm if can_invoke_llm(raw_llm) else None
+    active_llm = llm if can_invoke_llm(llm) else None
     counts = {"status": "done", "files": len(files), "attached": 0, "suggested": 0}
     with track_llm_usage(db, "map_materials", now, keep_empty=False):
         for file_name, sources in files.items():
@@ -159,11 +182,37 @@ def map_materials(db, payload: dict, now: datetime) -> dict:
             # Vision notes carry what the text layer misses (diagrams, photos).
             pages = [f"{s.text}\n{s.visual_notes or ''}" for s in sources]
             matches = map_pages(pages, nodes, embedding=embedding, llm=llm)
-            tag_pages(db, unplaced, llm=llm)
-            for match in _save(db, unplaced, matches):
+            page_tags = {}
+            for source in unplaced:
+                best: dict[str, float] = {}
+                for tag in tag_resource({"title": source.text[:12000]}, llm=active_llm):
+                    best[tag.subject_id] = max(tag.confidence, best.get(tag.subject_id, 0.0))
+                page_tags[source.id] = best
+            unplaced_ids = [s.id for s in unplaced]
+            live_rows = list(
+                db.scalars(
+                    select(Source)
+                    .where(Source.id.in_(unplaced_ids))
+                    .order_by(Source.page)
+                )
+            )
+            if not live_rows:
+                db.rollback()
+                continue
+            ensure_taxonomy(db)
+            live_ids = [row.id for row in live_rows]
+            db.execute(delete(SourceSubject).where(SourceSubject.source_id.in_(live_ids)))
+            for row in live_rows:
+                best = page_tags.get(row.id, {})
+                db.add_all(
+                    SourceSubject(source_id=row.id, subject_id=subject, confidence=confidence)
+                    for subject, confidence in best.items()
+                )
+            db.flush()
+            for match in _save(db, live_rows, matches):
                 counts["attached" if match.confidence >= REVIEW else "suggested"] += 1
-            store_private(db, course.id, file_name, course.owner_id)
-        db.commit()  # first the mapping: a usage row that fails to save rolls back
+            store_private(db, course_id, file_name, owner_id)
+            db.commit()  # commit each file and release the txn before the next file's LLM calls
     return counts
 
 

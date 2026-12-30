@@ -8,7 +8,7 @@ import threading
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import asdict
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from typing import Any
 from weakref import WeakValueDictionary
 
@@ -205,9 +205,13 @@ def _weekly_availability_hours(db: Session, user_id: str) -> float | None:
         cursor = window.starts_at
         while cursor < window.ends_at:
             iso = cursor.isocalendar()
-            week_end = (cursor + timedelta(days=8 - cursor.isoweekday())).replace(
-                hour=0, minute=0, second=0, microsecond=0
-            )
+            next_monday = cursor.date() + timedelta(days=8 - cursor.isoweekday())
+            if cursor.tzinfo is not None:
+                week_end = datetime.combine(
+                    next_monday, time.min, cursor.tzinfo
+                ).astimezone(UTC)
+            else:
+                week_end = datetime.combine(next_monday, time.min)
             end = min(window.ends_at, week_end)
             weekly[(iso.year, iso.week)] += max(0.0, (end - cursor).total_seconds() / 3600)
             cursor = end

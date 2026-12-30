@@ -2,7 +2,7 @@
 
 import sys
 from collections import defaultdict
-from datetime import datetime, time, timedelta
+from datetime import UTC, datetime, time, timedelta
 from functools import wraps
 from graphlib import CycleError as ScheduleCycleError
 from inspect import signature
@@ -502,8 +502,8 @@ def schedule_roadmap(
 
 def progress_report(db: Session, user: User, start_date):
     zone = ZoneInfo(user.timezone)
-    start = datetime.combine(start_date, time.min, zone)
-    end = start + timedelta(days=7)
+    start = datetime.combine(start_date, time.min, zone).astimezone(UTC)
+    end = datetime.combine(start_date + timedelta(days=7), time.min, zone).astimezone(UTC)
     tasks = db.scalars(
         select(Task).where(
             Task.assignee_id == user.id,
