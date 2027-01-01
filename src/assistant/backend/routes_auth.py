@@ -770,7 +770,9 @@ def export_user_data(user: CurrentUser, db: DB, request: Request):
             .order_by(NodeStatusEvent.created_at)
         )
     ]
-    submitted_node_ids = {ev["node_id"] for ev in node_status_events_data}
+    submitted_node_ids = {
+        ev["node_id"] for ev in node_status_events_data if ev["score_pct"] is not None
+    }
 
     formative_assessments_data = [
         {

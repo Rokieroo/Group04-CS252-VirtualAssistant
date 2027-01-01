@@ -661,6 +661,16 @@ def test_gdpr_export_strips_unsubmitted_answer_keys(client, app, clock):
                     created_at=now,
                 ),
                 NodeStatusEvent(
+                    node_id=node_pending.id,
+                    user_id=user_id,
+                    from_status="not_started",
+                    to_status="in_progress",
+                    score_pct=None,
+                    passed=None,
+                    reason="manual_progress",
+                    created_at=now,
+                ),
+                NodeStatusEvent(
                     node_id=node_done.id,
                     user_id=user_id,
                     from_status="not_started",
