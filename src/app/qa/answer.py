@@ -114,6 +114,10 @@ _QUIZ_CONTEXT_RE = re.compile(
     re.IGNORECASE,
 )
 _NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_])\d+(?:[.,]\d+)?(?![A-Za-z0-9_])")
+_STEP_MARKER_RE = re.compile(
+    r"(?:^|\n)\s*\d+[.)](?=\s+\S)|\b(?:step|bước)\s+\d+\b",
+    re.IGNORECASE,
+)
 
 
 def _is_vi_question(question: str) -> bool:
@@ -143,7 +147,9 @@ def _leaks_computed_quiz_answer(
     allowed = set(_NUMBER_RE.findall(question))
     for hit in hits:
         allowed.update(_NUMBER_RE.findall(hit.text))
-    answer_nums = set(_NUMBER_RE.findall(answer_text))
+    # shortcut: answers matching small numbers already in context or written in words rely on the prompt and `refused` flag.
+    cleaned = _STEP_MARKER_RE.sub(" ", answer_text)
+    answer_nums = set(_NUMBER_RE.findall(cleaned))
     return bool(answer_nums - allowed)
 
 

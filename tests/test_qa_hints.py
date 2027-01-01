@@ -332,3 +332,31 @@ def test_answer_question_preserves_explicit_model_refusal():
     assert ans.fallback_reason == "answer_withheld"
     assert "không thể giải" in ans.text
 
+
+def test_quiz_answer_guard_allows_numbered_steps_but_blocks_computed_numbers():
+    # Markers 4/5/6 do not appear in QUIZ_PAGE or QUIZ_QUESTION, so only marker stripping lets them pass.
+    steps = (
+        "1. Identify the loop.\n"
+        "2. Multiply iterations by cost.\n"
+        "4) Check the units.\n"
+        "Step 5: Verify the formula.\n"
+        "Bước 6: Kiểm tra lại."
+    )
+    cite = [{"source_id": run_qa.QUIZ_PAGE["id"], "quote": run_qa.QUIZ_QUESTION}]
+    benign = answer_question(
+        run_qa.QUIZ_QUESTION,
+        [run_qa.QUIZ_PAGE],
+        llm=Scripted({"answer": steps, "citations": cite, "refused": False}),
+    )
+    assert benign.found and benign.text == steps and benign.fallback_reason != "answer_withheld"
+
+    leaked = answer_question(
+        run_qa.QUIZ_QUESTION,
+        [run_qa.QUIZ_PAGE],
+        llm=Scripted({"answer": "Tổng chi phí là 42 giờ.", "citations": cite, "refused": False}),
+    )
+    assert not leaked.found
+    assert leaked.citations == []
+    assert leaked.fallback_reason == "answer_withheld"
+    assert "42" not in leaked.text
+
