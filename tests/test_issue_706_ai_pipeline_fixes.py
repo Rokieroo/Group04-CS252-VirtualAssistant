@@ -274,6 +274,7 @@ def test_numeric_grader_hardening_mixed_and_oversized_inputs():
     assert grade("numeric", [], "1.5", "1 1/2") is True
     assert grade("numeric", [], "-1.5", "-1 1/2") is True
     assert grade("numeric", [], "1.5", "1 / 2") is False
+    assert grade("numeric", [], "2", "1.5 1/2") is False
     huge = "9" * 80
     assert grade("numeric", [], "1", huge) is False
     assert grade("numeric", [], "1", f"{'9' * 40}/{'9' * 40}") is False

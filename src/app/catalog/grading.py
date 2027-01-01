@@ -84,6 +84,8 @@ def _number(value):
     try:
         if " " in raw and "/" in raw:
             whole_raw, frac_raw = raw.split(" ", 1)
+            if "." in whole_raw:
+                return None
             num, den = (part.strip() for part in frac_raw.replace(" ", "").split("/", 1))
             if (
                 len(whole_raw) > MAX_FRACTION_PART_LEN
