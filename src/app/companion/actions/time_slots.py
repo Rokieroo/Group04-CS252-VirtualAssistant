@@ -139,10 +139,11 @@ def expand_time_slots(clause: str, lang: MinaLanguage, local_now: datetime) -> l
 def _join_vi_prefix(words: str, body: str) -> str:
     """Avoid duplicating bare Vietnamese cues like ``mình rảnh rảnh ...``."""
     stripped = body.lstrip()
-    if words == "mình rảnh" and re.match(r"(?:rảnh|ranh)\b", stripped, re.IGNORECASE):
-        return f"mình {stripped}".strip()
-    if words == "mình bận" and re.match(r"(?:bận|ban)\b", stripped, re.IGNORECASE):
-        return f"mình {stripped}".strip()
+    nfc_stripped = normalize("NFC", stripped)
+    if words == "mình rảnh" and re.match(r"(?:rảnh|ranh)\b", nfc_stripped, re.IGNORECASE):
+        return f"mình {nfc_stripped}".strip()
+    if words == "mình bận" and re.match(r"(?:bận|ban)\b", nfc_stripped, re.IGNORECASE):
+        return f"mình {nfc_stripped}".strip()
     return f"{words} {body}".strip()
 
 
@@ -376,7 +377,7 @@ def _requests(
     cue_starts = [
         at
         for at in sorted(cues)
-        if not re.match(r"(?:bạn|bán|bàn|bản)\b", clause[at:], re.IGNORECASE)
+        if not re.match(r"(?:bạn|bán|bàn|bản)\b", normalize("NFC", clause[at:]), re.IGNORECASE)
     ]
     if not cue_starts:
         return [_Request(0, len(clause), 0, None, "")]

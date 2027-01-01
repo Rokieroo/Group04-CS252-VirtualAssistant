@@ -360,7 +360,17 @@ def test_vi_edge_cases_nfd_negations_and_ban_homographs():
     # Non-busy Vietnamese homographs folding to "ban" must not create busy blocks.
     assert _parse("mình bán sách thứ 2 8h-10h").actions == ()
     assert _parse("mình bàn về thuật toán thứ 2 8h-10h").actions == ()
+    assert _parse(unicodedata.normalize("NFD", "mình bán sách thứ 2 8h-10h")).actions == ()
+    assert _parse(unicodedata.normalize("NFD", "mình bàn về thuật toán thứ 2 8h-10h")).actions == ()
     assert _parse("bạn ơi mình bận thứ 2 8h-10h, bận thứ 3 14h-16h").actions
     expanded_busy = expand_time_slots("bạn ơi mình bận thứ 2 8h-10h, bận thứ 3 14h-16h", "vi", NOW)
     assert all("bận bận" not in slot.lower() for slot in expanded_busy)
+
+    nfd_expanded = expand_time_slots(
+        unicodedata.normalize("NFD", "mình bận thứ 2 8h-10h, rảnh thứ 3 14h-16h"), "vi", NOW
+    )
+    assert len(nfd_expanded) == 2
+    nfd_second = unicodedata.normalize("NFC", nfd_expanded[1])
+    assert "rảnh rảnh" not in nfd_second.lower()
+    assert nfd_second == "mình rảnh thứ 3 14h-16h"
 
