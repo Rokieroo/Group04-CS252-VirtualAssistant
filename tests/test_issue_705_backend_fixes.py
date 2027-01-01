@@ -592,3 +592,158 @@ def test_gdpr_export_includes_all_remaining_user_tables(client, app, clock):
     # Temporary reservation rows are never exported as learner searches.
     assert [r["query"] for r in data["search_runs"]] == ["binary search"]
 
+
+def test_gdpr_export_strips_unsubmitted_answer_keys(client, app, clock):
+    headers, user_id = _register(client, "gdpr-answers@example.com")
+    now = clock[0]
+    with app.state.database.sessions() as db:
+        course = Course(owner_id=user_id, title="Algorithms", level="undergrad")
+        db.add(course)
+        db.flush()
+        roadmap = Roadmap(course_id=course.id, user_id=user_id, title="Algo Map")
+        db.add(roadmap)
+        db.flush()
+        node_pending = RoadmapNode(
+            roadmap_id=roadmap.id,
+            type="topic",
+            title="Pending Topic",
+            week=1,
+            duration_minutes=60,
+            due_at=now + timedelta(days=7),
+        )
+        node_done = RoadmapNode(
+            roadmap_id=roadmap.id,
+            type="topic",
+            title="Done Topic",
+            week=2,
+            duration_minutes=60,
+            due_at=now + timedelta(days=14),
+        )
+        db.add_all([node_pending, node_done])
+        db.flush()
+
+        db.add_all(
+            [
+                FormativeAssessment(
+                    node_id=node_pending.id,
+                    user_id=user_id,
+                    question_index=0,
+                    kind="multiple_choice",
+                    level="recall",
+                    prompt="Pending question?",
+                    choices_json=json.dumps(["A", "B"]),
+                    choice_explanations_json=json.dumps(["Secret A", "Secret B"]),
+                    correct_index=1,
+                    expected_answer="B",
+                    explanation="Secret explanation",
+                    origin="ai_formative",
+                    source_ref="s.pdf#p1",
+                    source_page=1,
+                    quote="Quote pending.",
+                    created_at=now,
+                ),
+                FormativeAssessment(
+                    node_id=node_done.id,
+                    user_id=user_id,
+                    question_index=0,
+                    kind="multiple_choice",
+                    level="recall",
+                    prompt="Done question?",
+                    choices_json=json.dumps(["X", "Y"]),
+                    choice_explanations_json=json.dumps(["Why X", "Why Y"]),
+                    correct_index=0,
+                    expected_answer="X",
+                    explanation="Full explanation",
+                    origin="ai_formative",
+                    source_ref="s.pdf#p2",
+                    source_page=2,
+                    quote="Quote done.",
+                    created_at=now,
+                ),
+                NodeStatusEvent(
+                    node_id=node_done.id,
+                    user_id=user_id,
+                    from_status="not_started",
+                    to_status="verified_passed",
+                    score_pct=100.0,
+                    passed=True,
+                    reason="assessment_submit",
+                    result_json=json.dumps({"score": 100}),
+                    created_at=now,
+                ),
+                DiagnosticSessionRow(
+                    user_id=user_id,
+                    diagnostic_id="diag-open",
+                    track="cs",
+                    session=json.dumps(
+                        {
+                            "questions": [
+                                {
+                                    "id": "q1",
+                                    "prompt": "Open Q?",
+                                    "choices": ["0", "1"],
+                                    "correct_index": 1,
+                                    "explanation": "Hidden",
+                                }
+                            ]
+                        }
+                    ),
+                    created_at=now,
+                    expires_at=now + timedelta(hours=1),
+                    submitted_at=None,
+                ),
+                DiagnosticSessionRow(
+                    user_id=user_id,
+                    diagnostic_id="diag-done",
+                    track="cs",
+                    session=json.dumps(
+                        {
+                            "questions": [
+                                {
+                                    "id": "q2",
+                                    "prompt": "Done Q?",
+                                    "choices": ["0", "1"],
+                                    "correct_index": 0,
+                                    "explanation": "Shown",
+                                }
+                            ]
+                        }
+                    ),
+                    answers=json.dumps({"q2": 0}),
+                    result=json.dumps({"level": "beginner"}),
+                    created_at=now + timedelta(minutes=1),
+                    expires_at=now + timedelta(hours=1),
+                    submitted_at=now + timedelta(minutes=5),
+                ),
+            ]
+        )
+        db.commit()
+        pending_id, done_id = node_pending.id, node_done.id
+
+    resp = client.get("/api/v1/me/export", headers=headers)
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+
+    by_node = {item["node_id"]: item for item in data["formative_assessments"]}
+    pending = by_node[pending_id]
+    assert pending["correct_index"] is None
+    assert pending["expected_answer"] is None
+    assert pending["choice_explanations"] == []
+    assert pending["explanation"] is None
+
+    done = by_node[done_id]
+    assert done["correct_index"] == 0
+    assert done["expected_answer"] == "X"
+    assert done["choice_explanations"] == ["Why X", "Why Y"]
+    assert done["explanation"] == "Full explanation"
+
+    by_diag = {item["diagnostic_id"]: item for item in data["diagnostic_sessions"]}
+    open_q = by_diag["diag-open"]["session"]["questions"][0]
+    assert "correct_index" not in open_q
+    assert "explanation" not in open_q
+    assert open_q["prompt"] == "Open Q?"
+
+    done_q = by_diag["diag-done"]["session"]["questions"][0]
+    assert done_q["correct_index"] == 0
+    assert done_q["explanation"] == "Shown"
+

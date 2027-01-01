@@ -752,34 +752,6 @@ def export_user_data(user: CurrentUser, db: DB, request: Request):
         )
     ]
 
-    formative_assessments_data = [
-        {
-            "id": row.id,
-            "node_id": row.node_id,
-            "question_index": row.question_index,
-            "kind": row.kind,
-            "level": row.level,
-            "prompt": row.prompt,
-            "choices": json.loads(row.choices_json),
-            "choice_explanations": json.loads(row.choice_explanations_json),
-            "correct_index": row.correct_index,
-            "expected_answer": row.expected_answer,
-            "origin": row.origin,
-            "source_ref": row.source_ref,
-            "source_id": row.source_id,
-            "source_page": row.source_page,
-            "quote": row.quote,
-            "explanation": row.explanation,
-            "provider": row.provider,
-            "created_at": str(row.created_at),
-        }
-        for row in db.scalars(
-            select(FormativeAssessment)
-            .where(FormativeAssessment.user_id == user_id)
-            .order_by(FormativeAssessment.created_at, FormativeAssessment.question_index)
-        )
-    ]
-
     node_status_events_data = [
         {
             "id": row.id,
@@ -798,24 +770,78 @@ def export_user_data(user: CurrentUser, db: DB, request: Request):
             .order_by(NodeStatusEvent.created_at)
         )
     ]
+    submitted_node_ids = {ev["node_id"] for ev in node_status_events_data}
 
-    diagnostic_sessions_data = [
+    formative_assessments_data = [
         {
-            "diagnostic_id": row.diagnostic_id,
-            "track": row.track,
-            "session": json.loads(row.session),
-            "answers": json.loads(row.answers) if row.answers else None,
-            "result": json.loads(row.result) if row.result else None,
+            "id": row.id,
+            "node_id": row.node_id,
+            "question_index": row.question_index,
+            "kind": row.kind,
+            "level": row.level,
+            "prompt": row.prompt,
+            "choices": json.loads(row.choices_json),
+            "choice_explanations": (
+                json.loads(row.choice_explanations_json)
+                if row.node_id in submitted_node_ids
+                else []
+            ),
+            "correct_index": (
+                row.correct_index if row.node_id in submitted_node_ids else None
+            ),
+            "expected_answer": (
+                row.expected_answer if row.node_id in submitted_node_ids else None
+            ),
+            "origin": row.origin,
+            "source_ref": row.source_ref,
+            "source_id": row.source_id,
+            "source_page": row.source_page,
+            "quote": row.quote,
+            "explanation": (
+                row.explanation if row.node_id in submitted_node_ids else None
+            ),
+            "provider": row.provider,
             "created_at": str(row.created_at),
-            "expires_at": str(row.expires_at),
-            "submitted_at": str(row.submitted_at) if row.submitted_at else None,
         }
         for row in db.scalars(
-            select(DiagnosticSessionRow)
-            .where(DiagnosticSessionRow.user_id == user_id)
-            .order_by(DiagnosticSessionRow.created_at)
+            select(FormativeAssessment)
+            .where(FormativeAssessment.user_id == user_id)
+            .order_by(FormativeAssessment.created_at, FormativeAssessment.question_index)
         )
     ]
+
+    diagnostic_sessions_data = []
+    for row in db.scalars(
+        select(DiagnosticSessionRow)
+        .where(DiagnosticSessionRow.user_id == user_id)
+        .order_by(DiagnosticSessionRow.created_at)
+    ):
+        session_payload = json.loads(row.session)
+        if row.submitted_at is None and isinstance(session_payload, dict):
+            questions = session_payload.get("questions")
+            if isinstance(questions, list):
+                session_payload["questions"] = [
+                    {
+                        k: v
+                        for k, v in q.items()
+                        if k not in ("correct_index", "explanation")
+                    }
+                    if isinstance(q, dict)
+                    else q
+                    for q in questions
+                ]
+        diagnostic_sessions_data.append(
+            {
+                "diagnostic_id": row.diagnostic_id,
+                "track": row.track,
+                "session": session_payload,
+                "answers": json.loads(row.answers) if row.answers else None,
+                "result": json.loads(row.result) if row.result else None,
+                "created_at": str(row.created_at),
+                "expires_at": str(row.expires_at),
+                "submitted_at": str(row.submitted_at) if row.submitted_at else None,
+            }
+        )
 
     roadmap_proposals_data = [
         {

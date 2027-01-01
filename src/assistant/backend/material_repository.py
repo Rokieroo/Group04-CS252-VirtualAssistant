@@ -171,7 +171,6 @@ def map_materials(db, payload: dict, now: datetime) -> dict:
     db.rollback()
     raw_llm, embedding = get_client(), get_embedding_encoder()
     llm = raw_llm if can_invoke_llm(raw_llm) else None
-    active_llm = llm if can_invoke_llm(llm) else None
     counts = {"status": "done", "files": len(files), "attached": 0, "suggested": 0}
     with track_llm_usage(db, "map_materials", now, keep_empty=False):
         for file_name, sources in files.items():
@@ -185,7 +184,7 @@ def map_materials(db, payload: dict, now: datetime) -> dict:
             page_tags = {}
             for source in unplaced:
                 best: dict[str, float] = {}
-                for tag in tag_resource({"title": source.text[:12000]}, llm=active_llm):
+                for tag in tag_resource({"title": source.text[:12000]}, llm=llm):
                     best[tag.subject_id] = max(tag.confidence, best.get(tag.subject_id, 0.0))
                 page_tags[source.id] = best
             unplaced_ids = [s.id for s in unplaced]
