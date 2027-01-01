@@ -1292,3 +1292,32 @@ it("splits overnight free-time windows at week boundaries and includes overnight
     vi.useRealTimers();
   }
 });
+
+it("pro-rates completed overnight sessions across day boundaries in TodayStrip", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(new Date("2026-12-28T09:00:00.000Z"));
+    renderNight(<Schedule />, {
+      route: "schedule",
+      api: scheduleApi({
+        "/schedule": [
+          {
+            id: "e1",
+            task_id: "t1",
+            starts_at: "2026-12-28T23:00:00.000Z",
+            ends_at: "2026-12-29T01:00:00.000Z",
+            status: "completed",
+            actual_minutes: 120,
+          },
+        ],
+        "/today": { day: "2026-12-28", total_minutes: 0, free_minutes: 120, items: [], deferred: [] },
+      }),
+    });
+    const strip = await screen.findByLabelText("Daily plan");
+    await waitFor(() => expect(within(strip).queryByText("No sessions planned for today.")).toBeNull());
+    expect(within(strip).getByText(/60 min · done/)).toBeTruthy();
+    expect(within(strip).getByText("60 of 120 free minutes planned")).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+  }
+});

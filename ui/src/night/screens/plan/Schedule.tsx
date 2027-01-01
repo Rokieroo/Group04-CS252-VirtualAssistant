@@ -560,10 +560,17 @@ function TodayStrip({
     return true;
   });
   const entryMinutes = (e: Entry) => {
-    if (e.status === "completed" && e.actual_minutes > 0) return e.actual_minutes;
-    const startMs = Math.max(Date.parse(e.starts_at), dayStartMs);
-    const endMs = Math.min(Date.parse(e.ends_at), dayEndMs);
-    return Math.max(0, Math.round((endMs - startMs) / 60_000));
+    const rawStart = Date.parse(e.starts_at);
+    const rawEnd = Date.parse(e.ends_at);
+    const overlapMs = Math.max(0, Math.min(rawEnd, dayEndMs) - Math.max(rawStart, dayStartMs));
+    if (e.status === "completed" && e.actual_minutes > 0) {
+      const totalMs = rawEnd - rawStart;
+      if (totalMs > 0 && overlapMs < totalMs) {
+        return Math.round(e.actual_minutes * (overlapMs / totalMs));
+      }
+      return e.actual_minutes;
+    }
+    return Math.round(overlapMs / 60_000);
   };
   const extraMinutes = extraSessions.reduce((n, e) => n + entryMinutes(e), 0);
   // Backend today_repository.py only subtracts planned non-study entries from free_minutes,
