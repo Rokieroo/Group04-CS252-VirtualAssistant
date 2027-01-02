@@ -91,6 +91,7 @@ export default defineConfig({
         LLM_PROVIDER: "fake",
         COMPANION_LLM_API_KEY: "",
         COMPANION_LLM_MODEL: "",
+        APP_ENV: "e2e",
         AUTH_REGISTER_IP_PER_MINUTE: "0",
         AUTH_LOGIN_IP_PER_MINUTE: "0",
         DATABASE_URL: nightApiDbUrl,
