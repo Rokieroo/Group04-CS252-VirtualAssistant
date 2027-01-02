@@ -16,6 +16,24 @@ SHORT_KEY_WORDS = 4  # a longer key is a worked solution, not a phrase to match
 NEVER_MARKED = {"proof", "code"}
 MAX_NUMBER_LEN = 64
 MAX_FRACTION_PART_LEN = 32
+_VULGAR_FRACTIONS = {
+    "½": "1/2",
+    "⅓": "1/3",
+    "⅔": "2/3",
+    "¼": "1/4",
+    "¾": "3/4",
+    "⅕": "1/5",
+    "⅖": "2/5",
+    "⅗": "3/5",
+    "⅘": "4/5",
+    "⅙": "1/6",
+    "⅚": "5/6",
+    "⅛": "1/8",
+    "⅜": "3/8",
+    "⅝": "5/8",
+    "⅞": "7/8",
+}
+_VULGAR_RE = re.compile("|".join(map(re.escape, _VULGAR_FRACTIONS)))
 NUMBER = re.compile(
     r"[-+]?\d+(?:[.,]\d+)?(?:\s+\d+(?:[.,]\d+)?\s*/\s*\d+(?:[.,]\d+)?|\s*/\s*\d+(?:[.,]\d+)?)?"
 )
@@ -76,7 +94,13 @@ def _number(value):
     shortcut: a comma is read as a decimal point (Vietnamese "1,2"), so "1,500"
     is 1.5; ask for a thousands separator rule if keys ever reach four digits.
     """
-    tokens = NUMBER.findall(ANSWER.sub("", value, count=1).rsplit("=", 1)[-1])
+    cleaned = ANSWER.sub("", value, count=1).rsplit("=", 1)[-1].replace("\u2212", "-").strip()
+    cleaned = _VULGAR_RE.sub(
+        lambda m: f" {_VULGAR_FRACTIONS[m[0]]}" if m.start() > 0 and cleaned[m.start() - 1].isdigit() else _VULGAR_FRACTIONS[m[0]],
+        cleaned,
+    )
+    cleaned = re.sub(r"^([-+])\s+(?=\d)", r"\1", cleaned)
+    tokens = NUMBER.findall(cleaned)
     if len(tokens) != 1:
         return None  # none, or a hedge such as "20 or 30"
     raw = re.sub(r"\s+", " ", tokens[0]).strip().replace(",", ".")

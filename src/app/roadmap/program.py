@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import math
 import re
 from collections import defaultdict, deque
 from collections.abc import Iterable, Sequence
 
-from app.concepts.normalize import comparison_key
 from app.llm import (
     LLMClient,
     can_invoke_llm,
@@ -17,6 +15,7 @@ from app.llm import (
     is_live_client,
 )
 from app.roadmap.graph import would_create_cycle_adjacency
+from app.syllabus.classifier import extract_program_curriculum_fallback
 
 _IT_CS_TIER_LABELS: dict[int, str] = {
     1: "Foundation",
@@ -194,37 +193,12 @@ _KNOWN_COURSE_PROGRESSIONS: tuple[tuple[tuple[str, ...], tuple[str, ...], str], 
     ),
 )
 
-_LIST_PREFIX = r"(?:[-*•]\s*|\d+[.)]\s*)"
-_CURRICULUM_HEAD_RE = re.compile(
-    rf"^{_LIST_PREFIX}?(?P<code>[A-Za-z]{{2,8}}\d{{2,5}}[A-Za-z]?)\s*[:\-–]\s*(?P<title>.+)$",
-    re.IGNORECASE,
-)
-_PIPE_CODE_RE = re.compile(
-    rf"^{_LIST_PREFIX}?(?P<code>[A-Za-z]{{2,8}}\d{{2,5}}[A-Za-z]?)$",
-    re.IGNORECASE,
-)
-_NON_COURSE_CODE_RE = re.compile(r"^(?:PLO|CLO|ELO|CK|CR|LO|SO)\d{1,2}$", re.IGNORECASE)
-_PAGE_MARKER_RE = re.compile(r"^---\s*page\s+(\d+)\s*---$", re.IGNORECASE)
-_SEMESTER_HEADING_RE = re.compile(
-    r"^(?:học\s*kỳ|hoc\s*ky|semester)\s*[:.]?\s*(\d{1,2})\s*[:\-–]?$",
-    re.IGNORECASE,
-)
-_SECTION_HEADING_RE = re.compile(
-    r"^(?:"
-    r"#{1,6}\s+\S.*"
-    r"|(?:\d+(?:\.\d+)*\.|[IVXLC]+\.)\s+(?![A-Za-z]{2,8}\d{2,5}[A-Za-z]?\b)\S.*"
-    r"|(?i:phụ\s*lục|appendix|electives?|elective\s+courses?|trailing\s+electives?"
-    r"|môn\s*tự\s*chọn|học\s*phần\s*tự\s*chọn|danh\s*sách\s*học\s*phần"
-    r"|ghi\s*chú|notes?|tài\s*liệu\s*tham\s*khảo|references)\b.*"
-    r"|[A-ZÀ-Ỹ][A-ZÀ-Ỹ0-9\s,&/\-–()]{2,}:"
-    r")$"
-)
-_CREDITS_SEG_RE = re.compile(r"^(?P<credits>\d+(?:\.\d+)?)\s*(?:credits?|tc|tín chỉ)?$", re.IGNORECASE)
-_SEMESTER_SEG_RE = re.compile(
-    r"^(?:semester|sem|hk|học\s*kỳ)\s*[:.]?\s*(?P<semester>\d{1,2})$",
-    re.IGNORECASE,
-)
-_PREREQ_SEG_RE = re.compile(r"^(?:prereq(?:uisites?)?|tiên quyết)\s*[:=]\s*(?P<prereqs>.+)$", re.IGNORECASE)
+def extract_program_curriculum(raw_text: str) -> tuple[list[dict], list[dict]]:
+    """Deterministically extract program courses and prerequisite codes from curriculum text.
+
+    Delegates to the single canonical implementation in ``app.syllabus.classifier``.
+    """
+    return extract_program_curriculum_fallback(raw_text)
 
 
 def _norm_token(value: str) -> str:
@@ -371,162 +345,4 @@ def propose_course_prerequisites(
 
     accepted = _filter_cycle_free_edges(course_ids, existing_edges, candidates)
     return accepted, provider, fallback_reason
-
-
-def _parse_curriculum_row(
-    line: str, *, active_semester: int | None
-) -> tuple[str, str, float | None, int | None, str] | None:
-    """Parse one pipe- or colon-separated curriculum course line into structured fields."""
-    segments = [seg.strip() for seg in line.split("|") if seg.strip()]
-    if not segments:
-        return None
-    if match := _CURRICULUM_HEAD_RE.match(segments[0]):
-        code = match.group("code").upper()
-        title = match.group("title").strip(" -–:|")
-        extra_segments = segments[1:]
-    elif len(segments) >= 2 and (pipe_match := _PIPE_CODE_RE.match(segments[0])):
-        code = pipe_match.group("code").upper()
-        title = segments[1].strip(" -–:|")
-        extra_segments = segments[2:]
-    else:
-        return None
-    if not title or _NON_COURSE_CODE_RE.match(code):
-        return None
-
-    credits: float | None = None
-    semester: int | None = active_semester
-    prereq_raw = ""
-    for seg in extra_segments:
-        if c_match := _CREDITS_SEG_RE.match(seg):
-            credits = float(c_match.group("credits"))
-        elif s_match := _SEMESTER_SEG_RE.match(seg):
-            sem = int(s_match.group("semester"))
-            if 1 <= sem <= 20:
-                semester = sem
-        elif p_match := _PREREQ_SEG_RE.match(seg):
-            prereq_raw = p_match.group("prereqs").strip()
-    return code, title, credits, semester, prereq_raw
-
-
-def extract_program_curriculum(raw_text: str) -> tuple[list[dict], list[dict]]:
-    """Deterministically extract program courses and prerequisite codes from curriculum text."""
-    courses: list[dict] = []
-    courses_by_code: dict[str, dict] = {}
-    edges: list[dict] = []
-    seen_edges: set[tuple[str, str]] = set()
-    lines = [line.strip() for line in (raw_text or "").splitlines() if line.strip()]
-    current_page: int | None = None
-    active_semester: int | None = None
-
-    for page_idx, line in enumerate(lines, start=1):
-        if page_match := _PAGE_MARKER_RE.match(line):
-            parsed_page = int(page_match.group(1))
-            if parsed_page >= 1:
-                current_page = parsed_page
-            continue
-        if sem_head := _SEMESTER_HEADING_RE.match(line):
-            sem_num = int(sem_head.group(1))
-            if 1 <= sem_num <= 20:
-                active_semester = sem_num
-            continue
-        if (
-            "|" not in line
-            and _SECTION_HEADING_RE.match(line)
-            and not (_CURRICULUM_HEAD_RE.match(line) or _PIPE_CODE_RE.match(line))
-        ):
-            active_semester = None
-            continue
-        parsed_row = _parse_curriculum_row(line, active_semester=active_semester)
-        if parsed_row is None:
-            continue
-        code, title, credits, semester, prereq_raw = parsed_row
-
-        source_page = (
-            current_page
-            if current_page is not None
-            else (1 if len(lines) < 30 else (page_idx // 30) + 1)
-        )
-        if code in courses_by_code:
-            existing = courses_by_code[code]
-            if existing["credits"] is None and credits is not None:
-                existing["credits"] = credits
-            if existing["semester"] is None and semester is not None:
-                existing["semester"] = semester
-        else:
-            entry = {
-                "code": code,
-                "title": title,
-                "credits": credits,
-                "semester": semester,
-                "tier": 1,
-                "source_page": source_page,
-            }
-            courses_by_code[code] = entry
-            courses.append(entry)
-        if prereq_raw and prereq_raw.lower() not in {"-", "none", "không", "n/a"}:
-            for p_code in re.split(r"[,;/&\s]+", prereq_raw):
-                clean = p_code.strip().upper()
-                if (
-                    re.fullmatch(r"[A-Z]{2,8}\d{2,5}[A-Z]?", clean)
-                    and clean != code
-                    and (clean, code) not in seen_edges
-                ):
-                    seen_edges.add((clean, code))
-                    edges.append(
-                        {
-                            "parent_course_code": clean,
-                            "child_course_code": code,
-                            "origin": "curriculum_seed",
-                            "reason": f"Curriculum specifies {clean} as prerequisite for {code}.",
-                        }
-                    )
-
-    # Also support simple arrow chains e.g. "Toán 10 -> Toán 11 -> Toán 12"
-    if not courses:
-        arrow_codes: dict[str, str] = {}
-        for line in lines:
-            if "->" not in line and "→" not in line:
-                continue
-            parts = [p.strip() for p in re.split(r"->|→", line) if p.strip()]
-            codes = []
-            for part in parts:
-                # Accent-folded key: "toán 10" on a later line is the same course, and
-                # "Toán" becomes "TOAN", not "TON".
-                key = comparison_key(part) or " ".join(part.casefold().split())
-                if key not in arrow_codes:
-                    tokens = key.split()
-                    code = "".join(tokens).upper()
-                    is_single_or_numbered = len(tokens) == 1 or (
-                        len(tokens) == 2 and tokens[0].isalpha() and tokens[1].isdigit()
-                    )
-                    if len(code) > 16 or not is_single_or_numbered:
-                        # Multi-token or long titles keep a stable code across imports:
-                        # a prefix plus a hash of the whole key, so distinct titles never collide.
-                        digest = hashlib.sha1(key.encode()).hexdigest()[:6].upper()
-                        code = code[:10] + digest
-                    arrow_codes[key] = code
-                    courses.append(
-                        {
-                            "code": code,
-                            "title": part,
-                            "credits": None,
-                            "tier": 1,
-                            "source_page": 1,
-                            "synthetic": True,  # a generated code, not one the curriculum gave
-                        }
-                    )
-                codes.append(arrow_codes[key])
-            for idx in range(len(parts) - 1):
-                if codes[idx] == codes[idx + 1]:
-                    continue
-                edges.append(
-                    {
-                        "parent_course_code": codes[idx],
-                        "child_course_code": codes[idx + 1],
-                        "origin": "curriculum_seed",
-                        "reason": f"{parts[idx]} leads directly to {parts[idx + 1]} in curriculum.",
-                    }
-                )
-
-    return courses, edges
 
