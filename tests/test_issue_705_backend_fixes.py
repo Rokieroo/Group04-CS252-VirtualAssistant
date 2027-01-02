@@ -643,6 +643,7 @@ def test_gdpr_export_strips_unsubmitted_answer_keys(client, app, clock):
                     created_at=now,
                 ),
                 FormativeAssessment(
+                    id="fa-done-graded",
                     node_id=node_done.id,
                     user_id=user_id,
                     question_index=0,
@@ -659,6 +660,27 @@ def test_gdpr_export_strips_unsubmitted_answer_keys(client, app, clock):
                     source_page=2,
                     quote="Quote done.",
                     created_at=now,
+                ),
+                # A question the graded submit never covered (as after a retake, whose set gets
+                # new ids): its keys stay hidden although the stage has a score.
+                FormativeAssessment(
+                    id="fa-done-retake",
+                    node_id=node_done.id,
+                    user_id=user_id,
+                    question_index=1,
+                    kind="multiple_choice",
+                    level="recall",
+                    prompt="Retake question?",
+                    choices_json=json.dumps(["P", "Q"]),
+                    choice_explanations_json=json.dumps(["Why P", "Why Q"]),
+                    correct_index=1,
+                    expected_answer="Q",
+                    explanation="Retake explanation",
+                    origin="ai_formative",
+                    source_ref="s.pdf#p2",
+                    source_page=2,
+                    quote="Quote retake.",
+                    created_at=now + timedelta(minutes=2),
                 ),
                 NodeStatusEvent(
                     node_id=node_pending.id,
@@ -678,7 +700,9 @@ def test_gdpr_export_strips_unsubmitted_answer_keys(client, app, clock):
                     score_pct=100.0,
                     passed=True,
                     reason="assessment_submit",
-                    result_json=json.dumps({"score": 100}),
+                    result_json=json.dumps(
+                        {"score": 100, "question_results": [{"question_id": "fa-done-graded", "correct": True}]}
+                    ),
                     created_at=now,
                 ),
                 DiagnosticSessionRow(
@@ -734,18 +758,27 @@ def test_gdpr_export_strips_unsubmitted_answer_keys(client, app, clock):
     assert resp.status_code == 200, resp.text
     data = resp.json()
 
-    by_node = {item["node_id"]: item for item in data["formative_assessments"]}
+    by_node = {item["node_id"]: item for item in data["formative_assessments"] if item["node_id"] == pending_id}
+    by_id = {item["id"]: item for item in data["formative_assessments"]}
     pending = by_node[pending_id]
     assert pending["correct_index"] is None
     assert pending["expected_answer"] is None
     assert pending["choice_explanations"] == []
     assert pending["explanation"] is None
 
-    done = by_node[done_id]
+    done = by_id["fa-done-graded"]
+    assert done["node_id"] == done_id
     assert done["correct_index"] == 0
     assert done["expected_answer"] == "X"
     assert done["choice_explanations"] == ["Why X", "Why Y"]
     assert done["explanation"] == "Full explanation"
+
+    # The retake shares the graded stage but was never submitted: its keys stay hidden.
+    retake = by_id["fa-done-retake"]
+    assert retake["correct_index"] is None
+    assert retake["expected_answer"] is None
+    assert retake["choice_explanations"] == []
+    assert retake["explanation"] is None
 
     by_diag = {item["diagnostic_id"]: item for item in data["diagnostic_sessions"]}
     open_q = by_diag["diag-open"]["session"]["questions"][0]
