@@ -36,15 +36,41 @@ function wrapMathPart(part: string): string {
   return /^[A-Za-z0-9]+$/.test(trimmed) ? trimmed : `(${trimmed})`;
 }
 
+function readBrace(s: string, at: number): [string, number] | null {
+  if (s[at] !== "{") return null;
+  let depth = 0;
+  for (let i = at; i < s.length; i++) {
+    if (s[i] === "{") depth++;
+    else if (s[i] === "}" && --depth === 0) return [s.slice(at + 1, i), i + 1];
+  }
+  return null;
+}
+
+function replaceFrac(s: string): string {
+  let out = "";
+  for (let i = 0; i < s.length; ) {
+    if (s.startsWith("\\frac{", i)) {
+      const a = readBrace(s, i + 5);
+      const b = a && readBrace(s, a[1]);
+      if (a && b) {
+        out += `${wrapMathPart(replaceFrac(a[0]))}/${wrapMathPart(replaceFrac(b[0]))}`;
+        i = b[1];
+        continue;
+      }
+    }
+    out += s[i++];
+  }
+  return out;
+}
+
 function cleanMath(expr: string): string {
-  return expr
-    .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, (_m, a: string, b: string) => `${wrapMathPart(a)}/${wrapMathPart(b)}`)
+  return replaceFrac(expr)
     .replace(/\\sqrt\{([^}]+)\}/g, "√($1)")
     .replace(/\\[A-Za-z]+/g, (cmd) => LATEX_SYMBOLS[cmd] ?? cmd.slice(1));
 }
 
 /** Render inline `$...$` math without raw dollar signs while leaving currency like `$10` untouched. */
-function MathText({ text }: { text: string }) {
+export function MathText({ text }: { text: string }) {
   if (!text.includes("$")) return <>{text}</>;
   const parts: ReactNode[] = [];
   const re = /\$([^$\n]+?)\$/g;

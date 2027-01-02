@@ -320,3 +320,26 @@ it("speaks Vietnamese to a K-12 learner", async () => {
   expect(await screen.findByText("Đáp án của nguồn")).toBeTruthy();
   expect(screen.getByRole("group", { name: "Bạn nhớ câu này đến mức nào?" })).toBeTruthy();
 });
+
+it("formats nested LaTeX fractions in AI practice cards (#708)", async () => {
+  const q = {
+    level: "apply",
+    prompt: "Compute $\\frac{\\sqrt{x}}{2}$ and $\\frac{1}{2^{n}}$.",
+    choices: ["A", "B"],
+    choice_explanations: ["Wrong because $\\frac{\\sqrt{x}}{2} \\le x$.", "Right."],
+    correct_index: 1,
+    explanation: "Result is $\\frac{\\sqrt{x}}{2}$.",
+    source_id: "p1",
+    source_ref: "notes.pdf",
+    source_page: 1,
+    quote: "q",
+  };
+  await practice([], (m, p) => (m === "POST" && p.endsWith("practice:generate") ? { node_id: "n1", provider: "live", fallback_reason: null, questions: [q] } : undefined));
+  fireEvent.click(await screen.findByRole("button", { name: "Create practice questions" }));
+  const deck = within(await screen.findByTestId("ai-practice-deck"));
+  expect(deck.getByText("(√(x))/2")).toBeTruthy();
+  expect(deck.getByText("1/(2^{n})")).toBeTruthy();
+  fireEvent.click(deck.getByRole("radio", { name: /A/ }));
+  fireEvent.click(deck.getByRole("button", { name: "Submit answer" }));
+  expect((await deck.findByTestId("wrong-choice-explanation")).textContent).toContain("(√(x))/2 ≤ x");
+});

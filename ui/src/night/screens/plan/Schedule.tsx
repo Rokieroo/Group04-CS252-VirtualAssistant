@@ -27,7 +27,7 @@ import { loadPreferences, readStudyTime, type LearningPreferences } from "../acc
 import { useL, useNow, useOpenStage } from "./common";
 import { FREE_TIME_KEY, readUnsaved, TASK_KEY, useUnsaved } from "../../data/unsaved";
 import { DEFAULT_HORIZON_WEEKS, expandWeeklyPattern, freeTimeEnding, FreeTimeModal, lastWeeklyPattern } from "./FreeTime";
-import { addDays, dayLabel, fmtH, isoOf, localAfter, minutesBetween, mondayOf, parts, rangeLabel, splitIntervalByDays, stamp, weekDays, type DaySegment } from "./when";
+import { addDays, dayLabel, fmtH, isoOf, localAfter, minutesBetween, mondayOf, parts, rangeLabel, splitIntervalByDays, stamp, weekDays, zonedTimeToUtcMs, type DaySegment } from "./when";
 import { formatTodayReason } from "./todayReason";
 
 const H0 = 7;
@@ -212,9 +212,15 @@ export default function Schedule({ arg }: { arg?: string }) {
       reloadAll();
     }, L("Free time extended. Your planned sessions stay.", "Đã gia hạn giờ rảnh. Các phiên đã xếp vẫn giữ nguyên."));
   const hasAvailability = (data?.windows.length ?? 0) > 0;
-  const freeMinutes = (data?.windows ?? [])
-    .filter((w) => week.includes(parts(w.starts_at, tz).key))
-    .reduce((n, w) => n + Math.max(0, minutesBetween(w.starts_at, w.ends_at)), 0);
+  const weekStartMs = zonedTimeToUtcMs(week[0], 0, tz);
+  const weekEndMs = zonedTimeToUtcMs(addDays(week[6], 1), 0, tz);
+  const freeMinutes = (data?.windows ?? []).reduce((n, w) => {
+    const startMs = Date.parse(w.starts_at);
+    const endMs = Date.parse(w.ends_at);
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return n;
+    const overlap = Math.min(endMs, weekEndMs) - Math.max(startMs, weekStartMs);
+    return n + (overlap > 0 ? Math.round(overlap / 60_000) : 0);
+  }, 0);
 
   return (
     <>
@@ -541,15 +547,31 @@ function TodayStrip({
   if (!day.data) return <Skeleton height={52} />;
   const d = day.data;
   const todayNodeIds = new Set(d.items.filter((a) => a.kind === "study" && a.node_id).map((a) => a.node_id!));
+  const dayStartMs = zonedTimeToUtcMs(todayKey, 0, tz);
+  const dayEndMs = zonedTimeToUtcMs(addDays(todayKey, 1), 0, tz);
   const extraSessions = (data?.entries ?? []).filter((e) => {
     if (e.status !== "planned" && e.status !== "completed") return false;
-    if (parts(e.starts_at, tz).key !== todayKey) return false;
+    const startMs = Date.parse(e.starts_at);
+    const endMs = Date.parse(e.ends_at);
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return false;
+    if (!(endMs > dayStartMs && startMs < dayEndMs)) return false;
     const task = data?.tasks.find((t) => t.id === e.task_id) as TaskWithNode | undefined;
     if (e.status === "planned" && task?.roadmap_node_id && todayNodeIds.has(task.roadmap_node_id)) return false;
     return true;
   });
-  const entryMinutes = (e: Entry) =>
-    e.status === "completed" && e.actual_minutes > 0 ? e.actual_minutes : Math.max(0, minutesBetween(e.starts_at, e.ends_at));
+  const entryMinutes = (e: Entry) => {
+    const rawStart = Date.parse(e.starts_at);
+    const rawEnd = Date.parse(e.ends_at);
+    const overlapMs = Math.max(0, Math.min(rawEnd, dayEndMs) - Math.max(rawStart, dayStartMs));
+    if (e.status === "completed" && e.actual_minutes > 0) {
+      const totalMs = rawEnd - rawStart;
+      if (totalMs > 0 && overlapMs < totalMs) {
+        return Math.round(e.actual_minutes * (overlapMs / totalMs));
+      }
+      return e.actual_minutes;
+    }
+    return Math.round(overlapMs / 60_000);
+  };
   const extraMinutes = extraSessions.reduce((n, e) => n + entryMinutes(e), 0);
   // Backend today_repository.py only subtracts planned non-study entries from free_minutes,
   // so only those are added back here.
@@ -893,6 +915,7 @@ type KeptTask = { task: Task | null; values: Record<string, string> };
 
 function TaskModal({ task, goals, onClose, onSaved }: { task: Task | null; goals: { id: string; title: string }[]; onClose: () => void; onSaved: (task: Task, msg: string) => void }) {
   const L = useL();
+  const tz = useApp().user?.timezone;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [kept] = useState(() => readUnsaved<KeptTask>(TASK_KEY)?.values);
@@ -911,7 +934,7 @@ function TaskModal({ task, goals, onClose, onSaved }: { task: Task | null; goals
         const saved = await editTask(task.id, { title: s("title"), duration_minutes: Number(s("minutes")), priority: Number(s("priority")) });
         onSaved(saved, L("Task updated. Propose a new plan to reschedule it.", "Đã cập nhật nhiệm vụ. Hãy xếp lại lịch."));
       } else {
-        const saved = await addTask({ title: s("title"), duration_minutes: Number(s("minutes")), priority: Number(s("priority")), due_at: isoOf(s("due")), goal_id: s("goal") || null });
+        const saved = await addTask({ title: s("title"), duration_minutes: Number(s("minutes")), priority: Number(s("priority")), due_at: isoOf(s("due"), tz), goal_id: s("goal") || null });
         onSaved(saved, L("Task added. Plan your week to schedule it.", "Đã thêm nhiệm vụ. Hãy xếp lịch tuần để đưa vào lịch."));
       }
     } catch (err) {
@@ -949,7 +972,7 @@ function TaskModal({ task, goals, onClose, onSaved }: { task: Task | null; goals
           <div className="grid g2">
             <label className="field">
               {L("Deadline", "Hạn chót")}
-              <input name="due" type="datetime-local" required defaultValue={kept?.due ?? localAfter(1440)} />
+              <input name="due" type="datetime-local" required defaultValue={kept?.due ?? localAfter(1440, tz)} />
             </label>
             <label className="field">
               {L("Goal", "Mục tiêu")}

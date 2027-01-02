@@ -843,7 +843,7 @@ it("drops a late Load more reply once the exercise list was reset (#640)", async
   });
   fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
   fireEvent.click(await screen.findByTestId("load-more-exercises"));
-  await waitFor(() => expect(lists).toBe(3));
+  await waitFor(() => expect(lists).toBe(2));
   fireEvent.click(screen.getByTestId("remove-quote-btn"));
   expect((await screen.findAllByText(/Question 3\?/)).length).toBeGreaterThan(0);
   await act(async () => { release(Response.json({ node_id: "n1", count: 1, total: 2, exercises: [item(2)] })); });
@@ -1192,4 +1192,16 @@ it("formats inline LaTeX math in stage check questions without breaking prices (
   expect(prompt.textContent).toBe("The $10 book solves T(n) = 2T(n/2) + O(n) and (n+1)/2 (also $20).");
   expect(screen.getByText("Θ(n log n)")).toBeTruthy();
   expect(Array.from(prompt.querySelectorAll(".st-math"), (el) => el.textContent)).toEqual(["T(n) = 2T(n/2) + O(n)", "(n+1)/2"]);
+});
+
+it("reuses Stage exercise fetch when opening the Practice tab (#708)", async () => {
+  let exerciseGets = 0;
+  setup((m, p) => {
+    if (m === "GET" && (p === "/roadmap-nodes/n1/exercises" || p.startsWith("/roadmap-nodes/n1/exercises?"))) {
+      exerciseGets++;
+    }
+    return undefined;
+  });
+  fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
+  await waitFor(() => expect(exerciseGets).toBe(1));
 });

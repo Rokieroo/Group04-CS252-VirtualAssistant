@@ -5,13 +5,19 @@ import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { href } from "../../router";
 import { Alert, Button, Chip, Empty, More, Seg, Skeleton, useToast } from "../../ui/kit";
-import { domainOf, fetchSaved, latestRoadmaps, loadLibrary, recordLibraryOpen, uploadsFirst, type Resource } from "./api";
+import { domainOf, fetchSaved, latestRoadmaps, loadLibrary, recordLibraryOpen, uploadsFirst, type LibraryResult, type Resource } from "./api";
 import { ResourceLink, SourceReader, useL, useOpenStage } from "./common";
 
 const DONE = new Set(["done", "verified_passed", "self_marked"]);
 type Status = "all" | "todo" | "done";
 type Row = { kind: "res"; key: string; item: Resource } | { kind: "saved"; key: string; item: LibraryItem; studied: boolean };
-export function LibrarySaved({ onCount }: { onCount?: (n: number) => void }) {
+export function LibrarySaved({
+  onCount,
+  prefetched,
+}: {
+  onCount?: (n: number) => void;
+  prefetched?: { ids: string; data?: LibraryResult; legacy404?: boolean; loading: boolean; error: string | null; reload: () => void };
+}) {
   const L = useL();
   const { courses, mode } = useApp();
   const toast = useToast();
@@ -26,10 +32,14 @@ export function LibrarySaved({ onCount }: { onCount?: (n: number) => void }) {
   const courseTitle = (id: string) => courses?.find((c) => c.id === id)?.title ?? "";
 
   const unifiedKind = kind === "saved" ? null : kind;
+  const isUnfilteredLib = !course && unifiedKind === "" && !level;
+  const courseIdsKey = courseIds.join("|");
+  const usePrefetched = Boolean(prefetched && isUnfilteredLib && !prefetched.legacy404);
+  const prefetchedReady = usePrefetched && prefetched!.ids === courseIdsKey;
   // Tag each Library response with its query key so stale results from a prior filter never
   // overwrite the unfiltered base count while a new fetch is still in flight.
   const libKey =
-    courses && unifiedKind !== null
+    courses && unifiedKind !== null && !usePrefetched
       ? JSON.stringify([courseIds, course, unifiedKind, level])
       : null;
   const lib = useAsync(
@@ -42,9 +52,9 @@ export function LibrarySaved({ onCount }: { onCount?: (n: number) => void }) {
       : null,
     [libKey],
   );
-  const libData = libKey && lib.data?.key === libKey ? lib.data.data : undefined;
-  const libError = libKey ? lib.error : null;
-  const isUnfilteredLib = !course && unifiedKind === "" && !level;
+  const libData = usePrefetched ? (prefetchedReady ? prefetched!.data : undefined) : libKey && lib.data?.key === libKey ? lib.data.data : undefined;
+  const libError = usePrefetched ? (prefetchedReady ? prefetched!.error : null) : libKey ? lib.error : null;
+  const libReload = usePrefetched ? prefetched!.reload : lib.reload;
   const [baseLibCount, setBaseLibCount] = useState<number | null>(null);
   useEffect(() => {
     setBaseLibCount(null);
@@ -110,7 +120,7 @@ export function LibrarySaved({ onCount }: { onCount?: (n: number) => void }) {
     ["saved", L("Saved from stages", "Đã lưu từ bước học")],
   ];
   const typeLabel = Object.fromEntries(types);
-  const loading = (lib.loading && unifiedKind !== null) || saved.loading;
+  const loading = (usePrefetched ? prefetched!.loading || (Boolean(courseIdsKey) && !prefetchedReady) : lib.loading && unifiedKind !== null) || saved.loading;
 
   return (
     <>
@@ -162,7 +172,7 @@ export function LibrarySaved({ onCount }: { onCount?: (n: number) => void }) {
         />
       </div>
       {libError && (
-        <Alert tone="red" action={<Button sm onClick={lib.reload}>{L("Retry Library", "Thử lại Thư viện")}</Button>}>
+        <Alert tone="red" action={<Button sm onClick={libReload}>{L("Retry Library", "Thử lại Thư viện")}</Button>}>
           {libError}
         </Alert>
       )}
