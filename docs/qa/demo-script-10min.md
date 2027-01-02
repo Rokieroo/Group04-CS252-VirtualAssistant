@@ -31,6 +31,11 @@ Chạy kiểm tra trên `main` trước buổi demo ít nhất 2 giờ:
    - `.\.venv\Scripts\python.exe -m uvicorn assistant.backend.main:app --app-dir src --port 8000`
    - `pnpm --dir ui dev` (truy cập UI với `VITE_BACKEND_MODE=api`)
    - Kiểm tra `LLM_API_KEY` còn quota (`LLM_PROVIDER=gemini`) trước giờ trình bày.
+   - **Kiểm tra Vercel Daemon worker (`#700 §1`):** gói Hobby (420 GB-hours/tháng cho 1 GiB daemon) có thể dừng âm thầm sau ~17 ngày. Chạy:
+     - `vercel daemons ls` (xác nhận `worker` đang chạy)
+     - `vercel daemons scale worker --reset` (bật lại trước demo nếu đang dừng)
+     - Kiểm tra bảng `jobs` với `kind = 'search_resources'` (`queued` vs `running` vs `failed` + `error`)
+     - Sau buổi demo: `vercel daemons scale worker iad1=0` để tiết kiệm quota.
 3. **Hai tài khoản demo sạch, cô lập (`sprint-3.md`):**
    - `demo_itcs` (`account_level = university`, `birth_year = 2004`) — dùng cho **Phần 1 (DSA qua Cổng 2)**.
    - `demo_k12` (`account_level = k12`, `birth_year = 2009`) — dùng cho **Phần 2 (THPT qua Cổng 1)**.
@@ -68,4 +73,4 @@ Chạy kiểm tra trên `main` trước buổi demo ít nhất 2 giờ:
 | Lần diễn tập | Ngày / Giờ | Commit / Môi trường | Tổng thời gian | Lỗi / Trục trặc gặp phải | Kết quả (`PASS` / `FAIL`) |
 | ---: | --- | --- | ---: | --- | --- |
 | **Lần 1** | `2026-12-26 10:02–10:12` *(UTC+7)* | Vercel prod (`pathly-cs252` + `cs252-virtual-assistant`) @ `15d68550` | `10m 41s` | 0 lỗi console; 9/9 bước chạy được. Chậm ở `parse` (22.8s), `confirm` (26.4s), `Mina` (12.4s), `K-12 map` (8.9s). `Sources` treo >40s (`0` nguồn) và 4 lỗi UI nhỏ — đã tạo `#700`. | `FAIL` *(vượt 10m + `#700`)* |
-| **Lần 2** | | | | | |
+| **Lần 2** | `2026-12-27 13:24–13:31` *(UTC+7)* | Vercel prod (`pathly-cs252` + `cs252-virtual-assistant`) @ `b54ed45d` | `6m 37s` | 0 lỗi console; 9/9 bước pass; toàn bộ fix `#702`/`#703` verify live (`LaTeX`, `1016x722`, K-12 copy, `GoalGate`, SGK tr. 26/49). `Sources` kết thúc gọn (~15s). Bắt gặp 1 lỗi z-index nhỏ Mina đè dialog Sign out (đã fix ở `#715`). | **`PASS`** |

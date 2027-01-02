@@ -26,5 +26,5 @@ class PromptBlocks:
 BLOCKS = PromptBlocks(
     "document_text", "known_concepts", "previous_concepts", "previous_notes", "candidates",
     "concept", "learning_goal", "page_text", "syllabus_anchors", "roadmap_nodes",
-    "material_outline",
+    "material_outline", "student_question",
 )
