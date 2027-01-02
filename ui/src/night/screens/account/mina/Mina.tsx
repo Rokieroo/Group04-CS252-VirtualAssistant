@@ -45,27 +45,56 @@ const STARTERS: Record<ActiveMode, { en: string[]; vi: string[] }> = {
 };
 
 const TRIGGER_PREFIX = "pathly.mina.trigger.";
-const triggerDay = (tz?: string) => parts(Date.now(), tz).key;
-const triggerKey = (kind: CompanionTrigger["kind"], tz?: string) => `${TRIGGER_PREFIX}${triggerDay(tz)}.${kind}`;
-function triggerDismissed(kind: CompanionTrigger["kind"], tz?: string) {
+
+function safeStorageGet(key: string): string | null {
   try {
-    return localStorage.getItem(triggerKey(kind, tz)) === "1";
+    return typeof localStorage !== "undefined" ? localStorage.getItem(key) : null;
   } catch {
-    return false;
+    return null;
   }
 }
-function dismissTrigger(kind: CompanionTrigger["kind"], tz?: string) {
+
+function safeStorageSet(key: string, value: string): void {
   try {
-    const today = triggerDay(tz);
-    localStorage.setItem(`${TRIGGER_PREFIX}${today}.${kind}`, "1");
-    for (let i = localStorage.length - 1; i >= 0; i--) {
+    if (typeof localStorage !== "undefined") localStorage.setItem(key, value);
+  } catch {
+    /* ignore */
+  }
+}
+
+function safeStorageRemove(key: string): void {
+  try {
+    if (typeof localStorage !== "undefined") localStorage.removeItem(key);
+  } catch {
+    /* ignore */
+  }
+}
+
+const triggerDay = (tz?: string) => parts(Date.now(), tz).key;
+const triggerScope = (userId?: string) => `${TRIGGER_PREFIX}${userId?.trim() || "anon"}.`;
+const triggerKey = (kind: CompanionTrigger["kind"], tz?: string, userId?: string) =>
+  `${triggerScope(userId)}${triggerDay(tz)}.${kind}`;
+
+export function triggerDismissed(kind: CompanionTrigger["kind"], tz?: string, userId?: string) {
+  return safeStorageGet(triggerKey(kind, tz, userId)) === "1";
+}
+
+export function dismissTrigger(kind: CompanionTrigger["kind"], tz?: string, userId?: string) {
+  const scope = triggerScope(userId);
+  const today = triggerDay(tz);
+  safeStorageSet(`${scope}${today}.${kind}`, "1");
+  try {
+    if (typeof localStorage === "undefined") return;
+    const stale: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (!k || !k.startsWith(TRIGGER_PREFIX)) continue;
-      const day = k.slice(TRIGGER_PREFIX.length, TRIGGER_PREFIX.length + 10);
-      if (/^\d{4}-\d{2}-\d{2}$/.test(day) && day < today) {
-        localStorage.removeItem(k);
+      if (!k || !k.startsWith(scope)) continue;
+      const day = k.slice(scope.length, scope.length + 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(day) && day !== today) {
+        stale.push(k);
       }
     }
+    for (const k of stale) safeStorageRemove(k);
   } catch {
     /* ignore */
   }
@@ -558,8 +587,8 @@ export default function Mina() {
   };
 
   const visibleTrigger = useMemo(
-    () => status?.triggers?.find((x) => !dismissedKinds.has(x.kind) && !triggerDismissed(x.kind, user?.timezone)) ?? null,
-    [status, dismissedKinds, user?.timezone],
+    () => status?.triggers?.find((x) => !dismissedKinds.has(x.kind) && !triggerDismissed(x.kind, user?.timezone, user?.id)) ?? null,
+    [status, dismissedKinds, user?.timezone, user?.id],
   );
   const showSuggestion = Boolean(suggestion) && suggestion !== mina.context.prompt && canSend;
   const minutesLeft = status ? Math.max(0, Math.round(status.daily_limit_minutes - status.daily_minutes_used)) : null;
@@ -814,7 +843,7 @@ export default function Mina() {
                   type="button"
                   className="btn sm ghost"
                   onClick={() => {
-                    dismissTrigger(visibleTrigger.kind, user?.timezone);
+                    dismissTrigger(visibleTrigger.kind, user?.timezone, user?.id);
                     setDismissedKinds((p) => new Set(p).add(visibleTrigger.kind));
                   }}
                 >
