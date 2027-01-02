@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import ipaddress
 import json
 import logging
 import os
@@ -81,17 +82,111 @@ AUTH_LOGIN_IP_PER_MINUTE = 30
 AUTH_REGISTER_IP_PER_MINUTE = 20
 _AUTH_IP_WINDOW = timedelta(minutes=1)
 _AUTH_IP_BUCKET_CAP = 10_000
+UNSUBMITTED_ANSWER_KEYS = frozenset(
+    {
+        "correct_index",
+        "expected_answer",
+        "explanation",
+        "choice_explanations",
+        "answer",
+        "hint_answer",
+        "solution",
+        "rubric_answer",
+    }
+)
+
+
+def _strip_answer_keys(question: dict) -> dict:
+    """Return an unsubmitted question dict with answer keys and spoiling quotes redacted."""
+    quote = question.get("quote")
+    choices = question.get("choices")
+    correct_index = question.get("correct_index")
+    cleaned_quote = quote
+    if (
+        isinstance(quote, str)
+        and quote.strip()
+        and isinstance(choices, list)
+        and isinstance(correct_index, int)
+        and not isinstance(correct_index, bool)
+        and 0 <= correct_index < len(choices)
+        and isinstance(choices[correct_index], str)
+    ):
+        needle = choices[correct_index].strip()
+        if needle and needle.casefold() in quote.casefold():
+            cleaned_quote = None
+    elif (
+        isinstance(quote, str)
+        and quote.strip()
+        and isinstance(question.get("expected_answer"), str)
+    ):
+        needle = question["expected_answer"].strip()
+        if needle and needle.casefold() in quote.casefold():
+            cleaned_quote = None
+    stripped = {k: v for k, v in question.items() if k not in UNSUBMITTED_ANSWER_KEYS}
+    if cleaned_quote is None and "quote" in stripped:
+        stripped["quote"] = None
+    return stripped
+
+
+def _unsubmitted_formative_quote(row: FormativeAssessment) -> str | None:
+    """Match live quiz API unless the verbatim quote reveals expected_answer pre-submit."""
+    quote = row.quote
+    expected = (row.expected_answer or "").strip()
+    if quote and expected and expected.casefold() in quote.casefold():
+        return None
+    return quote
+
+
+def _normalize_ip(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    try:
+        addr = ipaddress.ip_address(raw.strip())
+    except ValueError:
+        return None
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        return str(addr.ipv4_mapped)
+    return str(addr)
+
+
+def _trusted_proxy_hops() -> int:
+    raw = os.getenv("TRUSTED_PROXY_HOPS", "1").strip()
+    try:
+        hops = int(raw)
+    except ValueError:
+        return 1
+    return max(hops, 1)
 
 
 def _client_ip(request: Request) -> str:
-    """Return caller IP; trust X-Forwarded-For only when TRUST_PROXY_HEADERS=1 (Caddy)."""
-    if os.getenv("TRUST_PROXY_HEADERS", "0") == "1":
+    """Return caller IP; trust X-Forwarded-For only when TRUST_PROXY_HEADERS is enabled."""
+    trust_proxy = os.getenv("TRUST_PROXY_HEADERS", "0").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+    }
+    fallback = _normalize_ip(request.client.host if request.client else None) or "unknown"
+    if trust_proxy:
         forwarded = request.headers.get("x-forwarded-for")
         if forwarded:
             parts = [part.strip() for part in forwarded.split(",") if part.strip()]
             if parts:
-                return parts[-1]
-    return request.client.host if request.client and request.client.host else "unknown"
+                hops = _trusted_proxy_hops()
+                selected = parts[-min(hops, len(parts))]
+                normalized = _normalize_ip(selected)
+                if normalized is not None:
+                    return normalized
+    return fallback
+
+
+def _is_auth_ip_bypass_allowed() -> bool:
+    """Allow disabling per-IP auth limits only in explicit test/E2E environments."""
+    env = os.getenv("ENVIRONMENT", "").strip().lower()
+    vercel_env = os.getenv("VERCEL_ENV", "").strip().lower()
+    if env == "production" or vercel_env == "production":
+        return False
+    app_env = os.getenv("APP_ENV", "").strip().lower()
+    return app_env in {"test", "e2e"} or bool(os.getenv("PYTEST_CURRENT_TEST"))
 
 
 def _auth_ip_limit(env_name: str, default: int) -> int:
@@ -99,9 +194,20 @@ def _auth_ip_limit(env_name: str, default: int) -> int:
     if raw is None or not raw.strip():
         return default
     try:
-        return int(raw.strip())
+        parsed = int(raw.strip())
     except ValueError:
         return default
+    if parsed <= 0:
+        if _is_auth_ip_bypass_allowed():
+            return 0
+        logger.warning(
+            "Ignoring %s=%s outside test/e2e environment; enforcing default %d",
+            env_name,
+            parsed,
+            default,
+        )
+        return default
+    return parsed
 
 
 def _enforce_auth_ip_limit(
@@ -804,7 +910,11 @@ def export_user_data(user: CurrentUser, db: DB, request: Request):
             "source_ref": row.source_ref,
             "source_id": row.source_id,
             "source_page": row.source_page,
-            "quote": row.quote,
+            "quote": (
+                row.quote
+                if row.id in graded_question_ids
+                else _unsubmitted_formative_quote(row)
+            ),
             "explanation": (
                 row.explanation if row.id in graded_question_ids else None
             ),
@@ -829,13 +939,7 @@ def export_user_data(user: CurrentUser, db: DB, request: Request):
             questions = session_payload.get("questions")
             if isinstance(questions, list):
                 session_payload["questions"] = [
-                    {
-                        k: v
-                        for k, v in q.items()
-                        if k not in ("correct_index", "explanation")
-                    }
-                    if isinstance(q, dict)
-                    else q
+                    _strip_answer_keys(q) if isinstance(q, dict) else q
                     for q in questions
                 ]
         diagnostic_sessions_data.append(

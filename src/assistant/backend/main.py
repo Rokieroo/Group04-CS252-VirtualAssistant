@@ -1,11 +1,14 @@
 """Run: python -m uvicorn assistant.backend.main:app --app-dir src --reload."""
 
 from contextlib import asynccontextmanager, nullcontext
+from datetime import UTC
 from threading import RLock
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import case, func, select
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.companion import ChatProvider, ChatProviderChain, Companion
 from app.ingest import MAX_UPLOAD_BYTES
@@ -29,7 +32,7 @@ from . import (
 )
 from .config import Settings
 from .database import Database
-from .models import utcnow
+from .models import Job, utcnow
 
 API = "/api/v1"
 # Multipart framing around the file; anything larger is rejected before parsing.
@@ -133,9 +136,57 @@ def create_app(settings: Settings | None = None, *, now=utcnow, ai_transport=Non
 
     @application.get(API + "/health", tags=["Health"])
     def health():
+        queued_jobs = 0
+        oldest_queued_seconds = 0
+        last_activity_at: str | None = None
+        suspect_stopped = False
+        try:
+            with application.state.database.sessions() as db:
+                row = db.execute(
+                    select(
+                        func.coalesce(
+                            func.sum(case((Job.status == "queued", 1), else_=0)), 0
+                        ),
+                        func.coalesce(
+                            func.sum(case((Job.status == "running", 1), else_=0)), 0
+                        ),
+                        func.min(case((Job.status == "queued", Job.created_at), else_=None)),
+                        func.max(
+                            case(
+                                (Job.status.in_(("running", "done", "failed")), Job.updated_at),
+                                else_=None,
+                            )
+                        ),
+                    )
+                ).one()
+                db.rollback()
+            queued_jobs = int(row[0] or 0)
+            running_jobs = int(row[1] or 0)
+            oldest_queued = row[2]
+            last_activity = row[3]
+            if oldest_queued is not None:
+                ref_now = application.state.now()
+                if ref_now.tzinfo is None:
+                    ref_now = ref_now.replace(tzinfo=UTC)
+                if oldest_queued.tzinfo is None:
+                    oldest_queued = oldest_queued.replace(tzinfo=UTC)
+                oldest_queued_seconds = max(0, int((ref_now - oldest_queued).total_seconds()))
+            if last_activity is not None:
+                if last_activity.tzinfo is None:
+                    last_activity = last_activity.replace(tzinfo=UTC)
+                last_activity_at = last_activity.isoformat()
+            suspect_stopped = (
+                queued_jobs > 0 and running_jobs == 0 and oldest_queued_seconds > 45
+            )
+        except SQLAlchemyError:
+            pass
         return {
             "status": "ok",
             "ai_provider": "llm" if settings.llm_model else "offline",
+            "worker_queued_jobs": queued_jobs,
+            "worker_oldest_queued_seconds": oldest_queued_seconds,
+            "worker_last_activity_at": last_activity_at,
+            "worker_suspect_stopped": suspect_stopped,
         }
 
     return application
