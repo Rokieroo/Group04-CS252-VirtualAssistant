@@ -1,14 +1,50 @@
-const artwork = new Image();
-artwork.src = new URL("./mina-sprites.png", import.meta.url).href;
+// Precomputed opaque crop boxes (alpha >= 95) for the shipped 1254x1254 WebP sheets
+// (verified exact pixel match with the original PNGs), avoiding 4x full-sheet
+// getImageData pixel scans on the main thread every visit.
+const STATIC_CROPS = {
+  "mina-sprites.webp": {
+    width: 1254,
+    height: 1254,
+    boxes: [
+      { left: 131, top: 9, width: 384, height: 599 },
+      { left: 102, top: 9, width: 384, height: 598 },
+      { left: 131, top: 18, width: 390, height: 593 },
+      { left: 60, top: 60, width: 469, height: 545 },
+    ],
+  },
+  "mina-idle-sprites.webp": {
+    width: 1254,
+    height: 1254,
+    boxes: [
+      { left: 151, top: 7, width: 371, height: 608 },
+      { left: 111, top: 58, width: 372, height: 558 },
+      { left: 146, top: 40, width: 386, height: 570 },
+      { left: 108, top: 41, width: 383, height: 569 },
+    ],
+  },
+  "mina-lift-sprites.webp": {
+    width: 1254,
+    height: 1254,
+    boxes: [
+      { left: 160, top: 14, width: 337, height: 585 },
+      { left: 136, top: 16, width: 342, height: 570 },
+      { left: 163, top: 21, width: 343, height: 586 },
+      { left: 140, top: 21, width: 340, height: 587 },
+    ],
+  },
+};
 
-function findSprite(artwork, column, row) {
+function findSprite(artwork, column, row, knownBox) {
   const width = Math.floor(artwork.naturalWidth / 2);
   const height = Math.floor(artwork.naturalHeight / 2);
   const tile = document.createElement("canvas");
   tile.width = width;
   tile.height = height;
-  const tilePen = tile.getContext("2d", { willReadFrequently: true });
+  const tilePen = tile.getContext("2d", knownBox ? undefined : { willReadFrequently: true });
   tilePen.drawImage(artwork, column * width, row * height, width, height, 0, 0, width, height);
+  if (knownBox) {
+    return { image: tile, ...knownBox };
+  }
   const { data } = tilePen.getImageData(0, 0, width, height);
   let left = width;
   let right = 0;
@@ -37,13 +73,26 @@ const mix = (a, b, progress) => a + (b - a) * progress;
 const gait = [0, 1, 2, 1];
 export const frameDuration = 190;
 export const walkPeriod = 14_400;
-async function loadSprites(artwork) {
-  await artwork.decode();
-  return [[0, 0], [1, 0], [0, 1], [1, 1]]
-    .map(([column, row]) => findSprite(artwork, column, row));
+const sheetCache = new Map();
+function loadSheet(filename) {
+  let pending = sheetCache.get(filename);
+  if (!pending) {
+    const img = new Image();
+    img.src = new URL(`./${filename}`, import.meta.url).href;
+    pending = img.decode().then(() => {
+      const spec = STATIC_CROPS[filename];
+      const boxes = spec && img.naturalWidth === spec.width && img.naturalHeight === spec.height
+        ? spec.boxes
+        : null;
+      return [[0, 0], [1, 0], [0, 1], [1, 1]]
+        .map(([column, row], i) => findSprite(img, column, row, boxes ? boxes[i] : null));
+    });
+    sheetCache.set(filename, pending);
+  }
+  return pending;
 }
 
-const spritesReady = loadSprites(artwork);
+const spritesReady = loadSheet("mina-sprites.webp");
 
 function drawSprite(pen, sprite, scale, bottom, direction) {
   pen.save();
@@ -60,7 +109,7 @@ function drawSprite(pen, sprite, scale, bottom, direction) {
 // Mina's arms rest on whatever sits under the canvas (the chat card's top edge).
 const DESK_TOP = 498;
 const blinkArtwork = new Image();
-blinkArtwork.src = new URL("./mina-portrait-blink.png", import.meta.url).href;
+blinkArtwork.src = new URL("./mina-portrait-blink.webp", import.meta.url).href;
 // Same trimmed box as the open-eyed portrait above the desk; only the eyes differ.
 const blinkReady = blinkArtwork.decode().then(() => blinkArtwork, () => null);
 const BLINK_EVERY = 4300;
@@ -146,14 +195,22 @@ function makeSeatedBlink(seated, eyesClosed) {
   return { ...seated, image };
 }
 
+let idleAssetsReady;
+function loadIdleAssets() {
+  if (!idleAssetsReady) {
+    idleAssetsReady = loadSheet("mina-idle-sprites.webp").then((frames) => ({
+      frames,
+      seatedBlink: makeSeatedBlink(frames[2], frames[3]),
+    }));
+  }
+  return idleAssetsReady;
+}
+
 export async function loadMinaIdleRenderer(canvas) {
-  const artwork = new Image();
-  artwork.src = new URL("./mina-idle-sprites.png", import.meta.url).href;
-  const frames = await loadSprites(artwork);
+  const { frames, seatedBlink } = await loadIdleAssets();
   const pen = canvas.getContext("2d");
   if (!pen) throw new Error("Mina needs a canvas context");
   const standing = frames[0];
-  const seatedBlink = makeSeatedBlink(frames[2], frames[3]);
   const scale = Math.min(194 / standing.width, 245 / standing.height);
 
   return (state, elapsed, still) => {
@@ -170,9 +227,7 @@ export async function loadMinaIdleRenderer(canvas) {
 export const scruffAnchor = { x: 166, y: 158 };
 
 export async function loadMinaLiftRenderer(canvas) {
-  const artwork = new Image();
-  artwork.src = new URL("./mina-lift-sprites.png", import.meta.url).href;
-  const frames = await loadSprites(artwork);
+  const frames = await loadSheet("mina-lift-sprites.webp");
   const carry = frames[0];
   // Position of the pinched collar inside the trimmed first frame.
   const grip = { x: .75, y: .473 };

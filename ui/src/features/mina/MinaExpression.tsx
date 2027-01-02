@@ -30,7 +30,7 @@ function sparklePath(cx: number, cy: number, r: number): string {
 export function MinaExpression({ mood = "neutral" }: { mood?: string }) {
   const active = normalizeExpressionMood(mood);
   const base = import.meta.env.BASE_URL ?? "/";
-  const src = `${base}companion-motion/mina-portrait-${ART[active]}.png`;
+  const src = `${base}companion-motion/mina-portrait-${ART[active]}.webp`;
 
   return (
     <div

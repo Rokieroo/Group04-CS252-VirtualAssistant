@@ -256,13 +256,21 @@ function rememberedLauncher() {
   try { return localStorage.getItem(STORAGE_KEY) ? lastLauncher : null; } catch { return lastLauncher; }
 }
 
+export function hasStoredLauncher(): boolean {
+  try {
+    return Boolean(localStorage.getItem(STORAGE_KEY));
+  } catch {
+    return false;
+  }
+}
+
 export function Mina({
-  onOpen, panelLauncher, k12 = false, hasSuggestion = false,
+  onOpen, panelLauncher, vi = false, hasSuggestion = false,
   typing = false,
   mood = "neutral",
 }: {
   panelLauncher?: RefObject<HTMLButtonElement | null>;
-  k12?: boolean;
+  vi?: boolean;
   hasSuggestion?: boolean;
   onOpen?: () => void;
   typing?: boolean;
@@ -328,7 +336,7 @@ export function Mina({
       ]);
       if (disposed) return;
       anchor.current = renderer.scruffAnchor;
-      if (reduced.matches && !localStorage.getItem(STORAGE_KEY)) placement.current.x = 92;
+      if (reduced.matches && !hasStoredLauncher()) placement.current.x = 92;
       gaitTime = renderer.frameDuration;
       setReady(true);
 
@@ -452,6 +460,7 @@ export function Mina({
       return;
     }
     const reduced = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
+    let lastClip = "";
     const check = () => {
       const currentRail = path.current;
       const button = launcher.current;
@@ -507,7 +516,14 @@ export function Mina({
           }
         }
       }
-      hit.current?.style.setProperty("clip-path", hitPath(btnRect, zones));
+      const hitEl = hit.current;
+      if (hitEl) {
+        const nextClip = hitPath(btnRect, zones);
+        if (nextClip !== lastClip) {
+          hitEl.style.setProperty("clip-path", nextClip);
+          lastClip = nextClip;
+        }
+      }
       currentRail.dataset.avoiding = "true";
     };
 
@@ -532,12 +548,24 @@ export function Mina({
         if (currentRail && records.every((r) => currentRail.contains(r.target))) return;
         scheduleCheck();
       });
-      observer.observe(document.body, {
-        childList: true,
-        subtree: true,
-        attributes: true,
-        attributeFilter: ["hidden", "open", "aria-hidden"],
-      });
+      const view = document.getElementById("view");
+      if (view) {
+        observer.observe(view, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["hidden", "open", "aria-hidden"],
+        });
+        // Watch direct children of body so portaled modals outside #view still toggle data-behind-modal.
+        observer.observe(document.body, { childList: true });
+      } else {
+        observer.observe(document.body, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["hidden", "open", "aria-hidden"],
+        });
+      }
     }
     return () => {
       if (timer) window.clearInterval(timer);
@@ -624,7 +652,7 @@ export function Mina({
       </div>
     );
   }
-  const options = k12 ? "Tùy chọn Mina" : "Mina’s options";
+  const options = vi ? "Tùy chọn Mina" : "Mina’s options";
   const canSit = pose === "standing";
   const continuing = pose !== "walking";
   return (
@@ -640,7 +668,7 @@ export function Mina({
             setMenu(true);
           }
         }}
-        title={k12 ? "Nhấn để xem tùy chọn hoặc kéo Mina" : "Click for options or drag Mina"}
+        title={vi ? "Nhấn để xem tùy chọn hoặc kéo Mina" : "Click for options or drag Mina"}
         onPointerDown={startPress} onPointerMove={movePress}
         onClick={event => {
           if (ignoreClick.current && event.detail !== 0) {
@@ -652,14 +680,14 @@ export function Mina({
         {picture}
         {!ready && <span>{panelLauncher ? "Mina" : options}</span>}
         {hasSuggestion && <i id="mina-notice" className="mina-notice" role="img"
-          aria-label={k12 ? "Có gợi ý học tập" : "Study suggestion available"} />}
+          aria-label={vi ? "Có gợi ý học tập" : "Study suggestion available"} />}
         <i ref={hit} className="mina-hit" aria-hidden="true" />
       </button>
       {menu && <div className="mina-menu" id={optionsId} role="group" aria-label={options}>
-        {canSit && <button type="button" onClick={() => choose("seated")}>{k12 ? "Ngồi xuống" : "Sit down"}</button>}
-        <button ref={firstOption} type="button" onClick={onOpen}>{k12 ? "Mở trò chuyện" : "Open chat"}</button>
+        {canSit && <button type="button" onClick={() => choose("seated")}>{vi ? "Ngồi xuống" : "Sit down"}</button>}
+        <button ref={firstOption} type="button" onClick={onOpen}>{vi ? "Mở trò chuyện" : "Open chat"}</button>
         <button type="button" onClick={() => choose(continuing ? "walking" : "seated")}>
-          {continuing ? (k12 ? "Đi tiếp" : "Resume walking") : (k12 ? "Dừng lại" : "Stop walking")}
+          {continuing ? (vi ? "Đi tiếp" : "Resume walking") : (vi ? "Dừng lại" : "Stop walking")}
         </button>
       </div>}
     </div>
