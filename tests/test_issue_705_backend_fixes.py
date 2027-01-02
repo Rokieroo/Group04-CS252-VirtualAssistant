@@ -661,12 +661,13 @@ def test_gdpr_export_strips_unsubmitted_answer_keys(client, app, clock):
                     quote="Quote done.",
                     created_at=now,
                 ),
-                # A retake made after the graded submit: new ids, never submitted.
+                # A question the graded submit never covered (as after a retake, whose set gets
+                # new ids): its keys stay hidden although the stage has a score.
                 FormativeAssessment(
                     id="fa-done-retake",
                     node_id=node_done.id,
                     user_id=user_id,
-                    question_index=0,
+                    question_index=1,
                     kind="multiple_choice",
                     level="recall",
                     prompt="Retake question?",
