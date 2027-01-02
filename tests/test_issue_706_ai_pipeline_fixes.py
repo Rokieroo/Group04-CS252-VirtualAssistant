@@ -308,3 +308,34 @@ def test_vietnamese_extended_assessment_hints_scale_points():
     assert len(rows) == 4
     assert point_scale(rows) == 10
 
+
+
+def test_numeric_grader_reads_a_spaced_fraction():
+    assert grade("numeric", [], "1/2", "1 / 2") is True
+    assert grade("numeric", [], "0.5", "x = 1 / 2") is True
+    assert grade("numeric", [], "1.5", "1 1/2") is True
+    assert grade("numeric", [], "2", "1.5 1/2") is False
+
+
+def test_pii_filter_masks_a_whole_secret_that_holds_separators():
+    assert filter_pii("password: abc,def;ghi") == "password: [SECRET]"
+    assert filter_pii("token=sk-live|abc123") == "token=[SECRET]"
+    # A separator that opens another "label: value" pair still ends the secret.
+    assert filter_pii("password: abc; topic: binary search") == "password: [SECRET]; topic: binary search"
+
+
+def test_program_progression_does_not_match_bare_programming():
+    for title in ("Dynamic Programming", "Web Programming", "Programming Languages"):
+        courses = [
+            {"id": "p", "code": "CS300", "title": title},
+            {"id": "ds", "code": "CS163", "title": "Data Structures"},
+        ]
+        edges, _, _ = propose_course_prerequisites(courses)
+        assert not any(e["parent_course_id"] == "p" for e in edges), title
+
+    fundamentals = [
+        {"id": "pf", "code": "IT001", "title": "Programming Fundamentals"},
+        {"id": "ds", "code": "CS163", "title": "Data Structures"},
+    ]
+    edges, _, _ = propose_course_prerequisites(fundamentals)
+    assert any(e["parent_course_id"] == "pf" and e["child_course_id"] == "ds" for e in edges)

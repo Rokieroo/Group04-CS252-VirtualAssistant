@@ -19,6 +19,7 @@ MAX_FRACTION_PART_LEN = 32
 NUMBER = re.compile(
     r"[-+]?\d+(?:[.,]\d+)?(?:\s+\d+(?:[.,]\d+)?\s*/\s*\d+(?:[.,]\d+)?|\s*/\s*\d+(?:[.,]\d+)?)?"
 )
+MIXED_NUMBER = re.compile(r"([-+]?\d+)\s+(\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)")
 OPTION = re.compile(r"\(?([a-h])\)?[.):]?(?:\s+(.+))?")
 
 
@@ -82,11 +83,9 @@ def _number(value):
     if len(raw) > MAX_NUMBER_LEN:
         return None
     try:
-        if " " in raw and "/" in raw:
-            whole_raw, frac_raw = raw.split(" ", 1)
-            if "." in whole_raw:
-                return None
-            num, den = (part.strip() for part in frac_raw.replace(" ", "").split("/", 1))
+        mixed = MIXED_NUMBER.fullmatch(raw)
+        if mixed:  # "1 1/2"; a spaced fraction such as "1 / 2" is not one
+            whole_raw, num, den = mixed.groups()
             if (
                 len(whole_raw) > MAX_FRACTION_PART_LEN
                 or len(num) > MAX_FRACTION_PART_LEN
@@ -96,6 +95,8 @@ def _number(value):
             whole = Fraction(whole_raw)
             frac = Fraction(num) / Fraction(den)
             return whole - frac if whole_raw.startswith("-") else whole + frac
+        if re.search(r"\d\s+\d", raw):
+            return None  # two numbers side by side, such as "1.5 1/2"
         compact = raw.replace(" ", "")
         if "/" in compact:
             num, den = compact.split("/", 1)
