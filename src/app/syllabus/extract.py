@@ -452,11 +452,20 @@ def _drop_unwritten(parsed: dict[str, Any], pages: list[str]) -> int:
     out_of_ten = point_scale(rows) == 10  # "Giữa kỳ: 3 điểm" is 30% of the grade
     for item in parsed["assessments"]:
         page = pages[item["source_page"] - 1]
-        titles = {title.casefold() for number, title, points in rows
-                  if (number, points) == (item["source_page"], item["weight"])}
+        titles = {
+            " ".join(unicodedata.normalize("NFKC", title).casefold().split())
+            for number, title, points in rows
+            if (number, points) == (item["source_page"], item["weight"])
+        }
+        item_key = " ".join(unicodedata.normalize("NFKC", item["title"]).casefold().split())
+        title_matches = any(
+            item_key == title_key or item_key.startswith(title_key + " (")
+            for title_key in titles
+            if title_key
+        )
         # A weight the page also writes as "2%" is in points only on the row that says so.
         if out_of_ten and titles and (
-                item["title"].casefold() in titles
+                title_matches
                 or item["weight"] not in percents.get(item["source_page"], ())):
             item["weight"] *= 10
         written = {float(n.replace(",", ".")) for n in re.findall(r"\d+(?:[.,]\d+)?", page)}

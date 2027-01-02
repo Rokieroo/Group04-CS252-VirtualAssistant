@@ -136,13 +136,27 @@ def expand_time_slots(clause: str, lang: MinaLanguage, local_now: datetime) -> l
     return list(slots)
 
 
+def _join_vi_prefix(words: str, body: str) -> str:
+    """Avoid duplicating bare Vietnamese cues like ``mình rảnh rảnh ...``."""
+    stripped = body.lstrip()
+    nfc_stripped = normalize("NFC", stripped)
+    if words == "mình rảnh" and re.match(r"(?:rảnh|ranh)\b", nfc_stripped, re.IGNORECASE):
+        return f"mình {nfc_stripped}".strip()
+    if words == "mình bận" and re.match(r"(?:bận|ban)\b", nfc_stripped, re.IGNORECASE):
+        return f"mình {nfc_stripped}".strip()
+    return f"{words} {body}".strip()
+
+
 def _slots(clause: str, lang: MinaLanguage, now: datetime) -> Iterator[str]:
     # Lowercased without accents, each character at its original index.
     plain = "".join(normalize("NFD", char)[0].lower()[0] for char in clause)
     plain = plain.replace("đ", "d").replace("–", "-").replace("—", "-")
     folded = plain
     # "tới" (until) and "tôi" (I) both fold to "toi" (evening), so they get other words first.
-    for word in re.finditer(r"(?<!tuần )\btới\b|\btôi\b|\btoi(?=\s+(?:ban|ranh)\b)", clause, re.IGNORECASE):
+    # "thủ" in "tranh thủ" (make use of) folds to "thu", which also reads as Thursday.
+    for word in re.finditer(
+        r"(?<!tuần )\btới\b|\btôi\b|\btoi(?=\s+(?:ban|ranh)\b)|(?<=\btranh )thủ\b", clause, re.IGNORECASE
+    ):
         folded = folded[: word.start()] + ("den" if word[0].lower() == "tới" else "___") + folded[word.end():]
 
     days = [
@@ -151,13 +165,13 @@ def _slots(clause: str, lang: MinaLanguage, now: datetime) -> Iterator[str]:
         if clause[match.start():match.end()] != "Mai"  # also a name; the day is in lower case
     ]
     ranges = _range_tokens(_mask(folded, days, " "), clause)
-    requests = _requests(clause, plain, _mask(folded, [*days, *ranges], "#"), days, ranges)
+    requests = _requests(clause, plain, _mask(folded, [*days, *ranges], "#"), days, ranges, lang)
     for start, end, cue_at, kind, words in requests:
         own_days = [token for token in days if start <= token.start < end]
         own_ranges = [token for token in ranges if start <= token.start < end]
         one_slot = len(own_ranges) < 2 and sum(len(token.days) for token in own_days) < 2
         if kind in (None, "replan") or not own_ranges or one_slot:
-            piece = f"{words} {clause[start:end].strip(' ,;')}".strip()
+            piece = _join_vi_prefix(words, clause[start:end].strip(" ,;"))
             if (
                 kind == "free"
                 and not own_ranges
@@ -176,7 +190,7 @@ def _slots(clause: str, lang: MinaLanguage, now: datetime) -> Iterator[str]:
         first, last = min(token.start for token in used), max(token.end for token in used)
         if first < cue_at < last:  # "thứ 7 và chủ nhật mình bận từ 8h đến 10h"
             words = words or rest[cue_at:min((token.start for token in used if token.start > cue_at), default=last)]
-        head, tail = f"{words} {rest[start:first]}", rest[last:end]
+        head, tail = _join_vi_prefix(words, rest[start:first]), rest[last:end]
         paired_days: set[str] = set()
         for token in across:
             yield f"{head} {_from(token.text)} {tail}"
@@ -343,7 +357,12 @@ def _range_tokens(masked: str, clause: str) -> list[_Token]:
 
 
 def _requests(
-    clause: str, plain: str, masked: str, days: list[_Token], ranges: list[_Token]
+    clause: str,
+    plain: str,
+    masked: str,
+    days: list[_Token],
+    ranges: list[_Token],
+    lang: MinaLanguage,
 ) -> list[_Request]:
     """Cut where a new request starts: "mình rảnh ... và mình bận ..." is two."""
     words = re.sub(r"[^a-z0-9]", " ", plain)
@@ -351,12 +370,20 @@ def _requests(
     first = min(cues, default=None)
     if first is None:  # a pasted timetable asks for nothing
         return [_Request(0, len(clause), 0, None, "")]
+    busy_prefix = "mình bận" if lang == "vi" else "I'm busy"
+    free_prefix = "mình rảnh" if lang == "vi" else "I'm available"
     for match in _BARE_CUE_RE.finditer(masked, first):
         busy = match["cue"] in ("ban", "busy")
-        cues[match.start("cue")] = ("busy", "I'm busy") if busy else ("free", "I'm available")
+        cues[match.start("cue")] = ("busy", busy_prefix) if busy else ("free", free_prefix)
 
-    # "bạn" (you) folds to "ban" (busy).
-    cue_starts = [at for at in sorted(cues) if at == first or not clause[at:].lower().startswith("bạn")]
+    # "bạn" (you), "bán" (sell), "bàn" (discuss/table), "bản" (version) fold to "ban" (busy).
+    cue_starts = [
+        at
+        for at in sorted(cues)
+        if not re.match(r"(?:bạn|bán|bàn|bản)\b", normalize("NFC", clause[at:]), re.IGNORECASE)
+    ]
+    if not cue_starts:
+        return [_Request(0, len(clause), 0, None, "")]
     day_starts = [token.start for token in days]
     range_starts = [token.start for token in ranges]
     range_ends = [token.end for token in ranges]
@@ -364,7 +391,7 @@ def _requests(
     split_ends = list(splits)
 
     requests: list[_Request] = []
-    start, current = 0, first
+    start, current = 0, cue_starts[0]
     for idx, at in enumerate(cue_starts[1:], start=1):
         next_at = cue_starts[idx + 1] if idx + 1 < len(cue_starts) else len(clause)
         after_splits = _between(split_ends, at + 1, next_at)

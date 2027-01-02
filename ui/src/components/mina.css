@@ -22,6 +22,7 @@
 }
 .mina-path[data-avoiding="true"] .mina-launcher {
   pointer-events: none;
+  opacity: 0.35;
 }
 /* While she stands over a control only this layer takes clicks, cut out around the control. */
 .mina-hit { position: absolute; inset: 0; pointer-events: none; }

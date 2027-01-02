@@ -17,6 +17,7 @@ import { useLivingGraph } from "../../../graph/LivingGraph";
 import { navigate, ROUTES, type RouteId } from "../../../router";
 import { useMina, type MinaContext } from "../../../shell/mina";
 import { Alert, Skeleton, useToast, Wiki } from "../../../ui/kit";
+import { parts } from "../../plan/when";
 import "../account.css";
 import { ConfirmAdultModal } from "../ConfirmAdultModal";
 import {
@@ -43,17 +44,28 @@ const STARTERS: Record<ActiveMode, { en: string[]; vi: string[] }> = {
   girlfriend: { en: ["Hey Mina, how's your day going?", "I'm a bit tired today."], vi: ["Chào Mina, hôm nay thế nào?", "Hôm nay mình hơi mệt chút."] },
 };
 
-const triggerKey = (kind: CompanionTrigger["kind"]) => `pathly.mina.trigger.${new Date().toISOString().slice(0, 10)}.${kind}`;
-function triggerDismissed(kind: CompanionTrigger["kind"]) {
+const TRIGGER_PREFIX = "pathly.mina.trigger.";
+const triggerDay = (tz?: string) => parts(Date.now(), tz).key;
+const triggerKey = (kind: CompanionTrigger["kind"], tz?: string) => `${TRIGGER_PREFIX}${triggerDay(tz)}.${kind}`;
+function triggerDismissed(kind: CompanionTrigger["kind"], tz?: string) {
   try {
-    return localStorage.getItem(triggerKey(kind)) === "1";
+    return localStorage.getItem(triggerKey(kind, tz)) === "1";
   } catch {
     return false;
   }
 }
-function dismissTrigger(kind: CompanionTrigger["kind"]) {
+function dismissTrigger(kind: CompanionTrigger["kind"], tz?: string) {
   try {
-    localStorage.setItem(triggerKey(kind), "1");
+    const today = triggerDay(tz);
+    localStorage.setItem(`${TRIGGER_PREFIX}${today}.${kind}`, "1");
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith(TRIGGER_PREFIX)) continue;
+      const day = k.slice(TRIGGER_PREFIX.length, TRIGGER_PREFIX.length + 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(day) && day < today) {
+        localStorage.removeItem(k);
+      }
+    }
   } catch {
     /* ignore */
   }
@@ -546,8 +558,8 @@ export default function Mina() {
   };
 
   const visibleTrigger = useMemo(
-    () => status?.triggers?.find((x) => !dismissedKinds.has(x.kind) && !triggerDismissed(x.kind)) ?? null,
-    [status, dismissedKinds],
+    () => status?.triggers?.find((x) => !dismissedKinds.has(x.kind) && !triggerDismissed(x.kind, user?.timezone)) ?? null,
+    [status, dismissedKinds, user?.timezone],
   );
   const showSuggestion = Boolean(suggestion) && suggestion !== mina.context.prompt && canSend;
   const minutesLeft = status ? Math.max(0, Math.round(status.daily_limit_minutes - status.daily_minutes_used)) : null;
@@ -802,7 +814,7 @@ export default function Mina() {
                   type="button"
                   className="btn sm ghost"
                   onClick={() => {
-                    dismissTrigger(visibleTrigger.kind);
+                    dismissTrigger(visibleTrigger.kind, user?.timezone);
                     setDismissedKinds((p) => new Set(p).add(visibleTrigger.kind));
                   }}
                 >
@@ -965,7 +977,7 @@ export default function Mina() {
   return (
     <>
       {!hidden && !open && (
-        <MinaSprite onOpen={toggle} panelLauncher={launcher} k12={vi} hasSuggestion={Boolean(suggestion) && !open} />
+        <MinaSprite onOpen={toggle} panelLauncher={launcher} vi={vi} hasSuggestion={Boolean(suggestion) && !open} />
       )}
       {docked && mina.dock ? createPortal(panel, mina.dock) : panel}
       {confirmAdult && (

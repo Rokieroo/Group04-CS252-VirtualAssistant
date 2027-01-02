@@ -39,7 +39,7 @@ _EMAIL = re.compile(
 # commonly used in syllabi (090 123 4567, 090.123.4567, +84 90 123 4567,
 # (028) 3835 4266).
 _PHONE = re.compile(
-    r"(?<![\w+])(?:\+?84|0)(?:[ .\-()]{0,2}\d){9,10}(?!\w)"
+    r"(?<![\w+])(?:\(\s*(?:\+?84|0)|\+?84|0)(?:[ .\-()]{0,2}\d){9,10}(?!\w)"
 )
 
 _ID_LABEL = re.compile(
@@ -56,6 +56,7 @@ _ID_PREFIXED = re.compile(r"\b[A-Za-z]{1,2}\d{6,10}\b")
 
 _NAME_LABEL = re.compile(
     r"(?P<label>(?i:\b(?:"
+    r"(?:"
     r"họ\s+(?:và\s+)?tên(?:\s+(?:sinh\s+viên|sv|giảng\s+viên|gv|giáo\s+viên))?|"
     r"họ\s+tên(?:\s+(?:sinh\s+viên|sv|giảng\s+viên|gv|giáo\s+viên))?|"
     r"tên(?:\s+(?:sinh\s+viên|sv|giảng\s+viên|gv|giáo\s+viên))?|"
@@ -65,10 +66,10 @@ _NAME_LABEL = re.compile(
     r"người\s+(?:hướng\s+dẫn|thực\s+hiện)|trợ\s+giảng|teaching\s+assistant|"
     r"sinh\s+viên(?:\s+(?:thực\s+hiện|thực\s+tập))?|sv|học\s+viên|"
     r"teacher(?:\s+name)?|instructor(?:\s+name)?|lecturer(?:\s+name)?|"
-    r"student(?!\s+(?:id|code|number)\b)(?:\s+name)?|"
-    r"full\s+name|name"
-    r")\b))(?!\s+(?i:sv|sinh\s+viên|gv|giảng\s+viên|giáo\s+viên)\b)"
-    r"\s*(?:[:：\-–—|*]\s*)?"
+    r"student\s+name|full\s+name"
+    r")\b(?!\s+(?i:sv|sinh\s+viên|gv|giảng\s+viên|giáo\s+viên)\b)\s*(?:[:：\-–—|*]\s*)?|"
+    r"(?:student(?!\s+(?:id|code|number)\b)|name)\b\s*[:：\-–—|*]\s*"
+    r")))"
     rf"(?P<title>(?:{_TITLE})*)"
     # A title is never the name; this also keeps masking idempotent.
     rf"(?!{_HONORIFIC_TITLE})(?P<name>{_NAME})"
@@ -80,15 +81,22 @@ _HONORIFIC = re.compile(
 
 # A bare Vietnamese name has no label to anchor it.  A short surname list plus
 # the uppercase-word shape catches the common case without masking ordinary
-# topic phrases (for example, "Problem framing" or "Do not...").
+# topic phrases (for example, "Problem framing" or "Do Not Forget Base Case").
+# Exclude common English words ("Do", "Go", "To", "He") from unaccented bare
+# surnames; unaccented "Do" only matches when followed by a Vietnamese middle name.
 _SURNAME = (
     r"(?:Nguyễn|Nguyen|Trần|Tran|Lê|Le|Phạm|Pham|Hoàng|Hoang|Huỳnh|Huynh|"
-    r"Phan|Vũ|Vu|Võ|Vo|Đặng|Dang|Bùi|Bui|Đỗ|Do|Hồ|Ho|Ngô|Ngo|Dương|Duong|"
+    r"Phan|Vũ|Vu|Võ|Vo|Đặng|Dang|Bùi|Bui|Đỗ|Hồ|Ho|Ngô|Ngo|Dương|Duong|"
     r"Lý|Ly|Đinh|Dinh|Trịnh|Trinh|Lưu|Luu|Trương|Truong|Tạ|Ta|Phùng|Phung|"
     r"Mai|Tô|Đoàn|Doan|Vương|Vuong|Lâm|Lam|Thái|Thai)"
 )
+_VN_MIDDLE = (
+    r"(?:Van|Thi|Quang|Minh|Hoang|Duc|Ngoc|Thanh|Hong|Gia|Huu|Xuan|Trung|"
+    r"Quoc|Tuan|Bao|Khanh|Phuong|Nhat|Tien|Cong|Duy|Thao|Thuy)"
+)
 _BARE_NAME = re.compile(
-    rf"\b(?i:{_SURNAME}){_GAP}{_NAME_WORD}(?:{_GAP}{_NAME_WORD}){{0,4}}\b"
+    rf"\b(?:(?i:{_SURNAME}){_GAP}{_NAME_WORD}(?:{_GAP}{_NAME_WORD}){{0,4}}|"
+    rf"(?i:Do){_GAP}(?i:{_VN_MIDDLE}){_GAP}{_NAME_WORD}(?:{_GAP}{_NAME_WORD}){{0,3}})\b"
 )
 
 
@@ -100,7 +108,10 @@ _SECRET_TOKEN = re.compile(
 )
 _SECRET_LABEL = re.compile(
     r"(?P<label>(?i:\b(?:password|passwd|pass|mật\s*khẩu|token|secret|api[\s_-]*key)\b)"
-    r"\s*[:=：]\s*)(?P<value>[^\s]+)"
+    # The value runs to the end of the line, or to a separator that starts another
+    # "label: ..." pair, so a secret holding "," or ";" is never cut short.
+    r"\s*[:=：]\s*)(?P<value>[^\r\n]+?)"
+    r"(?=\s*(?:[,;|]\s*[^\W\d][\w .-]{0,30}?\s*[:=：]|[\r\n]|$))"
 )
 # US social security numbers and North American phone numbers: full 10-digit
 # forms, plus the 555-xxxx numbers used in examples. Vietnamese ones are ``_PHONE``.

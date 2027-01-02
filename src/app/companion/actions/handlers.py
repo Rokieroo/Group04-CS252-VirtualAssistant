@@ -26,7 +26,6 @@ from app.companion.actions.guards import (
     AVAIL_CS_EXCLUSION_RE,
     AVAIL_REMOVE_RE,
     BUSY_CS_EXCLUSION_RE,
-    BUSY_RE,
     DAILY_LIMIT_RE,
     DISABLE_CUE_RE,
     ENABLE_CUE_RE,
@@ -39,6 +38,7 @@ from app.companion.actions.guards import (
     REPLAN_RE,
     WEEKLY_HOURS_RE,
     WEEKLY_REMINDER_RE,
+    has_busy_cue,
     has_imperative_or_schedule_intent,
 )
 from app.companion.actions.models import (
@@ -463,7 +463,7 @@ def apply_busy_clause(
     other_actions: list[CompanionAction],
     clarifications: list[str],
 ) -> None:
-    if not BUSY_RE.search(folded) or BUSY_CS_EXCLUSION_RE.search(folded):
+    if not has_busy_cue(clause, folded) or BUSY_CS_EXCLUSION_RE.search(folded):
         return
     if not has_imperative_or_schedule_intent(folded, allow_declarative_schedule=True):
         return

@@ -170,32 +170,42 @@ def strongly_connected_components(
     components: list[list[str]] = []
     counter = 0
 
-    def visit(node: str) -> None:
-        nonlocal counter
-        index[node] = lowlink[node] = counter
+    for root in ids:
+        if root in index:
+            continue
+        index[root] = lowlink[root] = counter
         counter += 1
-        stack.append(node)
-        on_stack.add(node)
-        for child in adjacency[node]:
-            if child not in index:
-                visit(child)
-                lowlink[node] = min(lowlink[node], lowlink[child])
-            elif child in on_stack:
-                lowlink[node] = min(lowlink[node], index[child])
-        if lowlink[node] != index[node]:
-            return
-        component: list[str] = []
-        while True:
-            member = stack.pop()
-            on_stack.remove(member)
-            component.append(member)
-            if member == node:
-                break
-        components.append(component)
-
-    for node in ids:
-        if node not in index:
-            visit(node)
+        stack.append(root)
+        on_stack.add(root)
+        call_stack: list[tuple[str, int]] = [(root, 0)]
+        while call_stack:
+            node, next_idx = call_stack[-1]
+            neighbors = adjacency[node]
+            if next_idx < len(neighbors):
+                call_stack[-1] = (node, next_idx + 1)
+                child = neighbors[next_idx]
+                if child not in index:
+                    index[child] = lowlink[child] = counter
+                    counter += 1
+                    stack.append(child)
+                    on_stack.add(child)
+                    call_stack.append((child, 0))
+                elif child in on_stack:
+                    lowlink[node] = min(lowlink[node], index[child])
+            else:
+                call_stack.pop()
+                if call_stack:
+                    parent = call_stack[-1][0]
+                    lowlink[parent] = min(lowlink[parent], lowlink[node])
+                if lowlink[node] == index[node]:
+                    component: list[str] = []
+                    while True:
+                        member = stack.pop()
+                        on_stack.remove(member)
+                        component.append(member)
+                        if member == node:
+                            break
+                    components.append(component)
     return components
 
 

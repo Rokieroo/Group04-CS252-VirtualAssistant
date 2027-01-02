@@ -208,7 +208,11 @@ def _without_answers(pages: Sequence[Any]) -> list[dict[str, Any]]:
     ]
     files = defaultdict(list)
     for row in rows:
-        files[row["file_name"]].append(row)
+        name = row["file_name"]
+        if isinstance(name, str) and name.strip():
+            files[name].append(row)
+        else:
+            row["text"] = without_answers([row["text"]])[0]
     for same_file in files.values():
         same_file.sort(key=lambda row: row["page"] or 0)
         texts = without_answers([row["text"] for row in same_file])

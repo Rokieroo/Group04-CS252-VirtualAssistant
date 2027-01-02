@@ -182,7 +182,8 @@ def grade_diagnostic_session(
         ans = answer_by_qid.get(q.id)
         is_right = False
         if ans and not ans.get("unsure", False):
-            is_right = ans.get("selected_index") == q.correct_index
+            selected = ans.get("selected_index")
+            is_right = not isinstance(selected, bool) and selected == q.correct_index
         total_q += 1
         course_total[q.course_id] += 1
         if is_right:
@@ -196,6 +197,7 @@ def grade_diagnostic_session(
             if (
                 not ans.get("unsure", False)
                 and ans.get("selected_index") is not None
+                and not isinstance(ans.get("selected_index"), bool)
                 and q.topic not in wrong_choice_topics_by_course[q.course_id]
             ):
                 wrong_choice_topics_by_course[q.course_id].append(q.topic)

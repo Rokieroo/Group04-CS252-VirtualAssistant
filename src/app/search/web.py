@@ -136,14 +136,16 @@ class WebSearch(SearchProvider):
         headers = {"Content-Type": "application/json"}
         if host == "tavily.com" or host.endswith(".tavily.com"):
             headers["Authorization"] = f"Bearer {api_key}"
-        elif host == "brave.com" or host.endswith(".brave.com") or ".brave." in host or host.startswith("brave."):
+        elif host == "brave.com" or host.endswith(".brave.com"):
             headers["X-Subscription-Token"] = api_key
         else:
             # Serper and Serper-compatible endpoints.
             headers["X-API-KEY"] = api_key
         if self.client is not None:
             return self.client.post(self.endpoint, json=body, headers=headers)
-        return httpx.post(self.endpoint, json=body, headers=headers, timeout=self.timeout)
+        return httpx.post(
+            self.endpoint, json=body, headers=headers, timeout=self.timeout, trust_env=False
+        )
 
     def _items(self, payload: Any) -> list[Any]:
         if isinstance(payload, list):
