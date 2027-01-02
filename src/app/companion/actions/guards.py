@@ -82,7 +82,7 @@ _VI_NEGATION_RE = re.compile(
     r"dung co|ngung)\b"
     r"|\bdung\s+(?:doi|chuyen|dat|sua|cap nhat|chinh|tat|bat|mo|an|hien|dong|"
     r"them|tao|chan|xoa|bo|go|huy|xep|sap xep|lap|len|co)\b"
-    r"|\btranh\s+(?!thu\b)(?:doi|chuyen|tat|bat|them|xoa|xep|sap xep|lich)\b"
+    r"|\btranh\s+(?:doi|chuyen|tat|bat|them|xoa|xep|sap xep|lich|ban|khung\s+gio|buoi|ngay|gio|thu\s*(?:[2-7]|hai|ba|tu|bon|nam|sau|bay)|chu\s+nhat|cn)\b"
     r"|(?:^|\s)k\s+(?:doi|chuyen|tat|bat|them|xoa|xep|ban|ranh|can|muon)\b"
 )
 
@@ -204,12 +204,13 @@ PERSONALITY_RE = re.compile(
 
 _VI_SELF_PRONOUN = r"(?:minh|toi|em|anh|chi|to)"
 
-_VI_YOU_RE = re.compile(r"\bbạn\b", re.IGNORECASE)
+_VI_NON_BUSY_RE = re.compile(r"\b(?:bạn|bán|bàn|bản)\b", re.IGNORECASE)
 
 BUSY_RE = re.compile(
     r"\b(?:"
     rf"{_VI_SELF_PRONOUN}\s+ban\b|"
-    r"\bban\s+(?:vao|luc|tu|sang|trua|chieu|toi|dem|hom nay|ngay|thu|chu nhat|t[2-7]|cn|\d)|"
+    # "bận ngày 26/12" is busy, but "ban ngày" alone is daytime: it needs a date after it.
+    r"\bban\s+(?:vao|luc|tu|sang|trua|chieu|toi|dem|hom nay|ngay\s+(?:mai|kia|mot|\d+)|thu|chu nhat|t[2-7]|cn|\d+)|"
     r"(?:them|tao|dat|chan)\s+(?:lich|gio|khung gio|thoi gian)\s*ban|"
     r"chan\s+(?:lich|gio|khung gio)\b|"
     r"(?:i m|i am|im)\s+busy\b|"
@@ -297,6 +298,23 @@ def detect_action_language(message: str, current_settings: CurrentSettings) -> M
     return "en"
 
 
+# Accented words that only look like a negation once folded: "tranh thủ" (make use of)
+# folds like "tránh thứ", and "dùng"/"đúng"/"dụng" fold like an unaccented "đừng".
+_VI_TRANH_THU_RE = re.compile(r"\btranh\s+thủ\b")
+_VI_WORD_RE = re.compile(r"\w+")
+
+
+def _vi_negation_fold(raw_clause: str, folded_clause: str) -> str:
+    """``folded_clause`` without accented words that fold into a Vietnamese negation."""
+    nfc = normalize("NFC", raw_clause).casefold()
+    masked = _VI_TRANH_THU_RE.sub(" ", nfc)
+    masked = _VI_WORD_RE.sub(
+        lambda m: " " if m[0] not in ("dung", "đừng") and fold_text(m[0]) == "dung" else m[0],
+        masked,
+    )
+    return folded_clause if masked == nfc else fold_text(masked)
+
+
 def is_blocked_clause(raw_clause: str, folded_clause: str) -> bool:
     """Return True if the clause is negated, hypothetical, or an info question."""
     if not folded_clause:
@@ -310,7 +328,7 @@ def is_blocked_clause(raw_clause: str, folded_clause: str) -> bool:
         return True
     if _VI_ACCENTED_NEGATION_RE.search(normalize("NFC", raw_clause).casefold()):
         return True
-    folded_for_vi_neg = _VI_POLITE_TAIL_RE.sub("", folded_clause).strip()
+    folded_for_vi_neg = _VI_POLITE_TAIL_RE.sub("", _vi_negation_fold(raw_clause, folded_clause)).strip()
     if _VI_NEGATION_RE.search(folded_for_vi_neg):
         return True
     return bool(
@@ -319,11 +337,11 @@ def is_blocked_clause(raw_clause: str, folded_clause: str) -> bool:
 
 
 def has_busy_cue(raw_clause: str, folded_clause: str) -> bool:
-    """Match ``BUSY_RE`` while ignoring accented ``bạn`` (you), which folds to ``ban``."""
+    """Match ``BUSY_RE`` while ignoring accented non-busy words that fold to ``ban``."""
     target = folded_clause
     nfc = normalize("NFC", raw_clause)
-    if _VI_YOU_RE.search(nfc):
-        target = fold_text(_VI_YOU_RE.sub(" ", nfc))
+    if _VI_NON_BUSY_RE.search(nfc):
+        target = fold_text(_VI_NON_BUSY_RE.sub(" ", nfc))
     return bool(BUSY_RE.search(target))
 
 
