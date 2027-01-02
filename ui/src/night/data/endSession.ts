@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useLivingGraph } from "../graph/LivingGraph";
 import { clearDrafts } from "../screens/entry/drafts";
+import { invalidateSproutCache } from "../screens/program/programData";
 import { useApp } from "./AppData";
 
 const ACCOUNT_STORAGE_KEYS = [
@@ -35,6 +36,7 @@ export function claimAccountStorage(userId: string | undefined) {
   try {
     if (userId && localStorage.getItem(ACCOUNT_OWNER_KEY) === userId) return;
     clearAccountStorage();
+    invalidateSproutCache();
     // An unknown account cannot prove it owns what is kept: start it from the defaults too.
     if (userId) localStorage.setItem(ACCOUNT_OWNER_KEY, userId);
     else localStorage.removeItem(ACCOUNT_OWNER_KEY);
@@ -89,6 +91,7 @@ export function useEndSessionWork() {
       abortGenesis(); // a running build must not re-add the previous learner's nodes
       engine.clear();
       clearDrafts(); // nor leave their unconfirmed syllabus for the next learner
+      invalidateSproutCache();
       clearSessionStorage();
     }
   }, [signedIn, engine, abortGenesis]);
@@ -102,6 +105,7 @@ export function useEndSessionWork() {
     abortGenesis();
     engine.clear();
     clearDrafts();
+    invalidateSproutCache();
     clearSessionStorage();
   }, [sessionGen, engine, abortGenesis]);
 }

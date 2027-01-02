@@ -21,6 +21,7 @@ import { postSource } from "../../../api/uploads";
 import type { Level } from "../../../auth";
 import { latestRoadmap, type Course } from "../../data/AppData";
 import { generateRoadmap, withEdges } from "../../data/generate";
+import { invalidateSproutCache } from "../program/programData";
 import { keepDraft } from "./drafts";
 
 export type Kind = "auto" | "subject" | "curriculum";
@@ -336,6 +337,7 @@ export async function runCoursePipeline(
       const { changes } = await fetchSyllabusChanges(current.id);
       guard.check();
       const updated = changes.length ? await applySyllabusChanges(current.id, changes.map((c) => c.key)) : current;
+      invalidateSproutCache(updated.id);
       guard.check();
       const { roadmap } = await withEdges(updated);
       const topics = roadmap.nodes.filter((n) => n.type === "topic").length;
@@ -348,6 +350,7 @@ export async function runCoursePipeline(
   // The server commits the roadmap before it answers: a failed edges read afterwards is not a
   // failed build (a retry would generate a second roadmap).
   const { roadmap: generated, edgesRead } = await generateRoadmap(saved.id, course.id);
+  invalidateSproutCache(generated.id);
   const topics = generated.nodes.filter((n) => n.type === "topic").length;
   step(3, `${topics} stage${topics === 1 ? "" : "s"}`);
   // Without the stored edges, save() would DELETE every stored edge missing from the empty list.

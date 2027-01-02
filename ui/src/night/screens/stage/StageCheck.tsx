@@ -6,6 +6,7 @@ import { useAsync } from "../../data/useAsync";
 import { checkKey, readUnsaved, useUnsaved } from "../../data/unsaved";
 import { href } from "../../router";
 import { Alert, Button, Card, Cite, Empty, Skeleton } from "../../ui/kit";
+import { invalidateSproutCache } from "../program/programData";
 import { BLANK, domainOf, fetchAssessment, isGrounded, isHttp, kindOf, recordOpen, submitAssessment, type AssessmentResult, type StageAnswer, type StageAssessment, type StageQuestion } from "./api";
 import { citeLabel, noQuestionsReason, useLabels } from "./labels";
 import type { SourceRef } from "./SourcePage";
@@ -168,6 +169,7 @@ export function StageCheck({
       );
       setResult(r);
       onDone(r);
+      invalidateSproutCache(roadmap?.id);
       // Pass or fail, the stage's status changed on the server (passed / needs review): refresh
       // the roadmap and graph so the roadmap, Learn next and the background graph follow at once.
       void reloadRoadmap();

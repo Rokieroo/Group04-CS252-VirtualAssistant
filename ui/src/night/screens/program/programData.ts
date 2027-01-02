@@ -5,6 +5,28 @@ import { useAsync } from "../../data/useAsync";
 import { courseState, type CourseMats, type CourseState } from "./model";
 import { fetchProgramMap, fetchSprout, type Sprout } from "./programApi";
 
+const sproutCache = new Map<string, Sprout>();
+const idVersions = new Map<string, number>();
+let sproutCacheVersion = 0;
+const sproutListeners = new Set<(roadmapId?: string) => void>();
+
+/**
+ * Drop cached program sprouts after a syllabus rebuild, node edit, stage check,
+ * or logout, and notify mounted `useProgramData` views to refetch only invalidated IDs.
+ */
+export function invalidateSproutCache(roadmapId?: string | number): void {
+  const key = roadmapId !== undefined ? String(roadmapId) : undefined;
+  sproutCacheVersion += 1;
+  if (key !== undefined) {
+    sproutCache.delete(key);
+    idVersions.set(key, sproutCacheVersion);
+  } else {
+    sproutCache.clear();
+    idVersions.clear();
+  }
+  for (const listener of sproutListeners) listener(key);
+}
+
 // Router is keyed by learner session. Keep the programme inputs alive across overview
 // screens so a remount never syncs an intermediate graph with all its topics missing.
 export function useProgramData(enabled: boolean, courses?: Course[] | null, onProgram = true) {
@@ -13,10 +35,27 @@ export function useProgramData(enabled: boolean, courses?: Course[] | null, onPr
   const [mats, setMats] = useState<Record<string, CourseMats>>({});
   const [built, setBuilt] = useState<Record<string, string>>({});
   const [byRoadmap, setByRoadmap] = useState<Record<string, Sprout>>({});
+  const [cacheTick, setCacheTick] = useState(0);
   const byRoadmapRef = useRef(byRoadmap);
   byRoadmapRef.current = byRoadmap;
   const setSprout = useCallback((id: string, sprout: Sprout) => {
+    sproutCache.set(id, sprout);
     setByRoadmap((prev) => ({ ...prev, [id]: sprout }));
+  }, []);
+
+  useEffect(() => {
+    const onInvalidate = (key?: string) => {
+      setByRoadmap((prev) => {
+        if (key === undefined) return {};
+        if (!(key in prev)) return prev;
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      setCacheTick(sproutCacheVersion);
+    };
+    sproutListeners.add(onInvalidate);
+    return () => { sproutListeners.delete(onInvalidate); };
   }, []);
 
   const matches = useMemo(() => {
@@ -30,12 +69,23 @@ export function useProgramData(enabled: boolean, courses?: Course[] | null, onPr
     let active = true;
     for (const { roadmap_id: id } of map.courses) {
       if (!id || byRoadmapRef.current[id]) continue;
+      const cached = sproutCache.get(id);
+      if (cached) {
+        setByRoadmap((prev) => (prev[id] ? prev : { ...prev, [id]: cached }));
+        continue;
+      }
+      const startGlobal = sproutCacheVersion;
+      const startId = idVersions.get(id) ?? 0;
       fetchSprout(id).then((sprout) => {
-        if (active) setSprout(id, sprout);
+        // Ignore replies invalidated while in flight.
+        if (!active || (idVersions.get(id) ?? 0) !== startId || (startGlobal !== sproutCacheVersion && !idVersions.has(id))) {
+          return;
+        }
+        setSprout(id, sprout);
       }, () => {});
     }
     return () => { active = false; };
-  }, [showMap, map, loading, setSprout]);
+  }, [showMap, map, loading, setSprout, cacheTick]);
 
   const { states, sprouts } = useMemo(() => {
     const states: Record<string, CourseState> = {};
