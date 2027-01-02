@@ -770,8 +770,14 @@ def export_user_data(user: CurrentUser, db: DB, request: Request):
             .order_by(NodeStatusEvent.created_at)
         )
     ]
-    submitted_node_ids = {
-        ev["node_id"] for ev in node_status_events_data if ev["score_pct"] is not None
+    # Answer keys only for questions a graded submit actually covered: a retake makes a
+    # new set with new ids, and its keys must stay hidden until it is submitted too.
+    graded_question_ids = {
+        r.get("question_id")
+        for ev in node_status_events_data
+        if ev["reason"] == "assessment_submit" and isinstance(ev["result"], dict)
+        for r in (ev["result"].get("question_results") or ())
+        if isinstance(r, dict) and r.get("question_id")
     }
 
     formative_assessments_data = [
@@ -785,14 +791,14 @@ def export_user_data(user: CurrentUser, db: DB, request: Request):
             "choices": json.loads(row.choices_json),
             "choice_explanations": (
                 json.loads(row.choice_explanations_json)
-                if row.node_id in submitted_node_ids
+                if row.id in graded_question_ids
                 else []
             ),
             "correct_index": (
-                row.correct_index if row.node_id in submitted_node_ids else None
+                row.correct_index if row.id in graded_question_ids else None
             ),
             "expected_answer": (
-                row.expected_answer if row.node_id in submitted_node_ids else None
+                row.expected_answer if row.id in graded_question_ids else None
             ),
             "origin": row.origin,
             "source_ref": row.source_ref,
@@ -800,7 +806,7 @@ def export_user_data(user: CurrentUser, db: DB, request: Request):
             "source_page": row.source_page,
             "quote": row.quote,
             "explanation": (
-                row.explanation if row.node_id in submitted_node_ids else None
+                row.explanation if row.id in graded_question_ids else None
             ),
             "provider": row.provider,
             "created_at": str(row.created_at),
