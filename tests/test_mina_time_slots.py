@@ -374,3 +374,45 @@ def test_vi_edge_cases_nfd_negations_and_ban_homographs():
     assert "rảnh rảnh" not in nfd_second.lower()
     assert nfd_second == "mình rảnh thứ 3 14h-16h"
 
+
+
+@pytest.mark.parametrize("message", [
+    "ban ngày thứ 7 8h-11h mình rảnh",
+    "ban ngày thứ 7 mình rảnh 8h-11h",
+    "thứ 7 ban ngày 8h-11h mình rảnh",
+])
+def test_vi_ban_ngay_daytime_is_not_busy(message):
+    # "ban ngày" (daytime) folds like "bận ngày"; only a date after it makes it busy.
+    assert _slots(message) == [("free", f"{SAT} 08", f"{SAT} 11")]
+    assert _parse(message).clarification is None
+
+
+def test_vi_ban_ngay_with_a_date_is_still_busy():
+    assert _slots("bận ngày 27/12 8h-10h") == [("busy", f"{SUN} 08", f"{SUN} 10")]
+    assert _slots("bận 27/12 8h-10h") == [("busy", f"{SUN} 08", f"{SUN} 10")]
+    assert _slots("mình bận ban ngày thứ 7 8h-11h") == [("busy", f"{SAT} 08", f"{SAT} 11")]
+
+
+@pytest.mark.parametrize("message", [
+    "mình rảnh ngày mai 8h-10h tranh thủ 2 tiếng ôn tập",
+    "mình rảnh ngày mai 8h-10h tranh thủ hai tiếng ôn tập",
+    "mình rảnh ngày mai 8h-10h, tranh thủ ôn tập",
+])
+def test_vi_tranh_thu_is_neither_a_negation_nor_thursday(message):
+    result = _parse(message)
+    assert _slots(message) == [("free", f"{WED} 08", f"{WED} 10")]
+    assert result.clarification is None
+
+
+@pytest.mark.parametrize("message", [
+    "dùng đồng hồ 24h, mình rảnh thứ 7 8h-10h",
+    "dùng mô hình pomodoro, mình rảnh thứ 7 8h-10h",
+    "đúng rồi, mình rảnh thứ 7 8h-10h",
+])
+def test_vi_accented_dung_does_not_read_as_unaccented_dung(message):
+    assert _slots(message) == [("free", f"{SAT} 08", f"{SAT} 10")]
+
+
+def test_vi_real_negations_stay_blocked_after_707_fixes():
+    for phrase in ("tránh thứ 7 nhé", "tranh thu 7 8h-10h", "dung doi lich", "đừng đổi lịch thứ 7 8h-10h"):
+        assert _parse(phrase).actions == (), phrase
