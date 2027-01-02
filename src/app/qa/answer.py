@@ -108,16 +108,42 @@ REFUSAL_MESSAGE_VI = (
     "Bạn hãy dùng gợi ý từng bước nhé."
 )
 _QUIZ_CONTEXT_RE = re.compile(
-    r"\b(?:bài\s+kiểm\s+tra|bài\s+thi|đề\s+thi|đề\s+kiểm\s+tra|câu\s+\d+\s*:|"
-    r"exercise\s+\d+\s*:|problem\s+\d+\s*:|question\s+\d+\s*:|"
-    r"midterm(?:\s+exam)?|final\s+exam|graded\s+quiz)\b",
+    r"\b(?:bài\s+kiểm\s+tra|bài\s+thi|đề\s+thi|đề\s+kiểm\s+tra|"
+    r"midterm(?:\s+exam)?|final\s+exam|graded\s+quiz)\b"
+    r"|\b(?:câu|exercise|problem|question)\s+\d+\s*:",
     re.IGNORECASE,
 )
 _NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_])\d+(?:[.,]\d+)?(?![A-Za-z0-9_])")
 _STEP_MARKER_RE = re.compile(
-    r"(?:^|\n)\s*\d+[.)](?=\s+\S)|\b(?:step|bước)\s+\d+\b",
+    r"(?:^|\n)\s*\d+[.)](?=\s+\S)"
+    r"|\b(?:step|bước)\s+(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|"
+    r"một|hai|ba|bốn|tư|năm|sáu|bảy|tám|chín|mười)\b",
     re.IGNORECASE,
 )
+_VI_UNIT_WORD = r"(?:một|mốt|hai|ba|bốn|tư|năm|lăm|sáu|bảy|tám|chín|mười)"
+_VI_SCALE_WORD = r"(?:mươi|trăm|nghìn|ngàn|triệu|tỷ|tỉ)"
+_VI_SPELLED_NUMBER_RE = re.compile(
+    rf"(?<!\w)(?:{_VI_UNIT_WORD}\s+{_VI_SCALE_WORD}(?:\s+(?:linh|lẻ|mươi|trăm|{_VI_UNIT_WORD}))*|"
+    rf"mười\s+(?:một|hai|ba|bốn|tư|lăm|năm|sáu|bảy|tám|chín))(?!\w)",
+    re.IGNORECASE,
+)
+_EN_ONES = r"(?:one|two|three|four|five|six|seven|eight|nine)"
+_EN_TENS = r"(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)"
+_EN_SCALE = r"(?:hundred|thousand|million|billion)"
+_EN_SPELLED_NUMBER_RE = re.compile(
+    rf"\b(?:{_EN_TENS}(?:[-\s]+{_EN_ONES})?|{_EN_ONES}[-\s]+{_EN_SCALE}|"
+    r"eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen)\b",
+    re.IGNORECASE,
+)
+
+
+def _spelled_numbers(text: str) -> set[str]:
+    nfc = unicodedata.normalize("NFC", text)
+    found: set[str] = set()
+    for regex in (_VI_SPELLED_NUMBER_RE, _EN_SPELLED_NUMBER_RE):
+        for match in regex.finditer(nfc):
+            found.add(re.sub(r"[-\s]+", " ", match.group(0).casefold()).strip())
+    return found
 
 
 def _is_vi_question(question: str) -> bool:
@@ -141,16 +167,21 @@ def _refusal_message(question: str) -> str:
 def _leaks_computed_quiz_answer(
     answer_text: str, hits: list[RetrievalHit], question: str
 ) -> bool:
-    """Catch a model computing a new numeric answer on a quiz/exam/exercise page."""
+    """Catch a model computing a new numeric or spelled-out answer on a quiz/exam/exercise page."""
     if not any(_QUIZ_CONTEXT_RE.search(hit.text) for hit in hits):
         return False
     allowed = set(_NUMBER_RE.findall(question))
+    allowed_spelled = _spelled_numbers(question)
     for hit in hits:
         allowed.update(_NUMBER_RE.findall(hit.text))
-    # shortcut: answers matching small numbers already in context or written in words rely on the prompt and `refused` flag.
-    cleaned = _STEP_MARKER_RE.sub(" ", answer_text)
+        allowed_spelled.update(_spelled_numbers(hit.text))
+    # shortcut: single-word small numbers already present in context rely on the prompt and `refused` flag.
+    cleaned = _STEP_MARKER_RE.sub(" ", unicodedata.normalize("NFC", answer_text))
     answer_nums = set(_NUMBER_RE.findall(cleaned))
-    return bool(answer_nums - allowed)
+    if answer_nums - allowed:
+        return True
+    answer_spelled = _spelled_numbers(cleaned)
+    return bool(answer_spelled - allowed_spelled)
 
 
 def _coverage(terms: set[str], text: str) -> float:
