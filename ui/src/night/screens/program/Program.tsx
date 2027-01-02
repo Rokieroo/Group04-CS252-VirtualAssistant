@@ -5,7 +5,7 @@ import { BackendError, errorMessage } from "../../../api/backend";
 import type { SyllabusDraft } from "../../../api/core";
 import { syllabusError } from "../../../api/syllabus";
 import { useApp } from "../../data/AppData";
-import { ProgramDataContext, useProgramData } from "./programData";
+import { ProgramDataContext, invalidateSproutCache, useProgramData } from "./programData";
 import { bindSession } from "../entry/pipeline";
 import { navigate } from "../../router";
 import { useCrumb } from "../../shell/Shell";
@@ -94,6 +94,7 @@ export default function Program({ arg }: { arg?: string }) {
    *  roadmap when this course is the selected one (selecting it again would not reload it). */
   const recovered = (c: ProgramCourse, roadmapId: string) => {
     confirmedFor.current.delete(c.id);
+    invalidateSproutCache(roadmapId);
     setBuilt((b) => ({ ...b, [c.id]: roadmapId }));
     reload();
     // Asked of the provider, which outlives this screen: the learner may have left Program and
@@ -311,6 +312,7 @@ export default function Program({ arg }: { arg?: string }) {
             void appRef.current.reloadRoadmapIfSelected(c.id, { reset: true });
             // A sprout without its links is not kept: the graph read after the map refresh replaces it.
             if (res.edgesRead) setSprout(res.roadmapId, res.sprout);
+            else invalidateSproutCache(res.roadmapId);
             // The course counts as built from `built` until the map refresh agrees.
             setFlag(c.id, null);
             reload();
