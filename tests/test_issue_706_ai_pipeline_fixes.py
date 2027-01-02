@@ -339,3 +339,35 @@ def test_program_progression_does_not_match_bare_programming():
     ]
     edges, _, _ = propose_course_prerequisites(fundamentals)
     assert any(e["parent_course_id"] == "pf" and e["child_course_id"] == "ds" for e in edges)
+
+
+def test_program_and_classifier_curriculum_parsers_match_identically():
+    from app.syllabus.classifier import extract_program_curriculum_fallback
+
+    sample = (
+        "--- page 0 ---\n"
+        "CS101: Intro to CS | 3 credits\n"
+        "--- page 2 ---\n"
+        "CS201: Data Structures | 4 credits"
+    )
+    prog = extract_program_curriculum(sample)
+    cls = extract_program_curriculum_fallback(sample)
+    assert prog == cls
+    assert len(prog[0]) == 2
+    assert all(c["source_page"] >= 1 for c in prog[0])
+    assert [c["source_page"] for c in prog[0]] == [1, 2]
+
+
+def test_numeric_grader_spaced_negative_and_unicode_edge_cases():
+    assert grade("numeric", [], "1.5", "1  1/2") is True
+    assert grade("numeric", [], "-0.5", "-1 / 2") is True
+    assert grade("numeric", [], "-0.5", "- 1 / 2") is True
+    assert grade("numeric", [], "-0.5", "x = -1/2") is True
+    assert grade("numeric", [], "0.5", "½") is True
+    assert grade("numeric", [], "1.5", "1½") is True
+    assert grade("numeric", [], "0.25", "¼") is True
+    assert grade("numeric", [], "0.75", "¾") is True
+    assert grade("numeric", [], "2", "1.5 1/2") is False
+    assert grade("numeric", [], "2", "1/0") is False
+    assert grade("numeric", [], "0", "0/0") is False
+    assert grade("numeric", [], "4.5", "5 - 1/2") is False

@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from itertools import pairwise
 from typing import Literal
 
+from app.concepts.normalize import comparison_key
 from app.language import detect_language
 from app.syllabus.headings import UNIT_LINE, WEEK_SEPARATOR
 from app.syllabus.synthetic_codes import COURSE_CODE_MAX_LEN, course_title_slug
@@ -112,6 +113,16 @@ _SEMESTER_HEADING_RE = re.compile(
     r"^(?:học\s*kỳ|hoc\s*ky|semester)\s*[:.]?\s*(\d{1,2})\s*[:\-–]?$",
     re.IGNORECASE,
 )
+_SECTION_HEADING_RE = re.compile(
+    r"^(?:"
+    r"#{1,6}\s+\S.*"
+    r"|(?:\d+(?:\.\d+)*\.|[IVXLC]+\.)\s+(?![A-Za-z]{2,8}\d{2,5}[A-Za-z]?\b)\S.*"
+    r"|(?i:phụ\s*lục|appendix|electives?|elective\s+courses?|trailing\s+electives?"
+    r"|môn\s*tự\s*chọn|học\s*phần\s*tự\s*chọn|danh\s*sách\s*học\s*phần"
+    r"|ghi\s*chú|notes?|tài\s*liệu\s*tham\s*khảo|references)\b.*"
+    r"|[A-ZÀ-Ỹ][A-ZÀ-Ỹ0-9\s,&/\-–()]{2,}:"
+    r")$"
+)
 _SEMESTER_CELL_RE = re.compile(
     r"^(?:semester|sem|hk|học\s*kỳ)\s*[:.]?\s*(\d{1,2})$",
     re.IGNORECASE,
@@ -138,7 +149,7 @@ _TIER_HINTS: tuple[tuple[re.Pattern[str], int], ...] = (
     (re.compile(r"chuyên\s*ngành|tự\s*chọn|elective|advanced|capstone|lớp\s*12", re.IGNORECASE), 3),
 )
 _PREREQ_LINE = re.compile(
-    r"(?:prerequisite|prior[-\s]*course|tiên\s*quyết|học\s*trước|học\s*phần\s*trước)\s*[:|]\s*(.+)",
+    r"(?:prerequisites?|prereqs?|prior[-\s]*courses?|tiên\s*quyết|học\s*trước|học\s*phần\s*trước)\s*[:=|]\s*(.+)",
     re.IGNORECASE,
 )
 _CODE_TOKEN = re.compile(r"\b([A-Z]{2,6}\d{3,5}[A-Z]?)\b")
@@ -467,6 +478,15 @@ def _extract_program_internal(
                     active_semester = sem_num
                 i += 1
                 continue
+            if (
+                raw_text
+                and "|" not in raw
+                and _SECTION_HEADING_RE.match(raw)
+                and not (_INLINE_COURSE.match(raw) or _BARE_CODE.match(raw) or _WS_COURSE.match(raw))
+            ):
+                active_semester = None
+                i += 1
+                continue
             for pat, tier in _TIER_HINTS:
                 if pat.search(raw) and len(raw) <= 100:
                     active_tier = tier
@@ -655,9 +675,58 @@ def extract_explicit_program_edges(pages: list[str]) -> list[dict]:
 
 
 def extract_program_curriculum_fallback(raw_text: str) -> tuple[list[dict], list[dict]]:
-    """Extract curriculum courses (with semester/credits) and explicit edges from raw text."""
-    courses, edges, _ = _extract_program_internal([raw_text or ""], raw_text=True)
-    return courses, edges
+    """Canonical curriculum extractor from raw text (supports markers, semesters, and arrows)."""
+    import hashlib
+
+    text = raw_text or ""
+    courses, edges, _ = _extract_program_internal([text], raw_text=True)
+    if courses:
+        return courses, edges
+
+    # Support arrow chains e.g. "Toán 10 -> Toán 11 -> Toán 12" when no coded rows exist.
+    arrow_courses: list[dict] = []
+    arrow_edges: list[dict] = []
+    arrow_codes: dict[str, str] = {}
+    for line in (ln.strip() for ln in text.splitlines() if ln.strip()):
+        if "->" not in line and "→" not in line:
+            continue
+        parts = [p.strip() for p in re.split(r"->|→", line) if p.strip()]
+        codes: list[str] = []
+        for part in parts:
+            key = comparison_key(part) or " ".join(part.casefold().split())
+            if key not in arrow_codes:
+                tokens = key.split()
+                code = "".join(tokens).upper()
+                is_single_or_numbered = len(tokens) == 1 or (
+                    len(tokens) == 2 and tokens[0].isalpha() and tokens[1].isdigit()
+                )
+                if len(code) > 16 or not is_single_or_numbered:
+                    digest = hashlib.sha1(key.encode()).hexdigest()[:6].upper()
+                    code = code[:10] + digest
+                arrow_codes[key] = code
+                arrow_courses.append(
+                    {
+                        "code": code,
+                        "title": part,
+                        "credits": None,
+                        "tier": 1,
+                        "source_page": 1,
+                        "synthetic": True,
+                    }
+                )
+            codes.append(arrow_codes[key])
+        for idx in range(len(parts) - 1):
+            if codes[idx] == codes[idx + 1]:
+                continue
+            arrow_edges.append(
+                {
+                    "parent_course_code": codes[idx],
+                    "child_course_code": codes[idx + 1],
+                    "origin": "curriculum_seed",
+                    "reason": f"{parts[idx]} leads directly to {parts[idx + 1]} in curriculum.",
+                }
+            )
+    return arrow_courses, arrow_edges
 
 
 def count_weekly_schedule_lines(pages: list[str]) -> int:

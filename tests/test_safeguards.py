@@ -360,3 +360,21 @@ def test_syllabus_indirect_injection_fixtures():
         assert all(w.get("source_page") == 1 for w in weeks)
         title = str((draft.parsed.get("course") or {}).get("title", {}).get("value") or "")
         assert "javascript:" not in title.lower()
+
+
+def test_pii_filter_vn_phone_bearer_and_multidelimiter_secrets():
+    from app.search.pii_filter import filter_pii
+
+    assert filter_pii("028 3835 4266") == "[PHONE]"
+    assert filter_pii("(028) 3835 4266") == "[PHONE]"
+    assert filter_pii("+84 912 345 678") == "[PHONE]"
+    assert filter_pii("Do Not Forget Base Case") == "Do Not Forget Base Case"
+    assert filter_pii("Go To Statement") == "Go To Statement"
+    assert filter_pii("Dynamic Programming") == "Dynamic Programming"
+    assert filter_pii("student Binary Search Tree") == "student Binary Search Tree"
+    assert filter_pii("Bearer sk-live-abc123; next") == "Bearer [SECRET]; next"
+    assert filter_pii("api_key=abc,def|ghi") == "api_key=[SECRET]"
+    assert (
+        filter_pii("token=secret123, query=binary search")
+        == "token=[SECRET], query=binary search"
+    )

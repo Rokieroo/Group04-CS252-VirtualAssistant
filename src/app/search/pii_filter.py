@@ -106,6 +106,7 @@ _SECRET_TOKEN = re.compile(
     r"\b(?:xox[abprs]-[A-Za-z0-9-]{8,}|gh[pousr]_[A-Za-z0-9]{20,}|"
     r"github_pat_[A-Za-z0-9_]{20,}|AIza[A-Za-z0-9_-]{30,}|sk-[A-Za-z0-9_-]{20,})"
 )
+_BEARER_TOKEN = re.compile(r"(?i:\bbearer\s+)[A-Za-z0-9._\-+/=]{8,}")
 _SECRET_LABEL = re.compile(
     r"(?P<label>(?i:\b(?:password|passwd|pass|mật\s*khẩu|token|secret|api[\s_-]*key)\b)"
     # The value runs to the end of the line, or to a separator that starts another
@@ -142,6 +143,7 @@ def filter_pii(text: str) -> str:
     if not text:
         return text
     cleaned = _SECRET_TOKEN.sub("[SECRET]", text)
+    cleaned = _BEARER_TOKEN.sub("Bearer [SECRET]", cleaned)
     cleaned = _SECRET_LABEL.sub(lambda m: f"{m.group('label')}[SECRET]", cleaned)
     cleaned = _EMAIL.sub("[EMAIL]", cleaned)
     cleaned = _PHONE.sub("[PHONE]", cleaned)
