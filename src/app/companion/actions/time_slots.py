@@ -148,6 +148,8 @@ def _join_vi_prefix(words: str, body: str) -> str:
 
 
 def _slots(clause: str, lang: MinaLanguage, now: datetime) -> Iterator[str]:
+    # Normalize to NFC before any accent-aware masking or folding (macOS NFD paste).
+    clause = normalize("NFC", clause)
     # Lowercased without accents, each character at its original index.
     plain = "".join(normalize("NFD", char)[0].lower()[0] for char in clause)
     plain = plain.replace("đ", "d").replace("–", "-").replace("—", "-")
