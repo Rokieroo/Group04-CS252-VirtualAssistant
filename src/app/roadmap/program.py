@@ -134,7 +134,12 @@ _KNOWN_COURSE_PROGRESSIONS: tuple[tuple[tuple[str, ...], tuple[str, ...], str], 
             "introduction to programming",
             "intro programming",
             "intro to cs",
-            "programming",
+            # Not bare "programming": "Dynamic Programming", "Web Programming" or
+            # "Programming Languages" are not prerequisites of data structures.
+            "programming fundamentals",
+            "fundamentals of programming",
+            "programming 1",
+            "programming i",
             "cs160",
             "cs161",
             "cs101",
