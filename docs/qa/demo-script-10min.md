@@ -31,6 +31,11 @@ Chạy kiểm tra trên `main` trước buổi demo ít nhất 2 giờ:
    - `.\.venv\Scripts\python.exe -m uvicorn assistant.backend.main:app --app-dir src --port 8000`
    - `pnpm --dir ui dev` (truy cập UI với `VITE_BACKEND_MODE=api`)
    - Kiểm tra `LLM_API_KEY` còn quota (`LLM_PROVIDER=gemini`) trước giờ trình bày.
+   - **Kiểm tra Vercel Daemon worker (`#700 §1`):** gói Hobby (420 GB-hours/tháng cho 1 GiB daemon) có thể dừng âm thầm sau ~17 ngày. Chạy:
+     - `vercel daemons ls` (xác nhận `worker` đang chạy)
+     - `vercel daemons scale worker --reset` (bật lại trước demo nếu đang dừng)
+     - Kiểm tra bảng `jobs` với `kind = 'search_resources'` (`queued` vs `running` vs `failed` + `error`)
+     - Sau buổi demo: `vercel daemons scale worker iad1=0` để tiết kiệm quota.
 3. **Hai tài khoản demo sạch, cô lập (`sprint-3.md`):**
    - `demo_itcs` (`account_level = university`, `birth_year = 2004`) — dùng cho **Phần 1 (DSA qua Cổng 2)**.
    - `demo_k12` (`account_level = k12`, `birth_year = 2009`) — dùng cho **Phần 2 (THPT qua Cổng 1)**.

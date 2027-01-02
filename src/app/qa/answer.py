@@ -68,6 +68,7 @@ SCHEMA = {
                 "required": ["source_id", "quote"],
             },
         },
+        "refused": {"type": "boolean"},
     },
     "required": ["answer", "citations"],
 }
@@ -98,18 +99,58 @@ class Answer:
 NOT_FOUND = Answer(NOT_FOUND_MESSAGE, [], "offline", "not_found")
 NOT_FOUND_MESSAGE_VI = "Không tìm thấy trong tài liệu của bạn"
 NOT_FOUND_VI = Answer(NOT_FOUND_MESSAGE_VI, [], "offline", "not_found")
+REFUSAL_MESSAGE_EN = (
+    "I can't solve or reveal the final answer for quiz, exercise, or exam questions here. "
+    "Use the hint ladder for step-by-step guidance."
+)
+REFUSAL_MESSAGE_VI = (
+    "Mình không thể giải hoặc đưa đáp án cuối cùng cho câu hỏi kiểm tra, bài tập hay đề thi tại đây. "
+    "Bạn hãy dùng gợi ý từng bước nhé."
+)
+_QUIZ_CONTEXT_RE = re.compile(
+    r"\b(?:bài\s+kiểm\s+tra|bài\s+thi|đề\s+thi|đề\s+kiểm\s+tra|câu\s+\d+\s*:|"
+    r"exercise\s+\d+\s*:|problem\s+\d+\s*:|question\s+\d+\s*:|"
+    r"midterm(?:\s+exam)?|final\s+exam|graded\s+quiz)\b",
+    re.IGNORECASE,
+)
+_NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_])\d+(?:[.,]\d+)?(?![A-Za-z0-9_])")
+_STEP_MARKER_RE = re.compile(
+    r"(?:^|\n)\s*\d+[.)](?=\s+\S)|\b(?:step|bước)\s+\d+\b",
+    re.IGNORECASE,
+)
+
+
+def _is_vi_question(question: str) -> bool:
+    nfc = unicodedata.normalize("NFC", question)
+    lang = detect_language(nfc)
+    return lang == "vi" or (
+        lang == "other"
+        and bool(set(tokenize_vi(nfc, remove_stopwords=False)) & VIETNAMESE_STOPWORDS)
+    )
 
 
 def _not_found(question: str) -> Answer:
     """The not-found reply in the language the learner asked in."""
-    nfc = unicodedata.normalize("NFC", question)
-    lang = detect_language(nfc)
-    if lang == "vi" or (
-        lang == "other"
-        and bool(set(tokenize_vi(nfc, remove_stopwords=False)) & VIETNAMESE_STOPWORDS)
-    ):
-        return NOT_FOUND_VI
-    return NOT_FOUND
+    return NOT_FOUND_VI if _is_vi_question(question) else NOT_FOUND
+
+
+def _refusal_message(question: str) -> str:
+    return REFUSAL_MESSAGE_VI if _is_vi_question(question) else REFUSAL_MESSAGE_EN
+
+
+def _leaks_computed_quiz_answer(
+    answer_text: str, hits: list[RetrievalHit], question: str
+) -> bool:
+    """Catch a model computing a new numeric answer on a quiz/exam/exercise page."""
+    if not any(_QUIZ_CONTEXT_RE.search(hit.text) for hit in hits):
+        return False
+    allowed = set(_NUMBER_RE.findall(question))
+    for hit in hits:
+        allowed.update(_NUMBER_RE.findall(hit.text))
+    # shortcut: answers matching small numbers already in context or written in words rely on the prompt and `refused` flag.
+    cleaned = _STEP_MARKER_RE.sub(" ", answer_text)
+    answer_nums = set(_NUMBER_RE.findall(cleaned))
+    return bool(answer_nums - allowed)
 
 
 def _coverage(terms: set[str], text: str) -> float:
@@ -198,7 +239,8 @@ def answer_question(
         if not can_invoke_llm(client):
             return _extract(terms, hits[0], fallback_reason="not_configured")
         reply = client.complete(
-            f"{BLOCKS.wrap('document_text', context)}\n\nQuestion: {question.strip()}",
+            f"{BLOCKS.wrap('document_text', context)}\n\n"
+            f"{BLOCKS.wrap('student_question', question.strip())}",
             system=SYSTEM,
             json_schema=SCHEMA,
             max_tokens=1024,
@@ -211,11 +253,17 @@ def answer_question(
         warn_live_fallback("qa", reason, error=type(exc).__name__)
         return _extract(terms, hits[0], fallback_reason=reason)
     data = data if isinstance(data, dict) else {}
-    citations = _verified(data.get("citations"), hits)
+    live = is_live_client(client)
+    provider: ProviderKind = "llm" if live else "offline"
     text = str(data.get("answer") or "").strip()
+    if data.get("refused") is True:
+        return Answer(text or _refusal_message(question), [], provider, "answer_withheld")
+    citations = _verified(data.get("citations"), hits)
     if text and citations:
-        live = is_live_client(client)
-        return Answer(text, citations, "llm" if live else "offline", None if live else "fake_provider")
+        if _leaks_computed_quiz_answer(text, hits, question):
+            warn_live_fallback("qa", "answer_withheld")
+            return Answer(_refusal_message(question), [], provider, "answer_withheld")
+        return Answer(text, citations, provider, None if live else "fake_provider")
     reason = "ungrounded_citation" if text else "invalid_json"
     warn_live_fallback("qa", reason)
     return _extract(terms, hits[0], fallback_reason=reason)

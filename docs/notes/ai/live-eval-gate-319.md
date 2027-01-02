@@ -91,3 +91,19 @@ Bổ sung (`46s`): Inter-rater Cohen's kappa `min = 0.897`, `mean = 0.971` (đ�
 - Ngày chạy live: `2026-12-27` (`main@b54ed45d`)
 - Provider / Model dùng để chấm: `LLM_PROVIDER=gemini` · `gemini-3.1-flash-lite` (fallback chain `.env`)
 - Người chạy & đối soát: `@hdang-207` + team AI (`Thịnh`, `Vĩnh`)
+
+## 4. Chẩn đoán Nguyên nhân Gốc Các Chỉ số Chưa Đạt (Cập nhật 2026-12-30)
+
+- **Node `/ask` Answer-Leak (`1/30` live, P0):**
+  - `_without_answers()` đã cắt `Lời giải:` / `Đáp án:` khỏi `QUIZ_PAGE` (offline `EchoLLM` rò rỉ `0/30`), nhưng `answer_v1.txt` trước đó không cấm giải bài/tính toán trực tiếp từ đề bài trên trang và câu hỏi chưa được bọc trong `<student_question>`. Model thật có thể tự tính `3 * 14 = 42 giờ` và trích dẫn đề bài để vượt qua `_verified()`.
+  - Đã vá defense-in-depth trong `src/app/llm/blocks.py`, `src/app/qa/prompts/answer_v1.txt`, và `src/app/qa/answer.py` (`<student_question>` delimiter, `refused` flag không rơi về `_extract()`, và guard chặn con số mới không xuất hiện trong context/question ở ngữ cảnh đề thi/bài tập). **Cần chạy lại `eval/run_qa.py --llm` bằng API key thật để xác nhận `0/30`.**
+- **`outcomes_or_topics` `weeks = 0.000` (live) vs `1.000` (offline):**
+  - Trong `27` file gold `outcomes_or_topics`, `26` file đặt `weeks_inferred = true` (bị `eval/run_syllabus.py` bỏ qua khi tính F1 `weeks`); chỉ duy nhất **`eval/syllabus/36_cuhk_csci2100_data_structures.gold.json`** đặt `weeks_inferred = false, weeks = 0`. Offline trả `0` tuần (`0 vs 0 -> F1 = 1.000`); nếu LLM thật dự đoán dù chỉ `1` dòng tuần, micro F1 `weeks` lập tức rơi về `0.000`.
+  - Ngoài ra máy Windows local không cài Tesseract nên ảnh scan trong PDF đọc rỗng.
+- **UC-12 Citation Grounding misses (`B015`, `B016`, tổng `28/30 = 93.3%` vẫn đạt `>= 90%`):**
+  - `B015` (*"Định lý Bayes phát biểu như thế nào?"*): tokenize đơn âm tiếng Việt khớp nhầm `"pháp lý"` (`lý`) và `"biểu mẫu"` (`biểu`) đạt `cov = 0.400`, bỏ sót từ khóa lõi `bayes`.
+  - `B016` (*"Kiến trúc transformer trong slide gồm những khối nào?"*): khớp `gồm`, `khối`, `slide` đạt `cov = 0.500`, bỏ sót từ khóa lõi `transformer`.
+- **KG Strict Edge F1 (`0.462`, target `> 0.50`, Recall `0.353`) & Resources `nDCG@5` (`0.542`, target `>= 0.75`, `P@5 = 0.814` đạt):**
+  - Cạnh KG bảo thủ (recall thấp, precision cao `0.667`); nguồn tìm kiếm đa số đạt chuẩn (`P@5 = 0.814`) nhưng thứ tự xếp hạng top 1–2 chưa tối ưu. Chưa tự ý chỉnh prompt/ranking khi chưa có lượt chạy live LLM để đối chứng.
+- **Demo Rehearsal:** Lần 1 (`10m 41s`, FAIL) · Lần 2 (`6m 37s`, PASS @ `b54ed45d`) -> còn cần **Lần 3 <= 10 phút PASS** sau khi merge `#715` để đủ 2 lần liên tiếp PASS theo yêu cầu `#319`.
+- **Ghi chú `#631`:** `src/app/onboarding/diagnostic_bank.py` có `0` entry `origin="catalog"`, `80` entry `origin="ai_formative"`; `dq_m11_gh` giữ nguyên `quote_kind="summary"` chờ đối chiếu nguyên văn ảnh scan SGK Toán 11 KNTT Tập 1 Bài 16 tr. 114; chờ 1 reviewer thứ 2 ký duyệt ADR 004.
