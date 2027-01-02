@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import ipaddress
 import json
 import logging
 import os
@@ -83,15 +84,56 @@ _AUTH_IP_WINDOW = timedelta(minutes=1)
 _AUTH_IP_BUCKET_CAP = 10_000
 
 
+def _normalize_ip(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    try:
+        addr = ipaddress.ip_address(raw.strip())
+    except ValueError:
+        return None
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        return str(addr.ipv4_mapped)
+    return str(addr)
+
+
+def _trusted_proxy_hops() -> int:
+    raw = os.getenv("TRUSTED_PROXY_HOPS", "1").strip()
+    try:
+        hops = int(raw)
+    except ValueError:
+        return 1
+    return max(hops, 1)
+
+
 def _client_ip(request: Request) -> str:
-    """Return caller IP; trust X-Forwarded-For only when TRUST_PROXY_HEADERS=1 (Caddy)."""
-    if os.getenv("TRUST_PROXY_HEADERS", "0") == "1":
+    """Return caller IP; trust X-Forwarded-For only when TRUST_PROXY_HEADERS is enabled."""
+    trust_proxy = os.getenv("TRUST_PROXY_HEADERS", "0").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+    }
+    fallback = _normalize_ip(request.client.host if request.client else None) or "unknown"
+    if trust_proxy:
         forwarded = request.headers.get("x-forwarded-for")
         if forwarded:
             parts = [part.strip() for part in forwarded.split(",") if part.strip()]
             if parts:
-                return parts[-1]
-    return request.client.host if request.client and request.client.host else "unknown"
+                hops = _trusted_proxy_hops()
+                selected = parts[-min(hops, len(parts))]
+                normalized = _normalize_ip(selected)
+                if normalized is not None:
+                    return normalized
+    return fallback
+
+
+def _is_auth_ip_bypass_allowed() -> bool:
+    """Allow disabling per-IP auth limits only in explicit test/E2E environments."""
+    env = os.getenv("ENVIRONMENT", "").strip().lower()
+    vercel_env = os.getenv("VERCEL_ENV", "").strip().lower()
+    if env == "production" or vercel_env == "production":
+        return False
+    app_env = os.getenv("APP_ENV", "").strip().lower()
+    return app_env in {"test", "e2e"} or bool(os.getenv("PYTEST_CURRENT_TEST"))
 
 
 def _auth_ip_limit(env_name: str, default: int) -> int:
@@ -99,9 +141,20 @@ def _auth_ip_limit(env_name: str, default: int) -> int:
     if raw is None or not raw.strip():
         return default
     try:
-        return int(raw.strip())
+        parsed = int(raw.strip())
     except ValueError:
         return default
+    if parsed <= 0:
+        if _is_auth_ip_bypass_allowed():
+            return 0
+        logger.warning(
+            "Ignoring %s=%s outside test/e2e environment; enforcing default %d",
+            env_name,
+            parsed,
+            default,
+        )
+        return default
+    return parsed
 
 
 def _enforce_auth_ip_limit(
