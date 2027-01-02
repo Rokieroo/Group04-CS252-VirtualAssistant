@@ -266,3 +266,76 @@ def test_chat_provider_closes_first_response_before_retry():
 
     assert reply == "Hello!"
     first.close.assert_called_once()
+
+
+def test_numeric_grader_hardening_mixed_and_oversized_inputs():
+    from app.catalog.grading import grade
+
+    assert grade("numeric", [], "1.5", "1 1/2") is True
+    assert grade("numeric", [], "-1.5", "-1 1/2") is True
+    assert grade("numeric", [], "1.5", "1 / 2") is False
+    assert grade("numeric", [], "2", "1.5 1/2") is False
+    huge = "9" * 80
+    assert grade("numeric", [], "1", huge) is False
+    assert grade("numeric", [], "1", f"{'9' * 40}/{'9' * 40}") is False
+    assert grade("numeric", [], "1", "1e500") is False
+
+
+def test_canonical_url_rejects_unsafe_schemes_and_control_chars():
+    assert canonical_url("javascript:alert(1)") == ""
+    assert canonical_url("data:text/html,<script>") == ""
+    assert canonical_url("file:///etc/passwd") == ""
+    assert canonical_url("https://example.edu/ok\n") == "https://example.edu/ok"
+    assert canonical_url("https://example.edu/bad\x00path") == ""
+    assert canonical_url("http:///no-host") == ""
+
+
+def test_heuristic_prereq_reason_discloses_provenance():
+    courses = [
+        {"id": "c1", "code": "CS161", "title": "Introduction to Programming"},
+        {"id": "c2", "code": "CS163", "title": "Data Structures"},
+    ]
+    edges, _, _ = propose_course_prerequisites(courses)
+    assert len(edges) == 1
+    assert edges[0]["reason"].startswith("[Heuristic] ")
+
+
+def test_vietnamese_extended_assessment_hints_scale_points():
+    from app.syllabus.anchors import point_rows, point_scale
+
+    pages = ["Thường kỳ: 2 điểm\nQuá trình: 1 điểm\nBài tập lớn: 2 điểm\nCuối kỳ: 5 điểm"]
+    rows = point_rows(pages)
+    assert len(rows) == 4
+    assert point_scale(rows) == 10
+
+
+
+def test_numeric_grader_reads_a_spaced_fraction():
+    assert grade("numeric", [], "1/2", "1 / 2") is True
+    assert grade("numeric", [], "0.5", "x = 1 / 2") is True
+    assert grade("numeric", [], "1.5", "1 1/2") is True
+    assert grade("numeric", [], "2", "1.5 1/2") is False
+
+
+def test_pii_filter_masks_a_whole_secret_that_holds_separators():
+    assert filter_pii("password: abc,def;ghi") == "password: [SECRET]"
+    assert filter_pii("token=sk-live|abc123") == "token=[SECRET]"
+    # A separator that opens another "label: value" pair still ends the secret.
+    assert filter_pii("password: abc; topic: binary search") == "password: [SECRET]; topic: binary search"
+
+
+def test_program_progression_does_not_match_bare_programming():
+    for title in ("Dynamic Programming", "Web Programming", "Programming Languages"):
+        courses = [
+            {"id": "p", "code": "CS300", "title": title},
+            {"id": "ds", "code": "CS163", "title": "Data Structures"},
+        ]
+        edges, _, _ = propose_course_prerequisites(courses)
+        assert not any(e["parent_course_id"] == "p" for e in edges), title
+
+    fundamentals = [
+        {"id": "pf", "code": "IT001", "title": "Programming Fundamentals"},
+        {"id": "ds", "code": "CS163", "title": "Data Structures"},
+    ]
+    edges, _, _ = propose_course_prerequisites(fundamentals)
+    assert any(e["parent_course_id"] == "pf" and e["child_course_id"] == "ds" for e in edges)

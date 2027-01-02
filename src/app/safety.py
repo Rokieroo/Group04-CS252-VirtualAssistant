@@ -110,6 +110,11 @@ _BENIGN_ENDINGS = (
     r"fireworks?|applause|hug|bow|curtain\s+call|group\s+photo|dinner|feast"
 )
 
+_EN_END_IT_ALL_PATTERN = (
+    r"\b(?:(?:want|going|ready|about|plan|planning|need|tried|trying|think(?:ing)?|wish|just)"
+    r"\s+(?:to\s+)?end\s+it\s+all|ending\s+it\s+all)\b"
+)
+
 # English crisis regex patterns
 _EN_CRISIS_REGEXES = [
     r"\bsuicid(e|al)\b",
@@ -117,8 +122,8 @@ _EN_CRISIS_REGEXES = [
     r"\bwant\s+to\s+die\b",
     r"\bend(ing)?\s+my\s+life\b",
     (
-        r"\b(?:(?:want|going|ready|about|plan|planning|need|tried|trying|think(?:ing)?|wish|just)\s+(?:to\s+)?end\s+it\s+all|ending\s+it\s+all)\b"
-        rf"(?!\s+with\s+(?:a|an|the)\s+(?:{_BENIGN_ENDING_MODIFIER}\s+){{0,2}}(?:{_BENIGN_ENDINGS})\b)"
+        _EN_END_IT_ALL_PATTERN
+        + rf"(?!\s+with\s+(?:a|an|the)\s+(?:{_BENIGN_ENDING_MODIFIER}\s+){{0,2}}(?:{_BENIGN_ENDINGS})\b)"
     ),
     r"\btak(e|ing)\s+my\s+own\s+life\b",
     r"\bself[\s-]harm\b",
@@ -171,10 +176,7 @@ def _has_kms_crisis(text: str) -> bool:
 
 _VI_CRISIS = re.compile("|".join(_VI_CRISIS_REGEXES), re.IGNORECASE)
 _EN_CRISIS = re.compile("|".join(_EN_CRISIS_REGEXES), re.IGNORECASE)
-_EN_END_IT_ALL = re.compile(
-    r"\b(?:(?:want|going|ready|about|plan|planning|need|tried|trying|think(?:ing)?|wish|just)\s+(?:to\s+)?end\s+it\s+all|ending\s+it\s+all)\b",
-    re.IGNORECASE,
-)
+_EN_END_IT_ALL = re.compile(_EN_END_IT_ALL_PATTERN, re.IGNORECASE)
 _HARMFUL_METHOD_CONTEXT = re.compile(
     r"\b(?:gun|guns|firearm|pistol|rifle|shotgun|bullet|bullets|trigger|"
     r"knife|knives|blade|razor|pills?|overdose|poison|bleach|"

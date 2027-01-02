@@ -490,29 +490,21 @@ def remove_transitive_edges(
     if len(enforced) < 3:
         return edge_list
 
-    def _reachable_indirectly(start: str, target: str) -> bool:
-        stack = [nxt for nxt in adjacency.get(start, ()) if nxt != target]
-        visited = set(stack)
-        while stack:
-            current = stack.pop()
-            if current == target:
-                return True
-            for nxt in adjacency.get(current, ()):
-                if nxt not in visited:
-                    visited.add(nxt)
-                    stack.append(nxt)
-        return False
+    from app.roadmap.graph import transitive_reduction
 
-    kept: list[Edge] = []
-    for edge in edge_list:
-        if (
+    nodes = list(indegree)
+    kept_enforced = {
+        (e.parent, e.child) for e in transitive_reduction(nodes, enforced)
+    }
+    return [
+        edge
+        for edge in edge_list
+        if not (
             edge.kind == "strict"
             and edge.confidence >= min_confidence
-            and _reachable_indirectly(edge.parent, edge.child)
-        ):
-            continue
-        kept.append(edge)
-    return kept
+            and (edge.parent, edge.child) not in kept_enforced
+        )
+    ]
 
 
 def _resolve_bidirectional_edges(
