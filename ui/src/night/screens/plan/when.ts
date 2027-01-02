@@ -120,6 +120,19 @@ export const fmtH = (h: number) => {
 };
 export const minutesBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 60000);
 
+/** Overlap duration in milliseconds between `[startsAt, endsAt]` and `[windowStartMs, windowEndMs]`. */
+export function overlapMs(startsAt: string, endsAt: string, windowStartMs: number, windowEndMs: number): number {
+  const startMs = Date.parse(startsAt);
+  const endMs = Date.parse(endsAt);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || !Number.isFinite(windowStartMs) || !Number.isFinite(windowEndMs)) return 0;
+  return Math.max(0, Math.min(endMs, windowEndMs) - Math.max(startMs, windowStartMs));
+}
+
+/** Overlap duration in rounded minutes between `[startsAt, endsAt]` and `[windowStartMs, windowEndMs]`. */
+export function overlapMinutes(startsAt: string, endsAt: string, windowStartMs: number, windowEndMs: number): number {
+  return Math.round(overlapMs(startsAt, endsAt, windowStartMs, windowEndMs) / 60_000);
+}
+
 const lang = (vi: boolean) => (vi ? "vi-VN" : "en-US");
 export const dayLabel = (key: string, vi: boolean, o: Intl.DateTimeFormatOptions) => dayOf(key).toLocaleDateString(lang(vi), { ...o, timeZone: "UTC" });
 export function rangeLabel(from: string, to: string, vi: boolean) {

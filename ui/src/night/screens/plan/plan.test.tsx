@@ -15,7 +15,7 @@ import Library from "./Library";
 import Recap from "./Recap";
 import Schedule from "./Schedule";
 import { formatTodayReason } from "./todayReason";
-import { isoOf, localAfter } from "./when";
+import { isoOf, localAfter, overlapMinutes, overlapMs } from "./when";
 
 /** Like renderNight, but passes pathname + search so tests can inspect query parameters. */
 function renderWithUrl(
@@ -1328,4 +1328,32 @@ it("pro-rates completed overnight sessions across day boundaries in TodayStrip",
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("computes overlapMs and overlapMinutes across full, partial, disjoint, and malformed intervals", () => {
+  const dayStart = Date.parse("2026-12-28T00:00:00.000Z");
+  const dayEnd = Date.parse("2026-12-29T00:00:00.000Z");
+
+  // Full overlap: contained inside window, and spanning entire window
+  expect(overlapMinutes("2026-12-28T09:00:00.000Z", "2026-12-28T10:30:00.000Z", dayStart, dayEnd)).toBe(90);
+  expect(overlapMs("2026-12-27T22:00:00.000Z", "2026-12-29T02:00:00.000Z", dayStart, dayEnd)).toBe(24 * 3_600_000);
+  expect(overlapMinutes("2026-12-27T22:00:00.000Z", "2026-12-29T02:00:00.000Z", dayStart, dayEnd)).toBe(1440);
+
+  // Partial overnight overlap across midnight / week boundary
+  expect(overlapMinutes("2026-12-27T23:15:00.000Z", "2026-12-28T00:45:00.000Z", dayStart, dayEnd)).toBe(45);
+  expect(overlapMinutes("2026-12-28T23:00:00.000Z", "2026-12-29T01:30:00.000Z", dayStart, dayEnd)).toBe(60);
+  // Rounding to nearest minute
+  expect(overlapMinutes("2026-12-28T00:00:00.000Z", "2026-12-28T00:01:30.000Z", dayStart, dayEnd)).toBe(2);
+  expect(overlapMinutes("2026-12-28T00:00:00.000Z", "2026-12-28T00:01:29.000Z", dayStart, dayEnd)).toBe(1);
+
+  // Disjoint and boundary-touching intervals
+  expect(overlapMs("2026-12-27T20:00:00.000Z", "2026-12-28T00:00:00.000Z", dayStart, dayEnd)).toBe(0);
+  expect(overlapMinutes("2026-12-29T00:00:00.000Z", "2026-12-29T02:00:00.000Z", dayStart, dayEnd)).toBe(0);
+  expect(overlapMinutes("2026-12-28T10:00:00.000Z", "2026-12-28T09:00:00.000Z", dayStart, dayEnd)).toBe(0);
+
+  // Malformed or non-finite timestamps
+  expect(overlapMs("not-a-date", "2026-12-28T10:00:00.000Z", dayStart, dayEnd)).toBe(0);
+  expect(overlapMinutes("2026-12-28T09:00:00.000Z", "", dayStart, dayEnd)).toBe(0);
+  expect(overlapMs("2026-12-28T09:00:00.000Z", "2026-12-28T10:00:00.000Z", Number.NaN, dayEnd)).toBe(0);
+  expect(overlapMinutes("2026-12-28T09:00:00.000Z", "2026-12-28T10:00:00.000Z", dayStart, Number.POSITIVE_INFINITY)).toBe(0);
 });

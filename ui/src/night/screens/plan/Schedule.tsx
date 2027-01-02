@@ -27,7 +27,7 @@ import { loadPreferences, readStudyTime, type LearningPreferences } from "../acc
 import { useL, useNow, useOpenStage } from "./common";
 import { FREE_TIME_KEY, readUnsaved, TASK_KEY, useUnsaved } from "../../data/unsaved";
 import { DEFAULT_HORIZON_WEEKS, expandWeeklyPattern, freeTimeEnding, FreeTimeModal, lastWeeklyPattern } from "./FreeTime";
-import { addDays, dayLabel, fmtH, isoOf, localAfter, minutesBetween, mondayOf, parts, rangeLabel, splitIntervalByDays, stamp, weekDays, zonedTimeToUtcMs, type DaySegment } from "./when";
+import { addDays, dayLabel, fmtH, isoOf, localAfter, minutesBetween, mondayOf, overlapMinutes, overlapMs, parts, rangeLabel, splitIntervalByDays, stamp, weekDays, zonedTimeToUtcMs, type DaySegment } from "./when";
 import { formatTodayReason } from "./todayReason";
 
 const H0 = 7;
@@ -214,13 +214,10 @@ export default function Schedule({ arg }: { arg?: string }) {
   const hasAvailability = (data?.windows.length ?? 0) > 0;
   const weekStartMs = zonedTimeToUtcMs(week[0], 0, tz);
   const weekEndMs = zonedTimeToUtcMs(addDays(week[6], 1), 0, tz);
-  const freeMinutes = (data?.windows ?? []).reduce((n, w) => {
-    const startMs = Date.parse(w.starts_at);
-    const endMs = Date.parse(w.ends_at);
-    if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return n;
-    const overlap = Math.min(endMs, weekEndMs) - Math.max(startMs, weekStartMs);
-    return n + (overlap > 0 ? Math.round(overlap / 60_000) : 0);
-  }, 0);
+  const freeMinutes = (data?.windows ?? []).reduce(
+    (n, w) => n + overlapMinutes(w.starts_at, w.ends_at, weekStartMs, weekEndMs),
+    0,
+  );
 
   return (
     <>
@@ -551,26 +548,21 @@ function TodayStrip({
   const dayEndMs = zonedTimeToUtcMs(addDays(todayKey, 1), 0, tz);
   const extraSessions = (data?.entries ?? []).filter((e) => {
     if (e.status !== "planned" && e.status !== "completed") return false;
-    const startMs = Date.parse(e.starts_at);
-    const endMs = Date.parse(e.ends_at);
-    if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return false;
-    if (!(endMs > dayStartMs && startMs < dayEndMs)) return false;
+    if (overlapMs(e.starts_at, e.ends_at, dayStartMs, dayEndMs) <= 0) return false;
     const task = data?.tasks.find((t) => t.id === e.task_id) as TaskWithNode | undefined;
     if (e.status === "planned" && task?.roadmap_node_id && todayNodeIds.has(task.roadmap_node_id)) return false;
     return true;
   });
   const entryMinutes = (e: Entry) => {
-    const rawStart = Date.parse(e.starts_at);
-    const rawEnd = Date.parse(e.ends_at);
-    const overlapMs = Math.max(0, Math.min(rawEnd, dayEndMs) - Math.max(rawStart, dayStartMs));
     if (e.status === "completed" && e.actual_minutes > 0) {
-      const totalMs = rawEnd - rawStart;
-      if (totalMs > 0 && overlapMs < totalMs) {
-        return Math.round(e.actual_minutes * (overlapMs / totalMs));
+      const overlap = overlapMs(e.starts_at, e.ends_at, dayStartMs, dayEndMs);
+      const totalMs = Date.parse(e.ends_at) - Date.parse(e.starts_at);
+      if (totalMs > 0 && overlap < totalMs) {
+        return Math.round(e.actual_minutes * (overlap / totalMs));
       }
       return e.actual_minutes;
     }
-    return Math.round(overlapMs / 60_000);
+    return overlapMinutes(e.starts_at, e.ends_at, dayStartMs, dayEndMs);
   };
   const extraMinutes = extraSessions.reduce((n, e) => n + entryMinutes(e), 0);
   // Backend today_repository.py only subtracts planned non-study entries from free_minutes,

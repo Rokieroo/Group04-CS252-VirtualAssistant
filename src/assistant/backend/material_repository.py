@@ -14,7 +14,7 @@ numbered exercises are quoted right after it is mapped (#226), with no model.
 import re
 import unicodedata
 from collections import defaultdict
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -181,12 +181,7 @@ def map_materials(db, payload: dict, now: datetime) -> dict:
             # Vision notes carry what the text layer misses (diagrams, photos).
             pages = [f"{s.text}\n{s.visual_notes or ''}" for s in sources]
             matches = map_pages(pages, nodes, embedding=embedding, llm=llm)
-            page_tags = {}
-            for source in unplaced:
-                best: dict[str, float] = {}
-                for tag in tag_resource({"title": source.text[:12000]}, llm=llm):
-                    best[tag.subject_id] = max(tag.confidence, best.get(tag.subject_id, 0.0))
-                page_tags[source.id] = best
+            page_tags = compute_page_tags(unplaced, llm=llm)
             unplaced_ids = [s.id for s in unplaced]
             live_rows = list(
                 db.scalars(
@@ -198,16 +193,7 @@ def map_materials(db, payload: dict, now: datetime) -> dict:
             if not live_rows:
                 db.rollback()
                 continue
-            ensure_taxonomy(db)
-            live_ids = [row.id for row in live_rows]
-            db.execute(delete(SourceSubject).where(SourceSubject.source_id.in_(live_ids)))
-            for row in live_rows:
-                best = page_tags.get(row.id, {})
-                db.add_all(
-                    SourceSubject(source_id=row.id, subject_id=subject, confidence=confidence)
-                    for subject, confidence in best.items()
-                )
-            db.flush()
+            save_page_tags(db, live_rows, page_tags)
             for match in _save(db, live_rows, matches):
                 counts["attached" if match.confidence >= REVIEW else "suggested"] += 1
             store_private(db, course_id, file_name, owner_id)
@@ -444,26 +430,43 @@ def decide(db, node: RoadmapNode, source: Source, *, attached: bool, owner_id: s
     return row
 
 
+def compute_page_tags(sources, *, llm=None) -> dict[str, dict[str, float]]:
+    """Compute subject confidence tags for each page without touching the database."""
+    active_llm = llm if can_invoke_llm(llm) else None
+    tags_by_source_id: dict[str, dict[str, float]] = {}
+    for source in sources:
+        best: dict[str, float] = {}
+        for tag in tag_resource({"title": source.text[:12000]}, llm=active_llm):
+            best[tag.subject_id] = max(tag.confidence, best.get(tag.subject_id, 0.0))
+        tags_by_source_id[source.id] = best
+    return tags_by_source_id
+
+
+def save_page_tags(
+    db, sources, tags_by_source_id: Mapping[str, Mapping[str, float]]
+) -> None:
+    """Persist precomputed subject tags for ``sources`` in the active DB transaction."""
+    ensure_taxonomy(db)
+    source_ids = [s.id for s in sources]
+    if not source_ids:
+        return
+    db.execute(delete(SourceSubject).where(SourceSubject.source_id.in_(source_ids)))
+    for source in sources:
+        best = tags_by_source_id.get(source.id, {})
+        db.add_all(
+            SourceSubject(source_id=source.id, subject_id=subject, confidence=confidence)
+            for subject, confidence in best.items()
+        )
+    db.flush()
+
+
 def tag_pages(db, sources, *, llm=None) -> None:
     """Store the subjects each page teaches; reading a node's sources only looks them up.
 
     Rule-based tagging of a long page is too slow for a request that reads a whole
     roadmap (#102), so it happens here, on the mapping job and on an attach.
     """
-    ensure_taxonomy(db)
-    db.execute(
-        delete(SourceSubject).where(SourceSubject.source_id.in_([s.id for s in sources]))
-    )
-    active_llm = llm if can_invoke_llm(llm) else None
-    for source in sources:
-        best = {}
-        for tag in tag_resource({"title": source.text[:12000]}, llm=active_llm):
-            best[tag.subject_id] = max(tag.confidence, best.get(tag.subject_id, 0.0))
-        db.add_all(
-            SourceSubject(source_id=source.id, subject_id=subject, confidence=confidence)
-            for subject, confidence in best.items()
-        )
-    db.flush()
+    save_page_tags(db, sources, compute_page_tags(sources, llm=llm))
 
 
 def delete_material(db, course: Course, file_name: str) -> int:

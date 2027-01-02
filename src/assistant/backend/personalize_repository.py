@@ -39,6 +39,7 @@ from .models import (
 )
 from .placement_repository import set_known
 from .services import invalidate_future
+from .time_windows import local_day_window_utc
 
 _PROPOSAL_TTL_SECONDS = 24 * 3600
 # A committed accept stays recoverable until this long after its proposal expires.
@@ -207,9 +208,7 @@ def _weekly_availability_hours(db: Session, user_id: str) -> float | None:
             iso = cursor.isocalendar()
             next_monday = cursor.date() + timedelta(days=8 - cursor.isoweekday())
             if cursor.tzinfo is not None:
-                week_end = datetime.combine(
-                    next_monday, time.min, cursor.tzinfo
-                ).astimezone(UTC)
+                week_end = local_day_window_utc(next_monday, cursor.tzinfo)[0]
             else:
                 week_end = datetime.combine(next_monday, time.min)
             end = min(window.ends_at, week_end)
