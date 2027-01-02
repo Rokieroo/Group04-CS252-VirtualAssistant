@@ -100,8 +100,11 @@ it("shows a recall card, not a blank question, for a card without a quoted exerc
 it("records one rating when two rating keys arrive before the re-render", async () => {
   const posts = setup([card("i1", "Identify the stakeholders."), card("i2", "What is a use case?")]);
   await screen.findByText("Identify the stakeholders.");
-  fireEvent.keyDown(document, { key: " ", code: "Space" });
-  const good = await screen.findByRole("button", { name: /Good/ });
+  await waitFor(() => {
+    fireEvent.keyDown(document, { key: " ", code: "Space" });
+    expect(screen.getByRole("button", { name: /Good/ })).toBeTruthy();
+  });
+  const good = screen.getByRole("button", { name: /Good/ });
   fireEvent.click(good);
   fireEvent.click(good);
   await screen.findByText("What is a use case?");
