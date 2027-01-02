@@ -6,6 +6,7 @@ Pure domain module (ADR 003): no HTTP, database, or LLM dependencies.
 from __future__ import annotations
 
 import re
+from unicodedata import normalize
 
 from app.companion.actions.models import CurrentSettings
 from app.companion.mina import MinaLanguage, fold_text, mina_language
@@ -74,9 +75,14 @@ _EN_NEGATION_RE = re.compile(
     r"|^\s*no(?:\s*,|\s+(?:need|thanks|thank you|way|longer|more|change|replan)\b)"
 )
 
+_VI_ACCENTED_NEGATION_RE = re.compile(r"\b(?:đừng|tránh)\b")
+
 _VI_NEGATION_RE = re.compile(
-    r"\b(?:dung|khong|ko|chua|chang|khong muon|khong can|khong phai|thoi dung|"
-    r"dung co|ngung|tranh)\b"
+    r"\b(?:khong|ko|chua|chang|khong muon|khong can|khong phai|thoi dung|"
+    r"dung co|ngung)\b"
+    r"|\bdung\s+(?:doi|chuyen|dat|sua|cap nhat|chinh|tat|bat|mo|an|hien|dong|"
+    r"them|tao|chan|xoa|bo|go|huy|xep|sap xep|lap|len|co)\b"
+    r"|\btranh\s+(?:doi|chuyen|tat|bat|them|xoa|xep|sap xep|lich|ban|khung\s+gio|buoi|ngay|gio|thu\s*(?:[2-7]|hai|ba|tu|bon|nam|sau|bay)|chu\s+nhat|cn)\b"
     r"|(?:^|\s)k\s+(?:doi|chuyen|tat|bat|them|xoa|xep|ban|ranh|can|muon)\b"
 )
 
@@ -180,6 +186,7 @@ LANGUAGE_RE = re.compile(
     r"(?:ngon ngu|giao dien)(?:\s+(?:ung dung|app|he thong|hien thi|cua mina|pathly))?\s+(?:sang|qua|thanh|la)\b|"
     r"(?:chuyen|doi)\s+(?:ung dung|app|he thong|pathly|mina)\s+(?:sang|qua|thanh)\s+tieng\b|"
     r"(?:chuyen|doi)\s+(?:sang|qua)\s+tieng\s+(?:anh|viet|nhat|han|phap|trung|duc|tay ban nha)\b|"
+    r"dung\s+tieng\s+(?:anh|viet|nhat|han|phap|trung|duc|tay ban nha)\s+(?:cho\s+(?:giao dien|ung dung|app|he thong|pathly|mina)|lam\s+ngon ngu(?:\s+(?:giao dien|ung dung|app|he thong|pathly|mina))?)\b|"
     r"(?:change|switch|set|update)\s+(?:my\s+|the\s+|app\s+|ui\s+|interface\s+|mina(?:\s*s)?\s+)?(?:app\s+|ui\s+|interface\s+|display\s+)?(?:language|interface|ui)\b|"
     r"(?:switch|change)\s+(?:the\s+app\s+|pathly\s+|mina\s+|everything\s+)?to\s+(?:english|vietnamese|japanese|korean|french|chinese|spanish|german)\b|"
     r"(?:use|set)\s+(?:english|vietnamese)\s+(?:as\s+(?:my\s+|the\s+)?(?:app\s+|default\s+)?language|for\s+(?:the\s+app|pathly|mina|the\s+interface))\b"
@@ -197,10 +204,12 @@ PERSONALITY_RE = re.compile(
 
 _VI_SELF_PRONOUN = r"(?:minh|toi|em|anh|chi|to)"
 
+_VI_NON_BUSY_RE = re.compile(r"\b(?:bạn|bán|bàn|bản)\b", re.IGNORECASE)
+
 BUSY_RE = re.compile(
     r"\b(?:"
     rf"{_VI_SELF_PRONOUN}\s+ban\b|"
-    r"\bban\s+(?:vao|luc|tu|sang|trua|chieu|toi|dem|hom nay|ngay mai|ngay kia|thu|chu nhat|t[2-7]|cn|\d)|"
+    r"\bban\s+(?:vao|luc|tu|sang|trua|chieu|toi|dem|hom nay|ngay|thu|chu nhat|t[2-7]|cn|\d)|"
     r"(?:them|tao|dat|chan)\s+(?:lich|gio|khung gio|thoi gian)\s*ban|"
     r"chan\s+(?:lich|gio|khung gio)\b|"
     r"(?:i m|i am|im)\s+busy\b|"
@@ -299,12 +308,23 @@ def is_blocked_clause(raw_clause: str, folded_clause: str) -> bool:
     norm_en = raw_clause.casefold().replace("’", "'")
     if _EN_NEGATION_RE.search(norm_en):
         return True
+    if _VI_ACCENTED_NEGATION_RE.search(normalize("NFC", raw_clause).casefold()):
+        return True
     folded_for_vi_neg = _VI_POLITE_TAIL_RE.sub("", folded_clause).strip()
     if _VI_NEGATION_RE.search(folded_for_vi_neg):
         return True
     return bool(
         raw_clause.rstrip().endswith("?") and not _POLITE_QUESTION_CUE_RE.search(folded_clause)
     )
+
+
+def has_busy_cue(raw_clause: str, folded_clause: str) -> bool:
+    """Match ``BUSY_RE`` while ignoring accented non-busy words that fold to ``ban``."""
+    target = folded_clause
+    nfc = normalize("NFC", raw_clause)
+    if _VI_NON_BUSY_RE.search(nfc):
+        target = fold_text(_VI_NON_BUSY_RE.sub(" ", nfc))
+    return bool(BUSY_RE.search(target))
 
 
 def has_imperative_or_schedule_intent(
