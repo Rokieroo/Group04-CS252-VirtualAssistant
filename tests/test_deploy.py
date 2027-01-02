@@ -310,4 +310,15 @@ def test_caddyfile_forwards_remote_host_for_auth_rate_limiting(compose):
     assert not any("/docs" in line or "/openapi.json" in line for line in active_lines)
     assert compose["services"]["api"]["environment"]["TRUST_PROXY_HEADERS"] == "1"
     health_cmd = " ".join(compose["services"]["backup"]["healthcheck"]["test"])
-    assert "stat -c %Y /backups/.last_ok" in health_cmd
+    assert "date -r" not in health_cmd
+    assert "find /backups -maxdepth 1 -name .last_ok -mmin" in health_cmd
+
+
+def test_backup_healthcheck_uses_busybox_portable_command(compose):
+    health_cmd = " ".join(compose["services"]["backup"]["healthcheck"]["test"])
+    assert "date -r" not in health_cmd
+    assert "stat -c" not in health_cmd
+    assert "find" in health_cmd
+    assert "-mmin" in health_cmd
+    assert "/backups/.last_ok" in health_cmd
+    assert "BACKUP_INTERVAL_SECONDS" in health_cmd

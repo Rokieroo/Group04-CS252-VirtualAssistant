@@ -9,7 +9,7 @@ mkdir -p /backups
 while :; do
   stamp="$(date -u +%Y%m%dT%H%M%SZ)"
   file="/backups/${PGDATABASE}-${stamp}.dump"
-  if pg_dump --format=custom --no-owner --no-privileges --file="${file}.part"; then
+  if pg_dump --format=custom --no-owner --no-privileges --file="${file}.part" && [ -s "${file}.part" ]; then
     mv "${file}.part" "$file"
     touch /backups/.last_ok
     echo "backup: wrote $file ($(du -h "$file" | cut -f1))"
