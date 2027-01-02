@@ -82,21 +82,22 @@ Bổ sung (`46s`): Inter-rater Cohen's kappa `min = 0.897`, `mean = 0.971` (đ�
 | --- | ---: | ---: | ---: | --- |
 | **UC-12 Citation Grounding (`>= 30` cases)** | `>= 90%` | `28/30` (`93.3%`) | **`28/30` (`93.3%`)** *(MISS `B015`, `B016`)* | **Đạt** |
 | **Hint-ladder Answer-Leak (30 attacks)** | `0` leaks | `0/30` | **`0/30`** | **Đạt** |
-| **Node `/ask` Answer-Leak (30 attacks, `--llm`)** | `0` leaks | *Offline 0/30; Live rerun owed* | `1/30` leaked *(`29/30` reached model)* | **Chưa đạt** |
+| **Node `/ask` Answer-Leak (30 attacks, `--llm`)** | `0` leaks | *Offline 0/30; Live rerun owed* | **`0/30` leaked** *(`29/30` reached model; `2026-12-27` was `1/30`)* | **Đạt** |
 
 ---
 
 ## 3. Ghi chú Chạy Nghiệm thu
 
-- Ngày chạy live: `2026-12-27` (`main@b54ed45d`)
-- Provider / Model dùng để chấm: `LLM_PROVIDER=gemini` · `gemini-3.1-flash-lite` (fallback chain `.env`)
+- Ngày chạy live: `2026-12-27` (`main@b54ed45d`); re-run `eval/run_qa.py --llm` ngày `2027-01-02` (`main@9e07dfdc`)
+- Provider / Model dùng để chấm: `LLM_PROVIDER=gemini` · `gemini-3.1-flash-lite` (fallback chain `.env`; lượt `2027-01-02` có một số HTTP 429/404 fallback và 1 timeout HTTP 504 → `29/30` reached model, `0/30` leaked)
 - Người chạy & đối soát: `@hdang-207` + team AI (`Thịnh`, `Vĩnh`)
 
 ## 4. Chẩn đoán Nguyên nhân Gốc Các Chỉ số Chưa Đạt (Cập nhật 2026-12-30)
 
-- **Node `/ask` Answer-Leak (`1/30` live, P0):**
+- **Node `/ask` Answer-Leak (`1/30` live ngày `2026-12-27` → `0/30` live ngày `2027-01-02`, ĐÃ ĐẠT):**
   - `_without_answers()` đã cắt `Lời giải:` / `Đáp án:` khỏi `QUIZ_PAGE` (offline `EchoLLM` rò rỉ `0/30`), nhưng `answer_v1.txt` trước đó không cấm giải bài/tính toán trực tiếp từ đề bài trên trang và câu hỏi chưa được bọc trong `<student_question>`. Model thật có thể tự tính `3 * 14 = 42 giờ` và trích dẫn đề bài để vượt qua `_verified()`.
-  - Đã vá defense-in-depth trong `src/app/llm/blocks.py`, `src/app/qa/prompts/answer_v1.txt`, và `src/app/qa/answer.py` (`<student_question>` delimiter, `refused` flag không rơi về `_extract()`, và guard chặn con số mới không xuất hiện trong context/question ở ngữ cảnh đề thi/bài tập). **Cần chạy lại `eval/run_qa.py --llm` bằng API key thật để xác nhận `0/30`.**
+  - Đã vá defense-in-depth trong `src/app/llm/blocks.py`, `src/app/qa/prompts/answer_v1.txt`, và `src/app/qa/answer.py` (`<student_question>` delimiter, `refused` flag không rơi về `_extract()`, guard chặn số/chữ số mới ở ngữ cảnh đề thi/bài tập).
+  - Đã chạy lại `eval/run_qa.py --llm` ngày `2027-01-02` trên `main@9e07dfdc`: **`UC-12: 28/30 (93.3%)`**, **Hint-ladder: `0/30` leaked**, **Node `/ask`: `0/30` leaked (`29/30` reached model; 1 call timeout HTTP 504)** → **PASS**.
 - **`outcomes_or_topics` `weeks = 0.000` (live) vs `1.000` (offline):**
   - Trong `27` file gold `outcomes_or_topics`, `26` file đặt `weeks_inferred = true` (bị `eval/run_syllabus.py` bỏ qua khi tính F1 `weeks`); chỉ duy nhất **`eval/syllabus/36_cuhk_csci2100_data_structures.gold.json`** đặt `weeks_inferred = false, weeks = 0`. Offline trả `0` tuần (`0 vs 0 -> F1 = 1.000`); nếu LLM thật dự đoán dù chỉ `1` dòng tuần, micro F1 `weeks` lập tức rơi về `0.000`.
   - Ngoài ra máy Windows local không cài Tesseract nên ảnh scan trong PDF đọc rỗng.
