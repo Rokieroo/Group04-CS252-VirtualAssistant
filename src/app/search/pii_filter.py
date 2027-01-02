@@ -108,7 +108,10 @@ _SECRET_TOKEN = re.compile(
 )
 _SECRET_LABEL = re.compile(
     r"(?P<label>(?i:\b(?:password|passwd|pass|mật\s*khẩu|token|secret|api[\s_-]*key)\b)"
-    r"\s*[:=：]\s*)(?P<value>[^\r\n,;|]+?)(?=\s*(?:[\r\n,;|]|$))"
+    # The value runs to the end of the line, or to a separator that starts another
+    # "label: ..." pair, so a secret holding "," or ";" is never cut short.
+    r"\s*[:=：]\s*)(?P<value>[^\r\n]+?)"
+    r"(?=\s*(?:[,;|]\s*[^\W\d][\w .-]{0,30}?\s*[:=：]|[\r\n]|$))"
 )
 # US social security numbers and North American phone numbers: full 10-digit
 # forms, plus the 555-xxxx numbers used in examples. Vietnamese ones are ``_PHONE``.
