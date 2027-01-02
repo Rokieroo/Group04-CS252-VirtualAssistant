@@ -61,7 +61,7 @@ from .models import (
     Syllabus,
     User,
 )
-from .provider_quota import remaining_calls
+from .provider_quota import release_reservations, reserve_calls
 
 log = logging.getLogger(__name__)
 
@@ -105,6 +105,7 @@ def external_search_configured() -> bool:
 SEARCHES_PER_HOUR = 20  # per learner: searches cost provider quota and judge calls
 REFRESH = "refresh_searches"
 REFRESH_BATCH = 50  # searches queued a night: bounds the quota one refresh can spend
+REFRESH_SCAN_LIMIT = REFRESH_BATCH * 10  # cap studied nodes scanned per nightly pass
 STUDIED = timedelta(days=7)  # a node recommended this week is still being studied
 REFRESH_AHEAD = timedelta(days=1)  # renew results that would expire before the next night
 
@@ -367,21 +368,6 @@ def lock_search_quota(db: Session, user_id: str) -> None:
         )
 
 
-def request_search(db: Session, node_id: str, user_id: str, now: datetime) -> Job | None:
-    """Queue the node's external search at most once a day, within the hourly budget."""
-    lock_search_quota(db, user_id)
-    if recent_searches(db, user_id, now) >= SEARCHES_PER_HOUR:
-        return None
-    return enqueue(
-        db,
-        "search_resources",
-        {"node_id": node_id},
-        now=now,
-        user_id=user_id,
-        dedupe_key=f"search_resources:{node_id}:{now.date().isoformat()}",
-    )
-
-
 def request_searches(
     db: Session, node_ids: Sequence[str], user_id: str, now: datetime
 ) -> list[Job]:
@@ -472,17 +458,30 @@ def search_resources(db: Session, payload: dict, now: datetime) -> dict:
     if cached is not None:
         curation, stats = Curation.from_dict(cached), None
     else:
-        quota = remaining_calls(db, user_id, now)
+        quota, reserved_ids = reserve_calls(db, user_id, now)
         service = make_search(db, quota)
-        holds_pg_quota_lock = bool(quota) and db.get_bind().dialect.name == "postgresql"
-        if not holds_pg_quota_lock:
+        # Commit quota reservations (releasing PostgreSQL advisory locks) or close the read
+        # transaction BEFORE running slow external HTTP/LLM calls (#704).
+        if reserved_ids:
+            db.commit()
+        else:
             db.rollback()
-        curation, stats = _search(target, learner, SimpleNamespace(title=course_title), service)
+        try:
+            curation, stats = _search(target, learner, SimpleNamespace(title=course_title), service)
+        except Exception:
+            if reserved_ids:
+                db.rollback()
+                release_reservations(db, reserved_ids)
+                db.commit()
+            raise
+        if reserved_ids:
+            release_reservations(db, reserved_ids)
         # Results a quota cut short would stand in for a full search for 7 days.
         if not getattr(service, "last_skipped", None):
             store_search(db, signature, asdict(curation), now)
 
-    if db.get(RoadmapNode, node_id, populate_existing=True) is None:
+    node = db.get(RoadmapNode, node_id, populate_existing=True)
+    if node is None:
         return {"status": "node_deleted"}
     _link(db, node_id, curation)
     search = _log(db, node, user_id, curation, stats, now)
@@ -519,15 +518,51 @@ def refresh_searches(db: Session, payload: dict, now: datetime) -> dict:
         .where(Recommendation.created_at >= now - STUDIED)
         .group_by(RoadmapNode.id)
         .order_by(func.max(Recommendation.created_at).desc())
+        .limit(REFRESH_SCAN_LIMIT)
     ).all()
-    outcomes: dict[str, tuple[str, ...]] = {}
-    queued = 0
+    if not studied:
+        return {"queued": 0}
+
+    roadmap_ids = {node.roadmap_id for node in studied}
+    roadmaps = {
+        r.id: r
+        for r in db.scalars(select(Roadmap).where(Roadmap.id.in_(roadmap_ids)))
+    }
+    course_ids = {r.course_id for r in roadmaps.values() if r.course_id}
+    courses = (
+        {c.id: c for c in db.scalars(select(Course).where(Course.id.in_(course_ids)))}
+        if course_ids
+        else {}
+    )
+    outcomes: dict[str, tuple[str, ...]] = {
+        cid: _outcomes(db, cid) for cid in courses
+    }
+    node_signatures: list[tuple[RoadmapNode, str]] = []
     for node in studied:
-        course = db.get(Course, db.get(Roadmap, node.roadmap_id).course_id)
-        if course.id not in outcomes:
-            outcomes[course.id] = _outcomes(db, course.id)
+        roadmap = roadmaps.get(node.roadmap_id)
+        course = courses.get(roadmap.course_id) if roadmap is not None else None
+        if course is None:
+            continue
         signature = search_signature(db, node, course, outcomes=outcomes[course.id])
-        entry = db.get(SearchCacheEntry, signature)
+        node_signatures.append((node, signature))
+
+    unique_sigs = {sig for _, sig in node_signatures}
+    cache_by_sig = (
+        {
+            entry.signature: entry
+            for entry in db.scalars(
+                select(SearchCacheEntry).where(
+                    SearchCacheEntry.signature.in_(unique_sigs)
+                )
+            )
+        }
+        if unique_sigs
+        else {}
+    )
+
+    queued = 0
+    for node, signature in node_signatures:
+        entry = cache_by_sig.get(signature)
         if entry is None or entry.expires_at > now + REFRESH_AHEAD:
             continue  # never searched (the catalog sufficed), or still fresh tomorrow
         job = enqueue(

@@ -706,17 +706,6 @@ def get_or_generate_node_recommendations_with_status(
     return recommendations, status
 
 
-def _ref(db: Session, item, now: datetime) -> str:
-    """``kind:key`` of a recommended source; an external page is remembered for display."""
-    if item.kind == "user_material":
-        return f"material:{item.source_id}"
-    if item.kind == "catalog":
-        return f"catalog:{item.source_id}"
-    key = hashlib.sha256(item.source_id.encode("utf-8")).hexdigest()
-    _remember_external(db, key, EXTERNAL, {"title": item.title, "url": item.url}, now)
-    return f"external:{key}"
-
-
 def _feedback_by_node(
     db: Session, user_id: str, node_ids: set[str]
 ) -> dict[str, tuple[Feedback, datetime | None]]:

@@ -12,7 +12,6 @@ from .companion_context import (
     CHECKPOINT_REQUIRED_ANSWERS,
     _course_insight_facts,
     _live_context_snapshot,
-    _stage_progress_rows,
     _today_agenda,
     course_insights,
 )
@@ -63,7 +62,6 @@ __all__ = [
     "_proposal_reply_language",
     "_resolve_proposal_course",
     "_roadmap_rules",
-    "_stage_progress_rows",
     "_to_study",
     "_today_agenda",
     "add_reminders",

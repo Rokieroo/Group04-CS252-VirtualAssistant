@@ -282,3 +282,32 @@ def test_caddyfile_and_entrypoint_support_empty_acme_email():
     web_dockerfile = (ROOT / "deploy/web.Dockerfile").read_text(encoding="utf-8")
     assert "caddy-entrypoint.sh" in web_dockerfile
     assert "ENTRYPOINT" in web_dockerfile
+
+
+def test_backup_script_and_compose_healthcheck(compose):
+    backup_bytes = (ROOT / "deploy/backup.sh").read_bytes()
+    assert b"\r\n" not in backup_bytes
+    script = backup_bytes.decode("utf-8")
+    assert "touch /backups/.last_ok" in script
+    assert "BACKUP_RETRY_SECONDS:-300" in script
+
+    healthcheck = compose["services"]["backup"]["healthcheck"]
+    cmd = " ".join(healthcheck["test"])
+    assert "/backups/.last_ok" in cmd
+    assert "BACKUP_INTERVAL_SECONDS" in cmd
+
+
+def test_caddyfile_forwards_remote_host_for_auth_rate_limiting(compose):
+    caddyfile = (ROOT / "deploy/Caddyfile").read_text(encoding="utf-8")
+    assert "/api/v1/auth/login" in caddyfile
+    assert "/api/v1/auth/register" in caddyfile
+    assert "header_up X-Forwarded-For {remote_host}" in caddyfile
+    active_lines = [
+        line.strip()
+        for line in caddyfile.splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    ]
+    assert not any("/docs" in line or "/openapi.json" in line for line in active_lines)
+    assert compose["services"]["api"]["environment"]["TRUST_PROXY_HEADERS"] == "1"
+    health_cmd = " ".join(compose["services"]["backup"]["healthcheck"]["test"])
+    assert "stat -c %Y /backups/.last_ok" in health_cmd

@@ -13,8 +13,17 @@
 		-Server
 	}
 
-	# API and its docs go to FastAPI; upload size is capped by the API itself.
-	@api path /api/* /docs /openapi.json
+	# Auth endpoints: always overwrite X-Forwarded-For with the true remote IP so
+	# FastAPI's per-IP rate limiter and Argon2id concurrency cap cannot be spoofed (#704).
+	@auth path /api/v1/auth/login /api/v1/auth/register
+	handle @auth {
+		reverse_proxy api:8000 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
+	# API goes to FastAPI (docs/openapi stay internal in prod); upload size is capped by the API itself.
+	@api path /api/*
 	handle @api {
 		reverse_proxy api:8000
 	}

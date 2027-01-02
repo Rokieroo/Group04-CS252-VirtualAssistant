@@ -636,11 +636,14 @@ def propose_and_save_course_prereqs(
             .order_by(Course.created_at, Course.id)
         )
     )
+    owner_id = user.id
     course_ids = [c.id for c in courses]
     existing_edges = _existing_course_edges(db, course_ids)
     course_dicts = [
         {"id": c.id, "code": c.code or "", "title": c.title} for c in courses
     ]
+    # Release the read transaction before live LLM prerequisite inference (#704).
+    db.rollback()
     proposed, provider, fallback_reason = propose_course_prerequisites(
         course_dicts,
         existing_edges=existing_edges,
@@ -648,7 +651,7 @@ def propose_and_save_course_prereqs(
     )
     created_count = len(proposed)
     if persist and proposed:
-        created_count = _save_course_edges(db, user.id, proposed)
+        created_count = _save_course_edges(db, owner_id, proposed)
         db.commit()
     return {
         "created_count": created_count,
@@ -1077,14 +1080,21 @@ def import_program_curriculum(
         and imported_ids
         and len(all_user_courses) >= 2
     ):
+        owner_id = user.id
         current_pairs = _existing_course_edges(db, all_ids)
+        course_dicts = [
+            {"id": c.id, "code": c.code or "", "title": c.title}
+            for c in all_user_courses
+        ]
+        # Commit imported courses & release row locks before live LLM call (#704).
+        db.commit()
         inferred, _, _ = propose_course_prerequisites(
-            [{"id": c.id, "code": c.code or "", "title": c.title} for c in all_user_courses],
+            course_dicts,
             existing_edges=current_pairs,
             scoped_course_ids=imported_ids,
             llm=llm,
         )
-        _save_course_edges(db, user.id, inferred)
+        _save_course_edges(db, owner_id, inferred)
     db.commit()
     return build_program_map(db, user, now)
 

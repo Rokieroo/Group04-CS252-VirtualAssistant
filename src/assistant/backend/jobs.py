@@ -91,15 +91,23 @@ def run_once(sessions: sessionmaker, now: datetime) -> str | None:
         return None
     with sessions() as db:
         job = db.get(Job, job_id)
+        if job is None:
+            return None
+        job_kind = job.kind
+        payload = json.loads(job.payload)
+        # Release the read transaction before running handlers that may do minutes of HTTP/LLM I/O (#704).
+        db.rollback()
         try:
-            result = HANDLERS[job.kind](db, json.loads(job.payload), now)
-            job.status, job.locked_at, job.updated_at = "done", None, now
-            job.result = None if result is None else json.dumps(result)
-            job.error = None
+            result = HANDLERS[job_kind](db, payload, now)
+            job = db.get(Job, job_id)
+            if job is not None:
+                job.status, job.locked_at, job.updated_at = "done", None, now
+                job.result = None if result is None else json.dumps(result)
+                job.error = None
             db.commit()
         except Exception as exc:
             db.rollback()
-            log.exception("job %s (%s) failed", job_id, job.kind)
+            log.exception("job %s (%s) failed", job_id, job_kind)
             _retry_or_fail(db, job_id, type(exc).__name__, now)
             db.commit()
     return job_id
@@ -147,6 +155,8 @@ def _expire_leases(db: Session, now: datetime) -> None:
 
 def _retry_or_fail(db: Session, job_id: str, error: str, now: datetime) -> None:
     job = db.get(Job, job_id)
+    if job is None:
+        return
     job.locked_at, job.updated_at, job.error = None, now, error
     if job.attempts >= MAX_ATTEMPTS:
         job.status = "failed"

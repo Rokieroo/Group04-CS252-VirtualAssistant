@@ -637,16 +637,21 @@ def ask(node_id: str, body: AskIn, db: DB, user: CurrentUser, request: Request):
         )
     # shortcut: BM25 is rebuilt from every page of the course per question; index
     # the pages once per upload if courses grow past a few thousand pages.
-    pages = db.scalars(select(Source).where(Source.course_id == course.id)).all()
+    page_snapshots = [
+        {"id": p.id, "page": p.page, "file_name": p.file_name, "text": p.text}
+        for p in db.scalars(select(Source).where(Source.course_id == course.id)).all()
+    ]
+    user_id = user.id
+    # Release the read transaction before live LLM call (#704).
+    db.rollback()
     with track_llm_usage(db, "ask", now):
-        answer = answer_question(body.question, pages)
-    reading = (
-        []
-        if answer.found
-        else node_sources(db, [node], roadmap, course, request.app.state.now())[node.id][
-            "sources"
-        ]
-    )
+        answer = answer_question(body.question, page_snapshots)
+    reading = []
+    if not answer.found:
+        node, roadmap, course = _node(db, node_id, user_id)
+        reading = node_sources(db, [node], roadmap, course, request.app.state.now())[
+            node.id
+        ]["sources"]
     return {
         "answer": answer.text,
         "found": answer.found,

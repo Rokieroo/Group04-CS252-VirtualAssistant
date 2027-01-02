@@ -209,13 +209,55 @@ def get_course_insights(course_id: str, request: Request, db: DB, user: CurrentU
 
 
 @router.get("/courses/{course_id}/sources", response_model=list[SourceOut])
-def list_sources(course_id: str, db: DB, user: CurrentUser):
+def list_sources(
+    course_id: str,
+    db: DB,
+    user: CurrentUser,
+    limit: int | None = Query(default=None, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
+    file_name: str | None = None,
+    include_text: bool = True,
+):
     owned_course(db, course_id, user.id)
-    return db.scalars(
-        select(Source)
-        .where(Source.course_id == course_id)
+    filters = [Source.course_id == course_id]
+    if file_name is not None:
+        filters.append(Source.file_name == file_name)
+    if include_text:
+        stmt = select(Source).where(*filters).order_by(Source.file_name, Source.page)
+        if offset > 0:
+            stmt = stmt.offset(offset)
+        if limit is not None:
+            stmt = stmt.limit(limit)
+        return db.scalars(stmt).all()
+    stmt = (
+        select(
+            Source.id,
+            Source.file_name,
+            Source.page,
+            Source.kind,
+            Source.material_kind,
+            Source.created_at,
+        )
+        .where(*filters)
         .order_by(Source.file_name, Source.page)
-    ).all()
+    )
+    if offset > 0:
+        stmt = stmt.offset(offset)
+    if limit is not None:
+        stmt = stmt.limit(limit)
+    rows = db.execute(stmt).all()
+    return [
+        SourceOut(
+            id=r.id,
+            file_name=r.file_name,
+            page=r.page,
+            text="",
+            kind=r.kind,
+            material_kind=r.material_kind,
+            created_at=r.created_at,
+        )
+        for r in rows
+    ]
 
 
 def _sanitize_file_name(raw: str | None) -> str:
@@ -423,7 +465,10 @@ def propose_concepts(
     previous = [decode_concept(row) for row in db.execute(text(
                     "SELECT slug, title, summary, source_pages, source_refs FROM concepts "
                     "WHERE course_id = :course_id"), {"course_id": course_id}).mappings()]
+    # Release the read transaction before live LLM concept extraction (#704).
+    db.rollback()
     with track_llm_usage(db, "concepts_propose", now):
+        extracted_by_deck: list[tuple[str, list[dict]]] = []
         for name, (pages, notes) in decks.items():
             # Each deck revises only what it cites; other decks' concepts stay known by name.
             deck_previous = [{**c, "source_pages": pages_in(c, name)} for c in previous]
@@ -434,6 +479,8 @@ def propose_concepts(
             # reported rather than shown as an empty deck.
             if not concepts and failed:
                 raise HTTPException(503, "concepts_unavailable")
+            extracted_by_deck.append((name, concepts))
+        for name, concepts in extracted_by_deck:
             save_concepts(db, course_id, concepts, name)
         try:
             db.commit()

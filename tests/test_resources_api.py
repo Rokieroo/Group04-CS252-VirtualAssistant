@@ -273,18 +273,35 @@ def test_search_resources_ownership_check(client, headers, headers_a, sessions):
 
 def test_search_resources_rate_limit(client, headers, sessions):
     user_id = client.get("/api/v1/me", headers=headers).json()["id"]
-    _, _, node_id, _ = setup_course_and_roadmap(sessions, user_id)
+    _, roadmap_id, node_id, _ = setup_course_and_roadmap(sessions, user_id)
 
-    # Enqueue up to the 20 requests/hour limit
-    for _ in range(20):
+    # Create 21 distinct nodes so each search enqueues a new job (same-node retries dedupe).
+    node_ids = [node_id]
+    with sessions() as db:
+        for i in range(20):
+            node = RoadmapNode(
+                roadmap_id=roadmap_id,
+                type="topic",
+                title=f"Extra Topic {i}",
+                week=3 + i,
+                duration_minutes=60,
+                due_at=NOW + timedelta(days=21 + i),
+            )
+            db.add(node)
+            db.flush()
+            node_ids.append(node.id)
+        db.commit()
+
+    # Enqueue up to the 20 requests/hour limit across distinct nodes
+    for nid in node_ids[:20]:
         res = client.post(
-            f"/api/v1/roadmap-nodes/{node_id}/resources:search", headers=headers
+            f"/api/v1/roadmap-nodes/{nid}/resources:search", headers=headers
         )
         assert res.status_code == 202
 
-    # 21st request should be rate-limited (HTTP 429)
+    # 21st distinct node should be rate-limited (HTTP 429)
     res_21 = client.post(
-        f"/api/v1/roadmap-nodes/{node_id}/resources:search", headers=headers
+        f"/api/v1/roadmap-nodes/{node_ids[20]}/resources:search", headers=headers
     )
     assert res_21.status_code == 429
     assert "Retry-After" in res_21.headers

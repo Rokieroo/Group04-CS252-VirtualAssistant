@@ -1,6 +1,6 @@
 """Personal goals and personal/team tasks (UC-01)."""
 
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated
 from zoneinfo import ZoneInfo
 
@@ -97,8 +97,9 @@ def list_tasks(
         team_member(db, team_id, user.id)
         query = query.where(Task.team_id == team_id)
     if on_date is not None:
-        start = datetime.combine(on_date, time.min, ZoneInfo(user.timezone))
-        end = start + timedelta(days=1)
+        zone = ZoneInfo(user.timezone)
+        start = datetime.combine(on_date, time.min, zone).astimezone(UTC)
+        end = datetime.combine(on_date + timedelta(days=1), time.min, zone).astimezone(UTC)
         scheduled_ids = select(ScheduleEntry.task_id).where(
             ScheduleEntry.starts_at < end, ScheduleEntry.ends_at > start
         )

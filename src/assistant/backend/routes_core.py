@@ -10,7 +10,7 @@ import json
 import logging
 import threading
 from collections import defaultdict
-from datetime import timedelta
+from datetime import UTC, datetime, time, timedelta
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -62,6 +62,7 @@ from .models import (
     RoadmapNode,
     ScheduleEntry,
     Task,
+    User,
 )
 from .personalize_repository import (
     accept_course_roadmap,
@@ -311,21 +312,18 @@ def generate_roadmap(
         existing = _keyed_roadmap(db, user.id, key)
         if existing is not None:
             return _replay_generated(db, existing, course_id, response)
-        # Before the advisory lock: the limiter commits, which would release it (#625).
+        # Before generating: the limiter commits, so run it before any advisory lock (#625).
+        # The PostgreSQL advisory lock is acquired inside _build_roadmap only for the short
+        # DB write transaction after live LLM calls finish (#704).
         _limit_roadmap_generation(db, user, llm, request)
-        if db.get_bind().dialect.name == "postgresql":
-            db.execute(
-                select(
-                    func.pg_advisory_xact_lock(
-                        func.hashtextextended(f"roadmap_generate:{user.id}:{key}", 0)
-                    )
-                )
-            )
         existing = _keyed_roadmap(db, user.id, key)
         if existing is not None:
             return _replay_generated(db, existing, course_id, response)
         try:
-            return _generate_roadmap(course, request, db, user, llm, data, key)
+            payload, _ = _generate_roadmap(
+                course, request, db, user, llm, data, key, response=response
+            )
+            return payload
         except IntegrityError:
             db.rollback()
             existing = _keyed_roadmap(db, user.id, key)
@@ -380,10 +378,14 @@ def _generate_roadmap(
     llm,
     data: RoadmapGenerateIn | None,
     idempotency_key: str | None,
-) -> dict:
+    *,
+    response: Response | None = None,
+):
     with track_llm_usage(db, "roadmap_generate", request.app.state.now()):
-        payload = _build_roadmap(course, request, db, user, llm, data, idempotency_key)
-    return payload
+        result = _build_roadmap(
+            course, request, db, user, llm, data, idempotency_key, response=response
+        )
+    return result if response is not None else result[0]
 
 
 def _build_roadmap(
@@ -394,14 +396,25 @@ def _build_roadmap(
     llm,
     data: RoadmapGenerateIn | None,
     idempotency_key: str | None,
-) -> dict:
+    *,
+    response: Response | None = None,
+) -> tuple[dict, bool]:
     course_id = course.id
+    user_id = user.id
+    course_title = course.title
+    effective_level = (
+        "k12"
+        if user.account_level == "k12" or course.level == "k12"
+        else user.account_level
+    )
     data = data or RoadmapGenerateIn()
     syllabus = (
         _course_syllabus(db, course_id, data.syllabus_id)
         if data.syllabus_id
         else latest_syllabus(db, course_id)
     )
+    has_syllabus = syllabus is not None
+    syllabus_raw_text = syllabus.raw_text if syllabus is not None else None
     if data.nodes:
         specs = [node_spec(node.model_dump()) for node in data.nodes]
         if any(s.kind != "milestone" and s.week is not None for s in specs):
@@ -431,7 +444,7 @@ def _build_roadmap(
         specs = []
 
     now = request.app.state.now()
-    topic_pages = extract_topic_pages(syllabus.raw_text) if syllabus is not None else {}
+    topic_pages = extract_topic_pages(syllabus_raw_text) if syllabus_raw_text is not None else {}
     assessment_pages = (
         {
             row.name.casefold(): row.source_page
@@ -444,7 +457,7 @@ def _build_roadmap(
     )
     latest_created = db.scalar(
         select(Roadmap.created_at)
-        .where(Roadmap.course_id == course_id, Roadmap.user_id == user.id)
+        .where(Roadmap.course_id == course_id, Roadmap.user_id == user_id)
         .order_by(Roadmap.created_at.desc())
         .limit(1)
     )
@@ -457,15 +470,6 @@ def _build_roadmap(
         )
         if comparable_latest >= now:
             created_at = comparable_latest + timedelta(microseconds=1)
-    roadmap = Roadmap(
-        course_id=course_id,
-        user_id=user.id,
-        title=data.title or f"{course.title} roadmap",
-        created_at=created_at,
-        idempotency_key=idempotency_key,
-    )
-    db.add(roadmap)
-    db.flush()
     explicit_duration_indices = {
         idx for idx, spec in enumerate(specs) if spec.duration_minutes is not None
     }
@@ -480,6 +484,10 @@ def _build_roadmap(
         if syllabus is not None
         else []
     )
+    outcome_dicts = [
+        {"code": o.code, "text": o.description, "source_page": o.source_page or 1}
+        for o in outcomes
+    ]
     has_duration_signal = bool(user.weekly_hours or (course_info and course_info.credits))
     # Allocate real weekly durations for all syllabus-derived roadmaps and whenever
     # learner weekly_hours or course credits exist; preserve caller-supplied bare
@@ -490,80 +498,28 @@ def _build_roadmap(
         )
     else:
         allocated_specs = linked_specs
-    nodes = [
-        RoadmapNode(
-            id=spec.id,
-            roadmap_id=roadmap.id,
-            type=spec.kind,
-            title=spec.title,
-            week=spec.week,
-            duration_minutes=spec.duration_minutes,
-            due_at=spec.due_at,
-            covers=None if spec.covers is None else json.dumps(spec.covers),
-            origin=spec.origin,
-            source_page=(
-                assessment_pages.get(spec.title.casefold())
-                if spec.kind == "milestone"
-                else topic_pages.get((spec.week, spec.title.casefold()))
-            ),
-        )
-        for spec in allocated_specs
-    ]
-    topic_nodes = [n for n in nodes if n.type == "topic"]
-    db.add_all(nodes)
-    db.flush()
-    persist_generated_edges(db, roadmap, nodes)
 
-    # Wire concept extraction (source_page enrichment only, keeping 100% original titles)
-    # and app.roadmap.builder strict prerequisite edge extraction (#329).
+    # Build topic candidates and run live LLM prerequisite inference BEFORE acquiring
+    # any write transaction or PostgreSQL advisory lock (#704).
     provider = "offline"
     fallback_reason: str | None = "not_configured"
-    # A confirmed syllabus stores its parsed JSON, not the original pages; its topic
-    # citations already came from that JSON, so only plain text is searched here.
-    if (
-        syllabus is not None
-        and syllabus.raw_text
-        and not syllabus.raw_text.lstrip().startswith("{")
-        and topic_nodes
-    ):
-        extracted = extract_course_concepts(
-            {
-                "weeks": [
-                    {"week": n.week, "topics": [n.title], "source_page": n.source_page or 1}
-                    for n in topic_nodes
-                ],
-                "outcomes": [
-                    {"code": o.code, "text": o.description, "source_page": o.source_page or 1}
-                    for o in outcomes
-                ],
-            },
-            syllabus.raw_text.split("\f") if "\f" in syllabus.raw_text else [syllabus.raw_text],
-            llm=None,
-        )
-        page_by_title = {
-            str(c.get("title") or "").casefold(): c.get("source_page")
-            for c in extracted
-            if c.get("source_page")
-        }
-        for node in topic_nodes:
-            if node.source_page is None and node.title.casefold() in page_by_title:
-                node.source_page = page_by_title[node.title.casefold()]
-
-    if topic_nodes:
+    topic_specs = [spec for spec in allocated_specs if spec.kind == "topic"]
+    slug_to_id: dict[str, str] = {}
+    proposed_edges: list[Edge] = []
+    if topic_specs:
         used_slugs: set[str] = set()
-        slug_to_id: dict[str, str] = {}
         topic_candidates: list[dict] = []
-        for idx, node in enumerate(topic_nodes):
-            base = slugify(node.title) or f"topic-{idx + 1}"
+        for idx, spec in enumerate(topic_specs):
+            base = slugify(spec.title) or f"topic-{idx + 1}"
             slug = base
             suffix = 2
             while slug in used_slugs:
                 slug = f"{base}-{suffix}"
                 suffix += 1
             used_slugs.add(slug)
-            slug_to_id[slug] = node.id
+            slug_to_id[slug] = spec.id
             topic_candidates.append(
-                {"slug": slug, "title": node.title, "week": node.week}
+                {"slug": slug, "title": spec.title, "week": spec.week}
             )
 
         if len(topic_candidates) < 2:
@@ -575,11 +531,6 @@ def _build_roadmap(
             # Always project deterministic canonical prerequisite rules offline for
             # syllabus-derived roadmaps (#438), while preserving exact caller-supplied
             # node fixtures when `data.nodes` is provided explicitly.
-            effective_level = (
-                "k12"
-                if user.account_level == "k12" or course.level == "k12"
-                else user.account_level
-            )
             canonical_edges = (
                 infer_prerequisites(
                     topic_candidates,
@@ -587,11 +538,13 @@ def _build_roadmap(
                     reconcile_graph=False,
                     account_level=effective_level,
                 )
-                if not data.nodes and syllabus is not None
+                if not data.nodes and has_syllabus
                 else []
             )
             llm_edges: list[Edge] = []
             if can_invoke_llm(llm):
+                # Release the read transaction before live LLM call (#704).
+                db.rollback()
                 live = is_live_client(llm)
                 try:
                     # Defer bidirectional tie-breaking and transitive reduction until we
@@ -620,108 +573,201 @@ def _build_roadmap(
                 if prev is None or edge.confidence > prev.confidence:
                     combined_map[pair] = edge
             proposed_edges = list(combined_map.values())
-
-            if proposed_edges:
-                db.flush()
-                adjacency: dict[str, list[str]] = {n.id: [] for n in nodes}
-                existing_strict: set[tuple[str, str]] = set()
-                for parent_id, child_id, kind in db.execute(
-                    select(
-                        RoadmapEdge.parent_id,
-                        RoadmapEdge.child_id,
-                        RoadmapEdge.kind,
-                    ).where(RoadmapEdge.roadmap_id == roadmap.id)
-                ):
-                    if parent_id in adjacency:
-                        adjacency[parent_id].append(child_id)
-                    if kind == "strict":
-                        existing_strict.add((parent_id, child_id))
-                # The repository's cycle check also follows milestone coverage links.
-                for milestone_id, covered_ids in prerequisites(nodes).items():
-                    for covered_id in covered_ids:
-                        adjacency.setdefault(covered_id, []).append(milestone_id)
-                week_by_slug = {c["slug"]: c["week"] for c in topic_candidates}
-                order_by_slug = {c["slug"]: idx for idx, c in enumerate(topic_candidates)}
-                accepted: list[Edge] = []
-                accepted_pairs: set[tuple[str, str]] = set()
-                # Most confident (then earlier-week/earlier-listed) first, so of two
-                # conflicting proposals the stronger feasible one becomes the gate.
-                for e in sorted(
-                    proposed_edges,
-                    key=lambda edge: (
-                        -edge.confidence,
-                        week_sort_key(week_by_slug.get(edge.parent)),
-                        order_by_slug.get(edge.parent, 0),
-                        edge.parent,
-                        edge.child,
-                    ),
-                ):
-                    parent_id, child_id = slug_to_id.get(e.parent), slug_to_id.get(e.child)
-                    if (
-                        parent_id is None
-                        or child_id is None
-                        or (parent_id, child_id) in accepted_pairs
-                        or would_create_cycle_adjacency(adjacency, parent_id, child_id)
-                    ):
-                        continue
-                    if child_id not in adjacency[parent_id]:  # a week-order pair is upgraded
-                        adjacency[parent_id].append(child_id)
-                    accepted_pairs.add((parent_id, child_id))
-                    accepted.append(
-                        Edge(
-                            parent=parent_id,
-                            child=child_id,
-                            kind="strict",
-                            confidence=e.confidence,
-                            reason=e.reason,
-                        )
-                    )
-
-                # Prune redundant newly proposed strict shortcuts against the full
-                # reconciled strict DAG (existing + accepted), while keeping any direct
-                # edge whose indirect path failed cycle validation above.
-                strict_adj: dict[str, set[str]] = {}
-                for p_id, c_id in existing_strict:
-                    strict_adj.setdefault(p_id, set()).add(c_id)
-                for edge in accepted:
-                    strict_adj.setdefault(edge.parent, set()).add(edge.child)
-
-                def _indirect_strict_path(start: str, target: str) -> bool:
-                    stack = [nxt for nxt in strict_adj.get(start, ()) if nxt != target]
-                    seen = set(stack)
-                    while stack:
-                        curr = stack.pop()
-                        if curr == target:
-                            return True
-                        for nxt in strict_adj.get(curr, ()):
-                            if nxt not in seen:
-                                seen.add(nxt)
-                                stack.append(nxt)
-                    return False
-
-                kept = [
-                    edge
-                    for edge in accepted
-                    if (edge.parent, edge.child) in existing_strict
-                    or not _indirect_strict_path(edge.parent, edge.child)
-                ]
-                if kept:
-                    persist_built_edges(db, roadmap.id, kept, created_by=user.id)
     elif can_invoke_llm(llm):
         fallback_reason = "too_few_topics"  # no topics to link, so no call was made
     elif live_llm_configured():
         warn_live_fallback("roadmap_generate", "not_configured")
 
-    refresh_node_sources(db, nodes, roadmap, course, now)
+    if idempotency_key is not None and db.get_bind().dialect.name == "postgresql":
+        db.execute(
+            select(
+                func.pg_advisory_xact_lock(
+                    func.hashtextextended(
+                        f"roadmap_generate:{user_id}:{idempotency_key}", 0
+                    )
+                )
+            )
+        )
+    if idempotency_key is not None:
+        existing = _keyed_roadmap(db, user_id, idempotency_key)
+        if existing is not None and response is not None:
+            return _replay_generated(db, existing, course_id, response), True
+
+    roadmap = Roadmap(
+        course_id=course_id,
+        user_id=user_id,
+        title=data.title or f"{course_title} roadmap",
+        created_at=created_at,
+        idempotency_key=idempotency_key,
+    )
+    db.add(roadmap)
+    db.flush()
+    nodes = [
+        RoadmapNode(
+            id=spec.id,
+            roadmap_id=roadmap.id,
+            type=spec.kind,
+            title=spec.title,
+            week=spec.week,
+            duration_minutes=spec.duration_minutes,
+            due_at=spec.due_at,
+            covers=None if spec.covers is None else json.dumps(spec.covers),
+            origin=spec.origin,
+            source_page=(
+                assessment_pages.get(spec.title.casefold())
+                if spec.kind == "milestone"
+                else topic_pages.get((spec.week, spec.title.casefold()))
+            ),
+        )
+        for spec in allocated_specs
+    ]
+    topic_nodes = [n for n in nodes if n.type == "topic"]
+    db.add_all(nodes)
+    db.flush()
+    persist_generated_edges(db, roadmap, nodes)
+
+    # A confirmed syllabus stores its parsed JSON, not the original pages; its topic
+    # citations already came from that JSON, so only plain text is searched here.
+    if (
+        has_syllabus
+        and syllabus_raw_text
+        and not syllabus_raw_text.lstrip().startswith("{")
+        and topic_nodes
+    ):
+        extracted = extract_course_concepts(
+            {
+                "weeks": [
+                    {"week": n.week, "topics": [n.title], "source_page": n.source_page or 1}
+                    for n in topic_nodes
+                ],
+                "outcomes": outcome_dicts,
+            },
+            syllabus_raw_text.split("\f") if "\f" in syllabus_raw_text else [syllabus_raw_text],
+            llm=None,
+        )
+        page_by_title = {
+            str(c.get("title") or "").casefold(): c.get("source_page")
+            for c in extracted
+            if c.get("source_page")
+        }
+        for node in topic_nodes:
+            if node.source_page is None and node.title.casefold() in page_by_title:
+                node.source_page = page_by_title[node.title.casefold()]
+
+    if proposed_edges:
+        db.flush()
+        adjacency: dict[str, list[str]] = {n.id: [] for n in nodes}
+        existing_strict: set[tuple[str, str]] = set()
+        for parent_id, child_id, kind in db.execute(
+            select(
+                RoadmapEdge.parent_id,
+                RoadmapEdge.child_id,
+                RoadmapEdge.kind,
+            ).where(RoadmapEdge.roadmap_id == roadmap.id)
+        ):
+            if parent_id in adjacency:
+                adjacency[parent_id].append(child_id)
+            if kind == "strict":
+                existing_strict.add((parent_id, child_id))
+        # The repository's cycle check also follows milestone coverage links.
+        for milestone_id, covered_ids in prerequisites(nodes).items():
+            for covered_id in covered_ids:
+                adjacency.setdefault(covered_id, []).append(milestone_id)
+        week_by_slug = {c["slug"]: c["week"] for c in topic_candidates}
+        order_by_slug = {c["slug"]: idx for idx, c in enumerate(topic_candidates)}
+        accepted: list[Edge] = []
+        accepted_pairs: set[tuple[str, str]] = set()
+        # Most confident (then earlier-week/earlier-listed) first, so of two
+        # conflicting proposals the stronger feasible one becomes the gate.
+        for e in sorted(
+            proposed_edges,
+            key=lambda edge: (
+                -edge.confidence,
+                week_sort_key(week_by_slug.get(edge.parent)),
+                order_by_slug.get(edge.parent, 0),
+                edge.parent,
+                edge.child,
+            ),
+        ):
+            parent_id, child_id = slug_to_id.get(e.parent), slug_to_id.get(e.child)
+            if (
+                parent_id is None
+                or child_id is None
+                or (parent_id, child_id) in accepted_pairs
+                or would_create_cycle_adjacency(adjacency, parent_id, child_id)
+            ):
+                continue
+            if child_id not in adjacency[parent_id]:  # a week-order pair is upgraded
+                adjacency[parent_id].append(child_id)
+            accepted_pairs.add((parent_id, child_id))
+            accepted.append(
+                Edge(
+                    parent=parent_id,
+                    child=child_id,
+                    kind="strict",
+                    confidence=e.confidence,
+                    reason=e.reason,
+                )
+            )
+
+        # Prune redundant newly proposed strict shortcuts against the full
+        # reconciled strict DAG (existing + accepted), while keeping any direct
+        # edge whose indirect path failed cycle validation above.
+        strict_adj: dict[str, set[str]] = {}
+        for p_id, c_id in existing_strict:
+            strict_adj.setdefault(p_id, set()).add(c_id)
+        for edge in accepted:
+            strict_adj.setdefault(edge.parent, set()).add(edge.child)
+
+        def _indirect_strict_path(start: str, target: str) -> bool:
+            stack = [nxt for nxt in strict_adj.get(start, ()) if nxt != target]
+            seen = set(stack)
+            while stack:
+                curr = stack.pop()
+                if curr == target:
+                    return True
+                for nxt in strict_adj.get(curr, ()):
+                    if nxt not in seen:
+                        seen.add(nxt)
+                        stack.append(nxt)
+            return False
+
+        kept = [
+            edge
+            for edge in accepted
+            if (edge.parent, edge.child) in existing_strict
+            or not _indirect_strict_path(edge.parent, edge.child)
+        ]
+        if kept:
+            persist_built_edges(db, roadmap.id, kept, created_by=user_id)
+
     # Material uploaded before this roadmap existed is mapped onto it in the background.
-    enqueue_mapping(db, course, now)
+    course_ref = db.get(Course, course_id)
+    if course_ref is not None:
+        enqueue_mapping(db, course_ref, now)
+    roadmap_id = roadmap.id
+    node_order = {spec.id: idx for idx, spec in enumerate(allocated_specs)}
     db.commit()
-    return _roadmap_payload(
-        roadmap,
-        nodes,
-        db=db,
-        provider=provider,
-        fallback_reason=fallback_reason,
+    # Refresh sources after committing so live taxonomy/embedding calls never hold
+    # the roadmap generation transaction or advisory lock (#704, matching routes_syllabus.py).
+    roadmap = db.get(Roadmap, roadmap_id)
+    nodes = sorted(
+        _roadmap_nodes(db, roadmap_id),
+        key=lambda n: node_order.get(n.id, len(node_order)),
+    )
+    course_ref = db.get(Course, course_id)
+    if roadmap is not None and course_ref is not None and nodes:
+        refresh_node_sources(db, nodes, roadmap, course_ref, now)
+        db.commit()
+    return (
+        _roadmap_payload(
+            roadmap,
+            nodes,
+            db=db,
+            provider=provider,
+            fallback_reason=fallback_reason,
+        ),
+        False,
     )
 
 
@@ -802,15 +848,35 @@ def add_custom_topic(
     nodes = _roadmap_nodes(db, roadmap.id)
     if node.week is not None:
         rebuild_week_order(db, roadmap, nodes)
-    if course is not None:
-        refresh_node_sources(db, [node], roadmap, course, request.app.state.now())
-    db.commit()
+    node_id = node.id
+    node_week = node.week
+    node_title = node.title
+    node_est = node.duration_minutes or 60
     resolved = node_resolved_weeks(nodes, term_start=roadmap.created_at)
+    resolved_week = resolved.get(node_id)
+    roadmap_id_val = roadmap.id
+    course_id_val = course.id if course is not None else None
+    db.commit()
+    # Refresh sources after committing so live taxonomy/embedding calls never hold the
+    # roadmap row lock (#704).
+    if course_id_val is not None:
+        refreshed_course = db.get(Course, course_id_val)
+        refreshed_roadmap = db.get(Roadmap, roadmap_id_val)
+        refreshed_node = db.get(RoadmapNode, node_id)
+        if (
+            refreshed_course is not None
+            and refreshed_roadmap is not None
+            and refreshed_node is not None
+        ):
+            refresh_node_sources(
+                db, [refreshed_node], refreshed_roadmap, refreshed_course, request.app.state.now()
+            )
+            db.commit()
     return {
-        "node_id": node.id,
-        "week": node.week,
-        "resolved_week": resolved.get(node.id),
-        "title": node.title,
+        "node_id": node_id,
+        "week": node_week,
+        "resolved_week": resolved_week,
+        "title": node_title,
         "type": "topic",
         "origin": "user_custom",
         "source_page": None,
@@ -818,7 +884,7 @@ def add_custom_topic(
         "gate_locked": False,
         "mastery": 0.0,
         "best_test_score": None,
-        "est_minutes": node.duration_minutes or 60,
+        "est_minutes": node_est,
         "outcome_codes": [],
     }
 
@@ -888,10 +954,12 @@ def replan_roadmap(
     should_commit = bool(data and (data.approve or data.commit))
 
     if not should_commit:
+        # Serialize daily proposal checks on PostgreSQL (SQLite uses @serialize_schedule_changes).
+        db.execute(select(User).where(User.id == user.id).with_for_update()).scalar_one()
         zone = ZoneInfo(user.timezone)
-        user_today_start = now.astimezone(zone).replace(
-            hour=0, minute=0, second=0, microsecond=0
-        )
+        user_today_start = datetime.combine(
+            now.astimezone(zone).date(), time.min, zone
+        ).astimezone(UTC)
         recent_proposal = db.scalar(
             select(Notification).where(
                 Notification.user_id == user.id,
@@ -907,6 +975,8 @@ def replan_roadmap(
                 headers={"Retry-After": "86400"},
             )
 
+    # Preview rolls back synthesized tasks before committing only the proposal notification.
+    preview_sp = db.begin_nested() if not should_commit else None
     existing = {
         task.roadmap_node_id: task
         for task in db.scalars(
@@ -1006,8 +1076,14 @@ def replan_roadmap(
             for s in committed_sessions
         ]
     else:
+        sessions = [
+            ProposedEntry(task_id=s.task_id, starts_at=s.starts_at, ends_at=s.ends_at)
+            for s in new_sessions
+        ]
         # The learner reads it: the roadmap's title, never its id (#292).
         title = roadmap.title if len(roadmap.title) <= 200 else roadmap.title[:199] + "…"
+        if preview_sp is not None:
+            preview_sp.rollback()
         db.add(
             Notification(
                 user_id=user.id,
@@ -1017,10 +1093,6 @@ def replan_roadmap(
             )
         )
         db.commit()
-        sessions = [
-            ProposedEntry(task_id=s.task_id, starts_at=s.starts_at, ends_at=s.ends_at)
-            for s in new_sessions
-        ]
 
     return {
         "roadmap_id": roadmap.id,
@@ -1071,13 +1143,25 @@ def apply_syllabus_changes(
     chosen = [change for change in changes if change.key in accepted]
     if chosen:
         course = db.get(Course, roadmap.course_id)
+        course_id_val = course.id if course is not None else None
+        roadmap_id_val = roadmap.id
         now = request.app.state.now()
-        if rematch := apply_changes(db, user, roadmap, chosen, now):
-            refresh_node_sources(db, rematch, roadmap, course, now)
+        rematch = apply_changes(db, user, roadmap, chosen, now)
+        rematch_ids = [n.id for n in rematch]
         enqueue_mapping(db, course, now)
         replan(db, user, roadmap, now, commit=True)
         record_schedule(db, user, roadmap, now)
         db.commit()
+        if rematch_ids and course_id_val is not None:
+            refreshed_course = db.get(Course, course_id_val)
+            refreshed_roadmap = db.get(Roadmap, roadmap_id_val)
+            refreshed_nodes = list(
+                db.scalars(select(RoadmapNode).where(RoadmapNode.id.in_(rematch_ids)))
+            )
+            if refreshed_course is not None and refreshed_roadmap is not None and refreshed_nodes:
+                refresh_node_sources(db, refreshed_nodes, refreshed_roadmap, refreshed_course, now)
+                db.commit()
+            roadmap = refreshed_roadmap or roadmap
     return _roadmap_payload(roadmap, _roadmap_nodes(db, roadmap.id), db=db)
 
 
@@ -1098,9 +1182,20 @@ def undo_syllabus_changes(roadmap_id: str, request: Request, db: DB, user: Curre
         raise HTTPException(409, "undo_stale") from None
     if rematch is None:
         raise HTTPException(404, "nothing_to_undo")
-    if rematch:
-        refresh_node_sources(db, rematch, roadmap, db.get(Course, roadmap.course_id), now)
+    rematch_ids = [n.id for n in rematch]
+    roadmap_id_val = roadmap.id
+    course_id_val = roadmap.course_id
     db.commit()
+    if rematch_ids:
+        refreshed_course = db.get(Course, course_id_val)
+        refreshed_roadmap = db.get(Roadmap, roadmap_id_val)
+        refreshed_nodes = list(
+            db.scalars(select(RoadmapNode).where(RoadmapNode.id.in_(rematch_ids)))
+        )
+        if refreshed_course is not None and refreshed_roadmap is not None and refreshed_nodes:
+            refresh_node_sources(db, refreshed_nodes, refreshed_roadmap, refreshed_course, now)
+            db.commit()
+        roadmap = refreshed_roadmap or roadmap
     return _roadmap_payload(roadmap, _roadmap_nodes(db, roadmap.id), db=db)
 
 

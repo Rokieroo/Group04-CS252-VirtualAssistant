@@ -6,6 +6,7 @@ selects for them again once new sources are verified.
 
 import json
 import threading
+import weakref
 from collections import OrderedDict, defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
@@ -138,11 +139,21 @@ def _passes_read_gate(resource: Resource, checks, now, policy) -> tuple[bool, in
     return True, policy_tier
 
 
+_PROFICIENCY_COLUMN_CACHE: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+
+
 def _has_resource_proficiency_column(db) -> bool:
-    return any(
+    bind = db.get_bind()
+    engine = getattr(bind, "engine", bind)
+    cached = _PROFICIENCY_COLUMN_CACHE.get(engine)
+    if cached is not None:
+        return cached
+    has_col = any(
         col["name"] == "proficiency_level"
         for col in inspect(db.connection()).get_columns(Resource.__tablename__)
     )
+    _PROFICIENCY_COLUMN_CACHE[engine] = has_col
+    return has_col
 
 
 def verified_resource_map(db, now, resource_ids) -> dict[str, str]:

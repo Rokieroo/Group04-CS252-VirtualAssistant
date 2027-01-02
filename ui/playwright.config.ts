@@ -91,6 +91,8 @@ export default defineConfig({
         LLM_PROVIDER: "fake",
         COMPANION_LLM_API_KEY: "",
         COMPANION_LLM_MODEL: "",
+        AUTH_REGISTER_IP_PER_MINUTE: "0",
+        AUTH_LOGIN_IP_PER_MINUTE: "0",
         DATABASE_URL: nightApiDbUrl,
         CORS_ORIGINS: "http://127.0.0.1:5182,http://localhost:5182",
         PYTHONPATH: resolve(repoRoot, "src"),

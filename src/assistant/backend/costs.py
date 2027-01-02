@@ -12,6 +12,7 @@ from sqlalchemy import case, desc, func, select
 from sqlalchemy.orm import Session
 
 from .models import LLMUsage, ResourceSearch, SearchRun
+from .provider_quota import RESERVED_STATUS
 
 TOP_NODES = 50
 ALERT_WINDOW = timedelta(hours=1)
@@ -31,7 +32,11 @@ def _p95_latency(db: Session, provider: str, since: datetime, calls: int) -> int
     """Nearest-rank 95th percentile; portable where ``percentile_cont`` is not (SQLite)."""
     return db.scalar(
         select(SearchRun.latency_ms)
-        .where(SearchRun.provider == provider, SearchRun.created_at >= since)
+        .where(
+            SearchRun.provider == provider,
+            SearchRun.created_at >= since,
+            SearchRun.status != RESERVED_STATUS,
+        )
         .order_by(SearchRun.latency_ms)
         .offset(ceil(0.95 * calls) - 1)
         .limit(1)
@@ -42,7 +47,10 @@ def failing_providers(db: Session, now: datetime) -> list[dict]:
     """Providers whose calls failed more than ``ALERT_ERROR_RATE`` in the last hour."""
     rows = db.execute(
         select(SearchRun.provider, func.count().label("calls"), _errors().label("errors"))
-        .where(SearchRun.created_at >= now - ALERT_WINDOW)
+        .where(
+            SearchRun.created_at >= now - ALERT_WINDOW,
+            SearchRun.status != RESERVED_STATUS,
+        )
         .group_by(SearchRun.provider)
         .order_by(SearchRun.provider)
     ).mappings()
@@ -101,7 +109,7 @@ def cost_report(db: Session, *, now: datetime, days: int) -> dict:
             func.coalesce(func.max(runs.latency_ms), 0).label("max_latency_ms"),
             _total(runs.cost_usd).label("cost_usd"),
         )
-        .where(runs.created_at >= since)
+        .where(runs.created_at >= since, runs.status != RESERVED_STATUS)
         .group_by(runs.provider)
         .order_by(runs.provider)
     ).mappings()

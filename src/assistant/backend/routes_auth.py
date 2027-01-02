@@ -4,8 +4,9 @@ import asyncio
 import hashlib
 import json
 import logging
+import os
 import secrets
-from collections import defaultdict
+from collections import defaultdict, deque
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -29,6 +30,10 @@ from .models import (
     BusyBlock,
     ChatMessage,
     Course,
+    CourseInfo,
+    CoursePrereq,
+    CourseTextbook,
+    DiagnosticSessionRow,
     FormativeAssessment,
     Goal,
     Job,
@@ -37,20 +42,26 @@ from .models import (
     MinaStoryChoice,
     NodeStatusEvent,
     Notification,
+    PreparedCourseEnrollment,
     Recommendation,
     RecommendationEvent,
     ResourceFeedback,
+    ResourceSearch,
     ReviewCard,
     ReviewLog,
     Roadmap,
     RoadmapNode,
+    RoadmapProposal,
+    RoadmapUndo,
     ScheduleEntry,
+    SearchRun,
     Source,
     Task,
     Team,
     UnknownLoginLockout,
     User,
 )
+from .provider_quota import RESERVED_STATUS
 from .schemas import CompanionProfile, Login, ProfilePatch, Register, TokenOut, UserOut
 from .security import (
     hash_password,
@@ -66,6 +77,66 @@ _dummy_hash = hash_password("unregistered-account-placeholder")
 MAX_FAILED_LOGINS = 5
 LOCKOUT = timedelta(minutes=15)
 _UNKNOWN_EMAIL_CACHE_CAP = 10_000
+AUTH_LOGIN_IP_PER_MINUTE = 30
+AUTH_REGISTER_IP_PER_MINUTE = 20
+_AUTH_IP_WINDOW = timedelta(minutes=1)
+_AUTH_IP_BUCKET_CAP = 10_000
+
+
+def _client_ip(request: Request) -> str:
+    """Return caller IP; trust X-Forwarded-For only when TRUST_PROXY_HEADERS=1 (Caddy)."""
+    if os.getenv("TRUST_PROXY_HEADERS", "0") == "1":
+        forwarded = request.headers.get("x-forwarded-for")
+        if forwarded:
+            parts = [part.strip() for part in forwarded.split(",") if part.strip()]
+            if parts:
+                return parts[-1]
+    return request.client.host if request.client and request.client.host else "unknown"
+
+
+def _auth_ip_limit(env_name: str, default: int) -> int:
+    raw = os.getenv(env_name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return int(raw.strip())
+    except ValueError:
+        return default
+
+
+def _enforce_auth_ip_limit(
+    request: Request, action: str, limit: int, now: datetime
+) -> None:
+    """Sliding-window per-IP rate limit on auth endpoints to stop Argon2id DoS (#704)."""
+    if limit <= 0:
+        return
+    buckets: dict[tuple[str, str], deque[datetime]] | None = getattr(
+        request.app.state, "_auth_ip_buckets", None
+    )
+    if buckets is None:
+        buckets = {}
+        request.app.state._auth_ip_buckets = buckets
+    cutoff = now - _AUTH_IP_WINDOW
+    key = (action, _client_ip(request))
+    hits = buckets.get(key)
+    if hits is None:
+        if len(buckets) >= _AUTH_IP_BUCKET_CAP:
+            # Drop stale buckets first; fall back to oldest insertion if all are hot.
+            stale = [k for k, q in buckets.items() if not q or q[-1] <= cutoff]
+            for k in stale[:1000] or [next(iter(buckets))]:
+                buckets.pop(k, None)
+        hits = deque()
+        buckets[key] = hits
+    while hits and hits[0] <= cutoff:
+        hits.popleft()
+    if len(hits) >= limit:
+        retry_after = max(1, int((hits[0] + _AUTH_IP_WINDOW - now).total_seconds()))
+        raise HTTPException(
+            429,
+            "Too many requests. Try again later.",
+            headers={"Retry-After": str(retry_after)},
+        )
+    hits.append(now)
 
 
 def _unknown_email_key(email: str) -> str:
@@ -193,6 +264,12 @@ def issue_session(db, user, request):
 @router.post("/auth/register", response_model=TokenOut, status_code=201)
 async def register(data: Register, request: Request):
     now = request.app.state.now()
+    _enforce_auth_ip_limit(
+        request,
+        "register",
+        _auth_ip_limit("AUTH_REGISTER_IP_PER_MINUTE", AUTH_REGISTER_IP_PER_MINUTE),
+        now,
+    )
     # We store only birth_year, so anyone turning 18 this calendar year may still be 17 (#628).
     may_be_minor = now.year - data.birth_year <= 18
     if may_be_minor and not data.parental_consent:
@@ -235,6 +312,12 @@ async def register(data: Register, request: Request):
 )
 async def login(data: Login, request: Request):
     now = request.app.state.now()
+    _enforce_auth_ip_limit(
+        request,
+        "login",
+        _auth_ip_limit("AUTH_LOGIN_IP_PER_MINUTE", AUTH_LOGIN_IP_PER_MINUTE),
+        now,
+    )
 
     # 1. Read user credentials in a short session and release the pooled DB connection
     #    before running Argon2id so connections are never held idle-in-transaction (#233).
@@ -392,6 +475,10 @@ def export_user_data(user: CurrentUser, db: DB, request: Request):
         "language": user.language,
         "guide_enabled": bool(user.guide_enabled),
         "weekly_reminder": bool(user.weekly_reminder),
+        "weekly_hours": user.weekly_hours,
+        "max_daily_minutes": user.max_daily_minutes,
+        "program_name": user.program_name,
+        "program_source_file": user.program_source_file,
         "created_at": str(user.created_at),
     }
 
@@ -665,23 +752,385 @@ def export_user_data(user: CurrentUser, db: DB, request: Request):
         )
     ]
 
+    node_status_events_data = [
+        {
+            "id": row.id,
+            "node_id": row.node_id,
+            "from_status": row.from_status,
+            "to_status": row.to_status,
+            "score_pct": row.score_pct,
+            "passed": row.passed,
+            "reason": row.reason,
+            "result": json.loads(row.result_json) if row.result_json else None,
+            "created_at": str(row.created_at),
+        }
+        for row in db.scalars(
+            select(NodeStatusEvent)
+            .where(NodeStatusEvent.user_id == user_id)
+            .order_by(NodeStatusEvent.created_at)
+        )
+    ]
+    # Answer keys only for questions a graded submit actually covered: a retake makes a
+    # new set with new ids, and its keys must stay hidden until it is submitted too.
+    graded_question_ids = {
+        r.get("question_id")
+        for ev in node_status_events_data
+        if ev["reason"] == "assessment_submit" and isinstance(ev["result"], dict)
+        for r in (ev["result"].get("question_results") or ())
+        if isinstance(r, dict) and r.get("question_id")
+    }
+
+    formative_assessments_data = [
+        {
+            "id": row.id,
+            "node_id": row.node_id,
+            "question_index": row.question_index,
+            "kind": row.kind,
+            "level": row.level,
+            "prompt": row.prompt,
+            "choices": json.loads(row.choices_json),
+            "choice_explanations": (
+                json.loads(row.choice_explanations_json)
+                if row.id in graded_question_ids
+                else []
+            ),
+            "correct_index": (
+                row.correct_index if row.id in graded_question_ids else None
+            ),
+            "expected_answer": (
+                row.expected_answer if row.id in graded_question_ids else None
+            ),
+            "origin": row.origin,
+            "source_ref": row.source_ref,
+            "source_id": row.source_id,
+            "source_page": row.source_page,
+            "quote": row.quote,
+            "explanation": (
+                row.explanation if row.id in graded_question_ids else None
+            ),
+            "provider": row.provider,
+            "created_at": str(row.created_at),
+        }
+        for row in db.scalars(
+            select(FormativeAssessment)
+            .where(FormativeAssessment.user_id == user_id)
+            .order_by(FormativeAssessment.created_at, FormativeAssessment.question_index)
+        )
+    ]
+
+    diagnostic_sessions_data = []
+    for row in db.scalars(
+        select(DiagnosticSessionRow)
+        .where(DiagnosticSessionRow.user_id == user_id)
+        .order_by(DiagnosticSessionRow.created_at)
+    ):
+        session_payload = json.loads(row.session)
+        if row.submitted_at is None and isinstance(session_payload, dict):
+            questions = session_payload.get("questions")
+            if isinstance(questions, list):
+                session_payload["questions"] = [
+                    {
+                        k: v
+                        for k, v in q.items()
+                        if k not in ("correct_index", "explanation")
+                    }
+                    if isinstance(q, dict)
+                    else q
+                    for q in questions
+                ]
+        diagnostic_sessions_data.append(
+            {
+                "diagnostic_id": row.diagnostic_id,
+                "track": row.track,
+                "session": session_payload,
+                "answers": json.loads(row.answers) if row.answers else None,
+                "result": json.loads(row.result) if row.result else None,
+                "created_at": str(row.created_at),
+                "expires_at": str(row.expires_at),
+                "submitted_at": str(row.submitted_at) if row.submitted_at else None,
+            }
+        )
+
+    roadmap_proposals_data = [
+        {
+            "proposal_id": row.proposal_id,
+            "course_id": row.course_id,
+            "roadmap_id": row.roadmap_id,
+            "proposal": json.loads(row.proposal),
+            "snapshot_hash": row.snapshot_hash,
+            "applied_indices": json.loads(row.applied_indices),
+            "created_at": str(row.created_at),
+            "expires_at": str(row.expires_at),
+        }
+        for row in db.scalars(
+            select(RoadmapProposal)
+            .where(RoadmapProposal.user_id == user_id)
+            .order_by(RoadmapProposal.created_at)
+        )
+    ]
+
+    prepared_course_enrollments_data = [
+        {
+            "prepared_course_id": row.prepared_course_id,
+            "enrolled": bool(row.enrolled),
+            "updated_at": str(row.updated_at),
+        }
+        for row in db.scalars(
+            select(PreparedCourseEnrollment)
+            .where(PreparedCourseEnrollment.user_id == user_id)
+            .order_by(PreparedCourseEnrollment.updated_at)
+        )
+    ]
+
+    course_info_data = (
+        [
+            {
+                "course_id": row.course_id,
+                "syllabus_id": row.syllabus_id,
+                "code": row.code,
+                "title": row.title,
+                "credits": row.credits,
+                "language": row.language,
+                "term_start": row.term_start,
+                "term_end": row.term_end,
+                "description": row.description,
+                "source_page": row.source_page,
+                "semester": row.semester,
+            }
+            for row in db.scalars(
+                select(CourseInfo).where(CourseInfo.course_id.in_(course_ids))
+            )
+        ]
+        if course_ids
+        else []
+    )
+
+    course_textbooks_data = (
+        [
+            {
+                "id": row.id,
+                "course_id": row.course_id,
+                "syllabus_id": row.syllabus_id,
+                "title": row.title,
+                "authors": row.authors,
+                "required": bool(row.required),
+                "url": row.url,
+                "source_page": row.source_page,
+            }
+            for row in db.scalars(
+                select(CourseTextbook).where(CourseTextbook.course_id.in_(course_ids))
+            )
+        ]
+        if course_ids
+        else []
+    )
+
+    course_prereqs_data = (
+        [
+            {
+                "id": row.id,
+                "parent_course_id": row.parent_course_id,
+                "child_course_id": row.child_course_id,
+                "reason": row.reason,
+                "origin": row.origin,
+                "confidence": row.confidence,
+                "created_at": str(row.created_at),
+            }
+            for row in db.scalars(
+                select(CoursePrereq)
+                .where(
+                    CoursePrereq.parent_course_id.in_(course_ids)
+                    | CoursePrereq.child_course_id.in_(course_ids)
+                )
+                .order_by(CoursePrereq.created_at)
+            )
+        ]
+        if course_ids
+        else []
+    )
+
+    availability_data = [
+        {
+            "id": row.id,
+            "starts_at": str(row.starts_at),
+            "ends_at": str(row.ends_at),
+        }
+        for row in db.scalars(
+            select(Availability)
+            .where(Availability.user_id == user_id)
+            .order_by(Availability.starts_at)
+        )
+    ]
+
+    busy_blocks_data = [
+        {
+            "id": row.id,
+            "title": row.title,
+            "starts_at": str(row.starts_at),
+            "ends_at": str(row.ends_at),
+        }
+        for row in db.scalars(
+            select(BusyBlock)
+            .where(BusyBlock.user_id == user_id)
+            .order_by(BusyBlock.starts_at)
+        )
+    ]
+
+    rec_rows = list(
+        db.scalars(
+            select(Recommendation)
+            .where(Recommendation.user_id == user_id)
+            .order_by(Recommendation.created_at)
+        )
+    )
+    recommendations_data = [
+        {
+            "id": row.id,
+            "node_id": row.node_id,
+            "resource_ref": row.resource_ref,
+            "kind": row.kind,
+            "rank": row.rank,
+            "score": row.score,
+            "created_at": str(row.created_at),
+        }
+        for row in rec_rows
+    ]
+    rec_ids = [row.id for row in rec_rows]
+    recommendation_events_data = (
+        [
+            {
+                "id": row.id,
+                "recommendation_id": row.recommendation_id,
+                "event": row.event,
+                "created_at": str(row.created_at),
+            }
+            for row in db.scalars(
+                select(RecommendationEvent)
+                .where(RecommendationEvent.recommendation_id.in_(rec_ids))
+                .order_by(RecommendationEvent.created_at)
+            )
+        ]
+        if rec_ids
+        else []
+    )
+
+    resource_searches_data = [
+        {
+            "id": row.id,
+            "node_id": row.node_id,
+            "node_title": row.node_title,
+            "status": row.status,
+            "cache_hit": bool(row.cache_hit),
+            "queries": row.queries,
+            "created_at": str(row.created_at),
+        }
+        for row in db.scalars(
+            select(ResourceSearch)
+            .where(ResourceSearch.user_id == user_id)
+            .order_by(ResourceSearch.created_at)
+        )
+    ]
+
+    search_runs_data = [
+        {
+            "id": row.id,
+            "query": row.query,
+            "provider": row.provider,
+            "status": row.status,
+            "results_count": row.results_count,
+            "latency_ms": row.latency_ms,
+            "created_at": str(row.created_at),
+        }
+        for row in db.scalars(
+            select(SearchRun)
+            .where(
+                SearchRun.user_id == user_id,
+                SearchRun.status != RESERVED_STATUS,
+            )
+            .order_by(SearchRun.created_at)
+        )
+    ]
+
+    teams_data = [
+        {
+            "id": row.id,
+            "name": row.name,
+            "owner_id": row.owner_id,
+        }
+        for row in db.scalars(select(Team).where(Team.owner_id == user_id))
+    ]
+
+    memberships_data = [
+        {"team_id": row.team_id, "user_id": row.user_id}
+        for row in db.scalars(select(Membership).where(Membership.user_id == user_id))
+    ]
+
+    roadmap_ids = [r["id"] for r in roadmaps_data]
+    roadmap_undo_data = (
+        [
+            {
+                "roadmap_id": row.roadmap_id,
+                "created_at": str(row.created_at),
+                "snapshot": json.loads(row.snapshot),
+            }
+            for row in db.scalars(
+                select(RoadmapUndo).where(RoadmapUndo.roadmap_id.in_(roadmap_ids))
+            )
+        ]
+        if roadmap_ids
+        else []
+    )
+
+    jobs_data = [
+        {
+            "id": row.id,
+            "kind": row.kind,
+            "status": row.status,
+            "attempts": row.attempts,
+            "error": row.error,
+            "created_at": str(row.created_at),
+            "updated_at": str(row.updated_at),
+        }
+        for row in db.scalars(
+            select(Job).where(Job.user_id == user_id).order_by(Job.created_at)
+        )
+    ]
+
     return {
         "exported_at": request.app.state.now().isoformat(),
         "user": profile_data,
         "courses": courses_data,
+        "course_info": course_info_data,
+        "course_textbooks": course_textbooks_data,
+        "course_prereqs": course_prereqs_data,
         "roadmaps": roadmaps_data,
+        "roadmap_proposals": roadmap_proposals_data,
+        "roadmap_undo": roadmap_undo_data,
         "goals": goals_data,
+        "teams": teams_data,
+        "memberships": memberships_data,
         "tasks": tasks_data,
+        "availability": availability_data,
+        "busy_blocks": busy_blocks_data,
         "schedule_entries": schedule_data,
         "chat_messages": chat_data,
         "sources": sources_data,
         "notifications": notifications_data,
+        "recommendations": recommendations_data,
+        "recommendation_events": recommendation_events_data,
+        "resource_searches": resource_searches_data,
+        "search_runs": search_runs_data,
         "resource_feedback": feedback_data,
+        "jobs": jobs_data,
         "review_cards": review_cards_data,
         "review_logs": review_logs_data,
         "exercise_attempts": attempts_data,
         "pointer_reviews": pointer_reviews_data,
         "placements": placements_data,
+        "formative_assessments": formative_assessments_data,
+        "node_status_events": node_status_events_data,
+        "diagnostic_sessions": diagnostic_sessions_data,
+        "prepared_course_enrollments": prepared_course_enrollments_data,
         "mina_story_choices": mina_story_choices_data,
         "mina_achievements": mina_achievements_data,
         "personal_library": library_items(db, user.id, request.app.state.now()),

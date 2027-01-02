@@ -12,7 +12,7 @@ from conftest import register
 from fastapi.testclient import TestClient
 from sqlalchemy import event, select
 
-from assistant.backend import maintenance, security
+from assistant.backend import maintenance, routes_auth, security
 from assistant.backend.config import Settings
 from assistant.backend.main import create_app
 from assistant.backend.models import AuthSession, User
@@ -190,3 +190,114 @@ def test_concurrent_logins_do_not_starve_event_loop_reads(tmp_path, clock):
 
     responses = asyncio.run(burst())
     assert all(r.status_code == 200 for r in responses)
+
+
+def test_auth_ip_rate_limit_blocks_login_and_register_bursts(client, clock, monkeypatch):
+    monkeypatch.setenv("TRUST_PROXY_HEADERS", "1")
+    monkeypatch.setattr(routes_auth, "AUTH_LOGIN_IP_PER_MINUTE", 3)
+    monkeypatch.setattr(routes_auth, "AUTH_REGISTER_IP_PER_MINUTE", 2)
+    ip_a = {"X-Forwarded-For": "203.0.113.42"}
+    ip_b = {"X-Forwarded-For": "203.0.113.99"}
+
+    for idx in range(2):
+        resp = client.post(
+            "/api/v1/auth/register",
+            headers=ip_a,
+            json={
+                "name": f"User {idx}",
+                "email": f"ipreg{idx}@example.com",
+                "password": "correct-horse-123",
+                "birth_year": 2000,
+            },
+        )
+        assert resp.status_code == 201
+    blocked_reg = client.post(
+        "/api/v1/auth/register",
+        headers=ip_a,
+        json={
+            "name": "User 2",
+            "email": "ipreg2@example.com",
+            "password": "correct-horse-123",
+            "birth_year": 2000,
+        },
+    )
+    assert blocked_reg.status_code == 429
+    assert int(blocked_reg.headers["Retry-After"]) >= 1
+
+    # Login burst from the same IP hits its own per-IP cap; another IP is unaffected.
+    for idx in range(3):
+        resp = client.post(
+            "/api/v1/auth/login",
+            headers=ip_a,
+            json={"email": f"missing{idx}@example.com", "password": "wrong-password-1"},
+        )
+        assert resp.status_code == 401
+    blocked_login = client.post(
+        "/api/v1/auth/login",
+        headers=ip_a,
+        json={"email": "missing3@example.com", "password": "wrong-password-1"},
+    )
+    assert blocked_login.status_code == 429
+    assert int(blocked_login.headers["Retry-After"]) >= 1
+
+    other_ip = client.post(
+        "/api/v1/auth/login",
+        headers=ip_b,
+        json={"email": "missing0@example.com", "password": "wrong-password-1"},
+    )
+    assert other_ip.status_code == 401
+
+    clock[0] += timedelta(minutes=1)
+    recovered = client.post(
+        "/api/v1/auth/login",
+        headers=ip_a,
+        json={"email": "missing4@example.com", "password": "wrong-password-1"},
+    )
+    assert recovered.status_code == 401
+
+
+def test_argon2_semaphore_bounds_concurrency(monkeypatch):
+    monkeypatch.setattr(security, "ARGON2_MAX_CONCURRENCY", 2)
+    security._argon2_semaphores.clear()
+    lock = threading.Lock()
+    active = 0
+    peak = 0
+
+    def slow_verify(password: str, stored: str) -> bool:
+        nonlocal active, peak
+        with lock:
+            active += 1
+            peak = max(peak, active)
+        threading.Event().wait(0.03)
+        with lock:
+            active -= 1
+        return True
+
+    monkeypatch.setattr(security, "verify_password", slow_verify)
+
+    async def run():
+        return await asyncio.gather(
+            *(security.verify_password_async("pw", "hash") for _ in range(6))
+        )
+
+    assert asyncio.run(run()) == [True] * 6
+    assert peak <= 2
+
+
+def test_auth_ip_rate_limit_ignores_untrusted_forwarded_header(client, monkeypatch):
+    monkeypatch.delenv("TRUST_PROXY_HEADERS", raising=False)
+    monkeypatch.setattr(routes_auth, "AUTH_LOGIN_IP_PER_MINUTE", 2)
+    for idx in range(2):
+        r = client.post(
+            "/api/v1/auth/login",
+            headers={"X-Forwarded-For": f"198.51.100.{idx}"},
+            json={"email": f"spoof{idx}@example.com", "password": "wrong-password-1"},
+        )
+        assert r.status_code == 401
+    blocked = client.post(
+        "/api/v1/auth/login",
+        headers={"X-Forwarded-For": "198.51.100.99"},
+        json={"email": "spoof99@example.com", "password": "wrong-password-1"},
+    )
+    assert blocked.status_code == 429
+
