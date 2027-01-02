@@ -129,7 +129,26 @@ _COURSE_PREREQ_SCHEMA = {
 # Known progression pairs (parent keywords -> child keywords, reason)
 _KNOWN_COURSE_PROGRESSIONS: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (
-        ("intro", "programming", "cs160", "cs161", "cs101", "nmlt", "nhập môn lập trình", "nhap mon lap trinh", "nhập môn tin học", "nhap mon tin hoc"),
+        (
+            "intro to programming",
+            "introduction to programming",
+            "intro programming",
+            "intro to cs",
+            # Not bare "programming": "Dynamic Programming", "Web Programming" or
+            # "Programming Languages" are not prerequisites of data structures.
+            "programming fundamentals",
+            "fundamentals of programming",
+            "programming 1",
+            "programming i",
+            "cs160",
+            "cs161",
+            "cs101",
+            "nmlt",
+            "nhập môn lập trình",
+            "nhap mon lap trinh",
+            "nhập môn tin học",
+            "nhap mon tin hoc",
+        ),
         ("data structures", "dsa", "algorithms", "cs163", "ctdl", "cấu trúc dữ liệu"),
         "Programming fundamentals and recursion are prerequisites for data structures and algorithms.",
     ),
@@ -322,6 +341,9 @@ def propose_course_prerequisites(
             fallback_reason = classify_llm_error(exc)
 
     # Supplement with deterministic academic progressions cleanly when offline or sparse.
+    # Keep origin="llm_inferred" to stay within db/schema.sql's ck_course_prereqs_origin
+    # (adding a dedicated "heuristic" enum requires a coordinated migration + pathly-v1.md update).
+    # Disclose heuristic provenance in the reason text instead.
     for parent_kws, child_kws, reason in _KNOWN_COURSE_PROGRESSIONS:
         parents = [c for c in courses if _course_matches_keywords(c, parent_kws)]
         children = [c for c in courses if _course_matches_keywords(c, child_kws)]
@@ -335,7 +357,7 @@ def propose_course_prerequisites(
                         "child_course_id": ch["id"],
                         "origin": "llm_inferred",
                         "confidence": 0.9,
-                        "reason": reason,
+                        "reason": f"[Heuristic] {reason}"[:300],
                     }
                 )
 
@@ -398,7 +420,9 @@ def extract_program_curriculum(raw_text: str) -> tuple[list[dict], list[dict]]:
 
     for page_idx, line in enumerate(lines, start=1):
         if page_match := _PAGE_MARKER_RE.match(line):
-            current_page = int(page_match.group(1))
+            parsed_page = int(page_match.group(1))
+            if parsed_page >= 1:
+                current_page = parsed_page
             continue
         if sem_head := _SEMESTER_HEADING_RE.match(line):
             sem_num = int(sem_head.group(1))
