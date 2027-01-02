@@ -416,3 +416,61 @@ def test_vi_accented_dung_does_not_read_as_unaccented_dung(message):
 def test_vi_real_negations_stay_blocked_after_707_fixes():
     for phrase in ("tránh thứ 7 nhé", "tranh thu 7 8h-10h", "dung doi lich", "đừng đổi lịch thứ 7 8h-10h"):
         assert _parse(phrase).actions == (), phrase
+
+
+@pytest.mark.parametrize(("message", "expected_slots"), [
+    ("ban ngày thứ 7 8h-11h mình rảnh", [("free", f"{SAT} 08", f"{SAT} 11")]),
+    ("mình rảnh ngày mai 8h-10h tranh thủ 2 tiếng ôn tập", [("free", f"{WED} 08", f"{WED} 10")]),
+    ("mình rảnh ngày mai 8h-10h, tranh thủ ôn tập", [("free", f"{WED} 08", f"{WED} 10")]),
+    ("dùng đồng hồ 24h, mình rảnh thứ 7 8h-10h", [("free", f"{SAT} 08", f"{SAT} 10")]),
+    ("bận ngày 27/12 8h-10h", [("busy", f"{SUN} 08", f"{SUN} 10")]),
+    ("bận 27/12 8h-10h", [("busy", f"{SUN} 08", f"{SUN} 10")]),
+])
+def test_pr725_cases_identical_under_nfd_and_nfc(message, expected_slots):
+    import unicodedata
+
+    from app.companion.actions.time_slots import _slots as raw_slots
+
+    nfd = unicodedata.normalize("NFD", message)
+    res_nfc = _parse(message)
+    res_nfd = _parse(nfd)
+    assert _slots(message) == expected_slots
+    assert _slots(nfd) == expected_slots
+    assert res_nfc.clarification is None
+    assert res_nfd.clarification is None
+    assert [(a.kind, a.payload) for a in res_nfc.actions] == [
+        (a.kind, a.payload) for a in res_nfd.actions
+    ]
+    assert list(raw_slots(message, "vi", NOW)) == list(raw_slots(nfd, "vi", NOW))
+
+
+def test_vietnamese_homonym_non_collisions():
+    import unicodedata
+
+    from app.companion.actions.time_slots import _slots as raw_slots
+
+    for msg in ("bạn ngày mai rảnh không?", "bạn ngày 27/12 8h-10h"):
+        nfd = unicodedata.normalize("NFD", msg)
+        assert not any(a.kind == "add_busy_block" for a in _parse(msg).actions), msg
+        assert not any(a.kind == "add_busy_block" for a in _parse(nfd).actions), msg
+        assert list(raw_slots(msg, "vi", NOW)) == list(raw_slots(nfd, "vi", NOW))
+
+    assert _slots("đúng thứ 2 8h-10h mình rảnh") == [("free", f"{MON} 08", f"{MON} 10")]
+    assert _slots(unicodedata.normalize("NFD", "đúng thứ 2 8h-10h mình rảnh")) == [
+        ("free", f"{MON} 08", f"{MON} 10")
+    ]
+    assert _slots("dừng lại, mình rảnh thứ 2 8h-10h") == [("free", f"{MON} 08", f"{MON} 10")]
+    assert _slots("mình rãnh thứ 4 14h-16h") == [("free", f"{WED} 14", f"{WED} 16")]
+    assert _slots("tối thứ 5 19h-21h mình bận") == [("busy", f"{THU} 19", f"{THU} 21")]
+    assert _slots(unicodedata.normalize("NFD", "tối thứ 5 19h-21h mình bận")) == [
+        ("busy", f"{THU} 19", f"{THU} 21")
+    ]
+    assert _parse("tôi thứ 5 8h-10h rảnh").actions == ()
+
+
+def test_real_vietnamese_negations_still_blocked_under_nfd():
+    import unicodedata
+
+    for phrase in ("tránh thứ 7", "tranh thu 7", "đừng đổi lịch", "dung doi lich"):
+        assert _parse(phrase).actions == (), phrase
+        assert _parse(unicodedata.normalize("NFD", phrase)).actions == (), phrase

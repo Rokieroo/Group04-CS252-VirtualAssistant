@@ -319,20 +319,21 @@ def is_blocked_clause(raw_clause: str, folded_clause: str) -> bool:
     """Return True if the clause is negated, hypothetical, or an info question."""
     if not folded_clause:
         return True
+    nfc_clause = normalize("NFC", raw_clause)
     if _HYPOTHETICAL_RE.search(folded_clause):
         return True
     if _INFO_QUESTION_RE.search(folded_clause):
         return True
-    norm_en = raw_clause.casefold().replace("’", "'")
+    norm_en = nfc_clause.casefold().replace("’", "'")
     if _EN_NEGATION_RE.search(norm_en):
         return True
-    if _VI_ACCENTED_NEGATION_RE.search(normalize("NFC", raw_clause).casefold()):
+    if _VI_ACCENTED_NEGATION_RE.search(nfc_clause.casefold()):
         return True
-    folded_for_vi_neg = _VI_POLITE_TAIL_RE.sub("", _vi_negation_fold(raw_clause, folded_clause)).strip()
+    folded_for_vi_neg = _VI_POLITE_TAIL_RE.sub("", _vi_negation_fold(nfc_clause, folded_clause)).strip()
     if _VI_NEGATION_RE.search(folded_for_vi_neg):
         return True
     return bool(
-        raw_clause.rstrip().endswith("?") and not _POLITE_QUESTION_CUE_RE.search(folded_clause)
+        nfc_clause.rstrip().endswith("?") and not _POLITE_QUESTION_CUE_RE.search(folded_clause)
     )
 
 
