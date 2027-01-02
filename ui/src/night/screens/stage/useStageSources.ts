@@ -169,7 +169,8 @@ export function useStageSources(nodeId: string | null, preview: boolean): StageS
   }, [load, nodeId]);
 
   const jobRunning = found?.status === "searching" && polls < maxPolls;
-  const timedOut = found?.status === "searching" && !jobRunning;
+  // Preview polls once against demo data that always says "searching": no stall notice there.
+  const timedOut = !preview && found?.status === "searching" && !jobRunning;
   useEffect(() => {
     if (!jobRunning) return;
     const t = setTimeout(() => {

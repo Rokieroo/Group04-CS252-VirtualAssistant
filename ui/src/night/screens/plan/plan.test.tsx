@@ -270,6 +270,14 @@ it("shows a count on every Library tab before it is opened", async () => {
   expect(calls.filter((c) => c.path.startsWith("/library"))).toHaveLength(1);
 });
 
+it("shows an error instead of loading forever when /library returns no item list", async () => {
+  renderWithUrl(<Library />, {
+    route: "library",
+    api: api([], (_m, p) => (p === "/library" ? { detail: "unexpected" } : undefined)),
+  });
+  expect((await screen.findAllByText("Resource catalog unavailable.")).length).toBeGreaterThan(0);
+});
+
 const hours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
 function scheduleApi(over: Record<string, unknown>, calls: Call[] = []) {
   const task = { id: "t1", owner_id: "u1", assignee_id: "u1", goal_id: null, team_id: null, title: "Quicksort", description: "", duration_minutes: 90, completed_minutes: 0, priority: 2, due_at: hours(96), status: "pending" };
