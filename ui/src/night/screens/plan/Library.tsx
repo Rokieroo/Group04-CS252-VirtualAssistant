@@ -186,8 +186,9 @@ export default function Library({ arg }: { arg?: string }) {
         for (const [k, v] of Object.entries(prev.byCourse)) if (valid.has(k)) byCourse[k] = v;
         return { ids: targetIds, byCourse, loading: true, error: null };
       });
-      call<{ items: (Resource & Book)[] }>("/library").then(
-        (result) => {
+      // `.catch` (not a second `.then` argument) so a bad payload thrown below reaches the error branch.
+      call<{ items: (Resource & Book)[] }>("/library")
+        .then((result) => {
           if (req !== overviewReqRef.current || targetIds !== idsRef.current) return;
           if (!Array.isArray(result.items)) throw new Error("Resource catalog unavailable.");
           const matCounts: Record<string, number> = {};
@@ -215,8 +216,8 @@ export default function Library({ arg }: { arg?: string }) {
             }
             return { ids: targetIds, byCourse, loading: false, error: null };
           });
-        },
-        (e: unknown) => {
+        })
+        .catch((e: unknown) => {
           if (req !== overviewReqRef.current || targetIds !== idsRef.current) return;
           if (e instanceof BackendError && e.status === 404) {
             setLibState({ ids: targetIds, legacy404: true, loading: false, error: null });
@@ -254,8 +255,7 @@ export default function Library({ arg }: { arg?: string }) {
               error: errorMessage(e, LRef.current("Could not load textbooks.", "Không tải được sách giáo khoa.")),
             };
           });
-        },
-      );
+        });
     },
     [loadLegacyMaterials, loadLegacyBooks],
   );

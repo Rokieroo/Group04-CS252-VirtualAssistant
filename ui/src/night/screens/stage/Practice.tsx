@@ -107,6 +107,7 @@ export function Practice({
   onShowSources,
   onMaterialsChanged,
   materialsVersion = 0,
+  initialExercises,
   startCheck,
   sources,
   files,
@@ -121,6 +122,8 @@ export function Practice({
   onShowSources: () => void;
   onMaterialsChanged?: () => void;
   materialsVersion?: number;
+  /** Exercises already fetched by Stage.tsx to avoid a duplicate request on mount. */
+  initialExercises?: { data?: Awaited<ReturnType<typeof fetchNodeExercises>>; loading: boolean; error?: string | null; reload: () => void };
   locked: boolean;
   /** Bumped by the stage header's "Test me": opens the stage check straight away. */
   startCheck?: number;
@@ -146,7 +149,14 @@ export function Practice({
     listRun.current++;
     setExtraExercises([]);
   }, [nodeId, materialsVersion, reviewTick]);
-  const ex = useAsync(() => fetchNodeExercises(nodeId, 50), [nodeId, materialsVersion, reviewTick]);
+  const localEx = useAsync(
+    initialExercises && reviewTick === 0 ? null : () => fetchNodeExercises(nodeId, 50),
+    [nodeId, materialsVersion, reviewTick, Boolean(initialExercises)],
+  );
+  const ex =
+    initialExercises && (reviewTick === 0 || (!localEx.data && !localEx.error))
+      ? initialExercises
+      : localEx;
   useEffect(() => {
     if (ex.data && !ex.loading && !ex.error) onCount?.(ex.data.total ?? ex.data.exercises.length);
   }, [ex.data, ex.loading, ex.error, onCount]);
