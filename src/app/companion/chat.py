@@ -278,6 +278,7 @@ class ChatProvider:
                     and "Retry-After" not in response.headers
                     and remaining >= 1
                 ):
+                    response.close()
                     response = client.post(
                         self.url, headers=headers, json=body, timeout=self._timeout(remaining)
                     )

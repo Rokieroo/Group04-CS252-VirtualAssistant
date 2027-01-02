@@ -20,7 +20,8 @@ _CAPITAL = "A-ZĐĂƠƯÀ-ÖØ-Ý" + "".join(c for c in map(chr, range(0x1EA0, 0
 WEEK_SEPARATOR = rf"(?:\s*[:|.\-–]\s*|\s+(?-i:(?=[{_CAPITAL}])))"
 
 ASSESSMENT_HINT = re.compile(
-    r"midterm|final|quiz|exam|homework|assignment|project|lab|test|rubric|attendance"
-    r"|giữa\s*k[ỳì]|cuối\s*k[ỳì]|kiểm\s*tra|bài\s*tập|đồ\s*án|thực\s*hành|chuyên\s*cần",
+    r"midterm|final|quiz|exam|homework|assignment|project|lab|test|rubric|attendance|participation"
+    r"|giữa\s*k[ỳì]|cuối\s*k[ỳì]|kiểm\s*tra|bài\s*tập(?:\s*lớn)?|đồ\s*án|thực\s*hành"
+    r"|chuyên\s*cần|thường\s*k[ỳì]|quá\s*trình",
     re.IGNORECASE,
 )
