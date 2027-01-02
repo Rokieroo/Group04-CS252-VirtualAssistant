@@ -903,8 +903,8 @@ it("translates proactive trigger page names in Vietnamese", async () => {
 it("dismisses proactive triggers using user timezone date and prunes expired trigger keys (#709)", async () => {
   // 2026-06-15T18:00:00Z is already 2026-06-16 01:00 in Asia/Ho_Chi_Minh (UTC+7).
   const nowSpy = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-06-15T18:00:00Z"));
-  localStorage.setItem("pathly.mina.trigger.2026-06-10.review_due", "1");
-  localStorage.setItem("pathly.mina.trigger.2026-06-16.other", "1");
+  localStorage.setItem("pathly.mina.trigger.u1.2026-06-10.review_due", "1");
+  localStorage.setItem("pathly.mina.trigger.u1.2026-06-16.other", "1");
   const user = { ...adult, timezone: "Asia/Ho_Chi_Minh", girlfriend_access: "hidden" };
   const api = (m: string, p: string, b: unknown) => {
     if (p === "/ai/status") {
@@ -921,10 +921,10 @@ it("dismisses proactive triggers using user timezone date and prunes expired tri
     fireEvent.click(await screen.findByRole("button", { name: "Open chat" }));
     fireEvent.click(await screen.findByRole("button", { name: "Dismiss" }));
 
-    expect(localStorage.getItem("pathly.mina.trigger.2026-06-16.review_due")).toBe("1");
-    expect(localStorage.getItem("pathly.mina.trigger.2026-06-15.review_due")).toBeNull();
-    expect(localStorage.getItem("pathly.mina.trigger.2026-06-10.review_due")).toBeNull();
-    expect(localStorage.getItem("pathly.mina.trigger.2026-06-16.other")).toBe("1");
+    expect(localStorage.getItem("pathly.mina.trigger.u1.2026-06-16.review_due")).toBe("1");
+    expect(localStorage.getItem("pathly.mina.trigger.u1.2026-06-15.review_due")).toBeNull();
+    expect(localStorage.getItem("pathly.mina.trigger.u1.2026-06-10.review_due")).toBeNull();
+    expect(localStorage.getItem("pathly.mina.trigger.u1.2026-06-16.other")).toBe("1");
   } finally {
     nowSpy.mockRestore();
   }

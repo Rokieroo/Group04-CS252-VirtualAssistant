@@ -216,10 +216,26 @@ export function menuOpensBelow(spaceAbove: number, spaceBelow: number) {
   return spaceAbove < MENU_HEIGHT && spaceBelow > spaceAbove;
 }
 
+function safeStorageGet(key: string): string | null {
+  try {
+    return typeof localStorage !== "undefined" ? localStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
+}
+
+function safeStorageSet(key: string, value: string): void {
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(key, value);
+  } catch {
+    // Ignore storage quota or private browsing errors.
+  }
+}
+
 function readStoredLauncher(): { pose: "walking" | "seated"; x: number } {
   const fallback = { pose: "walking" as const, x: 50 - Math.cos(.4) * 45 };
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = safeStorageGet(STORAGE_KEY);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as { pose?: unknown; x?: unknown };
     const pose = parsed.pose === "seated" ? "seated" : "walking";
@@ -234,12 +250,8 @@ function readStoredLauncher(): { pose: "walking" | "seated"; x: number } {
 }
 
 function writeStoredLauncher(pose: Pose, x: number) {
-  try {
-    const savedPose = pose === "seated" || pose === "standing" ? "seated" : "walking";
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ pose: savedPose, x }));
-  } catch {
-    // Ignore storage quota or private browsing errors.
-  }
+  const savedPose = pose === "seated" || pose === "standing" ? "seated" : "walking";
+  safeStorageSet(STORAGE_KEY, JSON.stringify({ pose: savedPose, x }));
 }
 
 // Where the launcher was when it last unmounted (opening the chat hides it), so
@@ -253,15 +265,11 @@ export function resetLauncherMemory() {
 
 function rememberedLauncher() {
   // Cleared storage (a fresh visit, a test) also forgets the in-memory spot.
-  try { return localStorage.getItem(STORAGE_KEY) ? lastLauncher : null; } catch { return lastLauncher; }
+  return safeStorageGet(STORAGE_KEY) ? lastLauncher : null;
 }
 
 export function hasStoredLauncher(): boolean {
-  try {
-    return Boolean(localStorage.getItem(STORAGE_KEY));
-  } catch {
-    return false;
-  }
+  return Boolean(safeStorageGet(STORAGE_KEY));
 }
 
 export function Mina({
@@ -462,6 +470,7 @@ export function Mina({
     const reduced = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
     let lastClip = "";
     const check = () => {
+      if (document.hidden || document.visibilityState === "hidden") return;
       const currentRail = path.current;
       const button = launcher.current;
       if (!currentRail || !button) return;
@@ -535,10 +544,31 @@ export function Mina({
         check();
       });
     };
+    let timer = 0;
+    const stopTimer = () => {
+      if (timer) {
+        window.clearInterval(timer);
+        timer = 0;
+      }
+    };
+    const startTimer = () => {
+      if (pose === "walking" && !reduced?.matches && !document.hidden && !timer) {
+        timer = window.setInterval(check, OVERLAP_INTERVAL_MS);
+      }
+    };
+    const onVisibility = () => {
+      if (document.hidden || document.visibilityState === "hidden") {
+        stopTimer();
+      } else {
+        scheduleCheck();
+        startTimer();
+      }
+    };
     // Once her drawing has loaded, wait for the frame that gives her its size and saved spot.
     if (ready) scheduleCheck();
     else check();
-    const timer = pose === "walking" && !reduced?.matches ? window.setInterval(check, OVERLAP_INTERVAL_MS) : 0;
+    startTimer();
+    document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("scroll", scheduleCheck, { passive: true, capture: true });
     window.addEventListener("resize", scheduleCheck, { passive: true });
     let observer: MutationObserver | null = null;
@@ -568,7 +598,8 @@ export function Mina({
       }
     }
     return () => {
-      if (timer) window.clearInterval(timer);
+      stopTimer();
+      document.removeEventListener("visibilitychange", onVisibility);
       if (raf) window.cancelAnimationFrame(raf);
       if (observer) observer.disconnect();
       window.removeEventListener("scroll", scheduleCheck, true);
