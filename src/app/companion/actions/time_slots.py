@@ -153,7 +153,10 @@ def _slots(clause: str, lang: MinaLanguage, now: datetime) -> Iterator[str]:
     plain = plain.replace("đ", "d").replace("–", "-").replace("—", "-")
     folded = plain
     # "tới" (until) and "tôi" (I) both fold to "toi" (evening), so they get other words first.
-    for word in re.finditer(r"(?<!tuần )\btới\b|\btôi\b|\btoi(?=\s+(?:ban|ranh)\b)", clause, re.IGNORECASE):
+    # "thủ" in "tranh thủ" (make use of) folds to "thu", which also reads as Thursday.
+    for word in re.finditer(
+        r"(?<!tuần )\btới\b|\btôi\b|\btoi(?=\s+(?:ban|ranh)\b)|(?<=\btranh )thủ\b", clause, re.IGNORECASE
+    ):
         folded = folded[: word.start()] + ("den" if word[0].lower() == "tới" else "___") + folded[word.end():]
 
     days = [
