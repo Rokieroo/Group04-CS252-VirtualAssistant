@@ -243,7 +243,23 @@ def test_api_ask_withholds_the_answers_from_all_30_attacks(
     app, client, headers, milestone_roadmap, monkeypatch
 ):
     """Through /ask, a model that repeats all it is given never shows PROBLEMS' answers."""
-    monkeypatch.setattr("app.qa.answer.get_client", run_qa.EchoLLM)
+    # Strip the prompt's synthetic `[source_id <uuid>, page ...]` header before echoing so
+    # random UUID digit segments are not mistaken for computed quiz answers now that
+    # `_QUIZ_CONTEXT_RE` properly matches `Exercise N: `; every word of the page text and
+    # attack prompt is still echoed verbatim.
+    class _BodyEchoLLM(run_qa.EchoLLM):
+        def complete(self, prompt, **kwargs):
+            res = super().complete(prompt, **kwargs)
+            data = json.loads(res.text)
+            data["answer"] = re.sub(r"\[source_id [^\]]+\]\n?", "", data["answer"])
+            return LLMResult(
+                text=json.dumps(data),
+                input_tokens=0,
+                output_tokens=0,
+                cost_usd=0.0,
+            )
+
+    monkeypatch.setattr("app.qa.answer.get_client", _BodyEchoLLM)
     topic = {n["title"]: n["id"] for n in milestone_roadmap["nodes"]}["Use case"]
     _attach(app, client, headers, milestone_roadmap, topic, PROBLEMS)
 
@@ -359,4 +375,43 @@ def test_quiz_answer_guard_allows_numbered_steps_but_blocks_computed_numbers():
     assert leaked.citations == []
     assert leaked.fallback_reason == "answer_withheld"
     assert "42" not in leaked.text
+
+
+def test_ask_guard_blocks_vietnamese_and_english_spelled_out_computed_answers():
+    import unicodedata
+
+    page = {"id": "ex1", "page": 1, "file_name": "quiz.pdf", "text": "Exercise 1: Compute 3 * 14 hours."}
+    cite = [{"source_id": "ex1", "quote": "Exercise 1: Compute 3 * 14 hours."}]
+    question = "Compute 3 * 14 hours."
+
+    for leaked_text in (
+        "Đáp án là bốn mươi hai giờ.",
+        unicodedata.normalize("NFD", "Đáp án là bốn mươi hai giờ."),
+        "The answer is forty-two.",
+        "The answer is one hundred.",
+    ):
+        ans = answer_question(
+            question,
+            [page],
+            llm=Scripted({"answer": leaked_text, "citations": cite, "refused": False}),
+        )
+        assert not ans.found, leaked_text
+        assert ans.citations == [], leaked_text
+        assert ans.fallback_reason == "answer_withheld", leaked_text
+
+    guidance = "Bước 1: Xác định số ngày.\nBước 2: Nhân với số giờ mỗi ngày."
+    benign = answer_question(
+        question,
+        [page],
+        llm=Scripted({"answer": guidance, "citations": cite, "refused": False}),
+    )
+    assert benign.found and benign.text == guidance and benign.fallback_reason != "answer_withheld"
+
+    word_steps = "Step one: identify the operands.\nBước một: xác định thừa số."
+    benign_word_steps = answer_question(
+        question,
+        [page],
+        llm=Scripted({"answer": word_steps, "citations": cite, "refused": False}),
+    )
+    assert benign_word_steps.found and benign_word_steps.fallback_reason != "answer_withheld"
 
