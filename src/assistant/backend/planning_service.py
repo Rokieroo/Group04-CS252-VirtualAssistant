@@ -2,7 +2,7 @@
 
 import sys
 from collections import defaultdict
-from datetime import UTC, datetime, time, timedelta
+from datetime import datetime, timedelta
 from functools import wraps
 from graphlib import CycleError as ScheduleCycleError
 from inspect import signature
@@ -38,6 +38,7 @@ from .models import (
 )
 from .roadmap_repository import fallback_task_week, node_resolved_weeks
 from .schemas import PlanOut, PlanRequest, ReportOut
+from .time_windows import local_span_utc
 
 
 def _build_plan_fn():
@@ -502,8 +503,7 @@ def schedule_roadmap(
 
 def progress_report(db: Session, user: User, start_date):
     zone = ZoneInfo(user.timezone)
-    start = datetime.combine(start_date, time.min, zone).astimezone(UTC)
-    end = datetime.combine(start_date + timedelta(days=7), time.min, zone).astimezone(UTC)
+    start, end = local_span_utc(start_date, 7, zone)
     tasks = db.scalars(
         select(Task).where(
             Task.assignee_id == user.id,

@@ -1,6 +1,6 @@
 """Availability, calendar, today's study list, planning/replanning, check-ins and reminders."""
 
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Annotated
 from zoneinfo import ZoneInfo
 
@@ -43,6 +43,7 @@ from .services import (
     progress_report,
     serialize_schedule_changes,
 )
+from .time_windows import local_span_utc
 from .today_repository import today_plan
 
 router = APIRouter(tags=["Schedule"])
@@ -234,8 +235,7 @@ def weekly_report(
     local = request.app.state.now().astimezone(zone).date()
     start_date = start_date or local - timedelta(days=local.weekday())
     report = progress_report(db, user, start_date)
-    start = datetime.combine(start_date, time.min, zone).astimezone(UTC)
-    end = datetime.combine(start_date + timedelta(days=7), time.min, zone).astimezone(UTC)
+    start, end = local_span_utc(start_date, 7, zone)
     count = db.scalar(
         select(func.count(ReviewLog.id)).where(
             ReviewLog.user_id == user.id,
@@ -275,10 +275,7 @@ def weekly_report(
         "review_nodes": db.execute(reviews).mappings().all(),
         "reminder_due": _reminder_window(user, now)[0],
         "reminder_enabled": bool(user.weekly_reminder),
-        "next_week_deadline": datetime.combine(
-            start_date + timedelta(days=14), time.min, zone
-        ).astimezone(UTC)
-        - timedelta(seconds=1),
+        "next_week_deadline": local_span_utc(start_date, 14, zone)[1] - timedelta(seconds=1),
     }
 
 

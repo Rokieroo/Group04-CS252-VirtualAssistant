@@ -10,7 +10,8 @@ import json
 import logging
 import threading
 from collections import defaultdict
-from datetime import UTC, datetime, time, timedelta
+from collections.abc import Mapping, Sequence
+from datetime import datetime, timedelta
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -124,6 +125,7 @@ from .syllabus_repository import (
     sync_dated_milestone_weeks,
     undo,
 )
+from .time_windows import local_day_start_utc
 
 logger = logging.getLogger(__name__)
 
@@ -207,6 +209,29 @@ def _roadmap_nodes(db, roadmap_id: str) -> list[RoadmapNode]:
             .order_by(RoadmapNode.week.asc().nulls_last(), RoadmapNode.id)
         )
     )
+
+
+def _refresh_sources_after_commit(
+    db,
+    *,
+    course_id: str | None,
+    roadmap_id: str,
+    node_ids: Sequence[str],
+    now: datetime,
+    node_order: Mapping[str, int] | None = None,
+) -> tuple[Roadmap | None, list[RoadmapNode]]:
+    """Re-fetch committed rows and refresh node sources outside write locks (#704)."""
+    roadmap = db.get(Roadmap, roadmap_id)
+    if course_id is None or not node_ids:
+        return roadmap, []
+    course = db.get(Course, course_id)
+    nodes = list(db.scalars(select(RoadmapNode).where(RoadmapNode.id.in_(node_ids))))
+    if node_order is not None:
+        nodes.sort(key=lambda n: node_order.get(n.id, len(node_order)))
+    if course is not None and roadmap is not None and nodes:
+        refresh_node_sources(db, nodes, roadmap, course, now)
+        db.commit()
+    return roadmap, nodes
 
 
 def _roadmap_payload(
@@ -750,15 +775,14 @@ def _build_roadmap(
     db.commit()
     # Refresh sources after committing so live taxonomy/embedding calls never hold
     # the roadmap generation transaction or advisory lock (#704, matching routes_syllabus.py).
-    roadmap = db.get(Roadmap, roadmap_id)
-    nodes = sorted(
-        _roadmap_nodes(db, roadmap_id),
-        key=lambda n: node_order.get(n.id, len(node_order)),
+    roadmap, nodes = _refresh_sources_after_commit(
+        db,
+        course_id=course_id,
+        roadmap_id=roadmap_id,
+        node_ids=list(node_order),
+        now=now,
+        node_order=node_order,
     )
-    course_ref = db.get(Course, course_id)
-    if roadmap is not None and course_ref is not None and nodes:
-        refresh_node_sources(db, nodes, roadmap, course_ref, now)
-        db.commit()
     return (
         _roadmap_payload(
             roadmap,
@@ -859,19 +883,13 @@ def add_custom_topic(
     db.commit()
     # Refresh sources after committing so live taxonomy/embedding calls never hold the
     # roadmap row lock (#704).
-    if course_id_val is not None:
-        refreshed_course = db.get(Course, course_id_val)
-        refreshed_roadmap = db.get(Roadmap, roadmap_id_val)
-        refreshed_node = db.get(RoadmapNode, node_id)
-        if (
-            refreshed_course is not None
-            and refreshed_roadmap is not None
-            and refreshed_node is not None
-        ):
-            refresh_node_sources(
-                db, [refreshed_node], refreshed_roadmap, refreshed_course, request.app.state.now()
-            )
-            db.commit()
+    _refresh_sources_after_commit(
+        db,
+        course_id=course_id_val,
+        roadmap_id=roadmap_id_val,
+        node_ids=[node_id],
+        now=request.app.state.now(),
+    )
     return {
         "node_id": node_id,
         "week": node_week,
@@ -956,10 +974,7 @@ def replan_roadmap(
     if not should_commit:
         # Serialize daily proposal checks on PostgreSQL (SQLite uses @serialize_schedule_changes).
         db.execute(select(User).where(User.id == user.id).with_for_update()).scalar_one()
-        zone = ZoneInfo(user.timezone)
-        user_today_start = datetime.combine(
-            now.astimezone(zone).date(), time.min, zone
-        ).astimezone(UTC)
+        user_today_start = local_day_start_utc(now, ZoneInfo(user.timezone))
         recent_proposal = db.scalar(
             select(Notification).where(
                 Notification.user_id == user.id,
@@ -1153,14 +1168,13 @@ def apply_syllabus_changes(
         record_schedule(db, user, roadmap, now)
         db.commit()
         if rematch_ids and course_id_val is not None:
-            refreshed_course = db.get(Course, course_id_val)
-            refreshed_roadmap = db.get(Roadmap, roadmap_id_val)
-            refreshed_nodes = list(
-                db.scalars(select(RoadmapNode).where(RoadmapNode.id.in_(rematch_ids)))
+            refreshed_roadmap, _ = _refresh_sources_after_commit(
+                db,
+                course_id=course_id_val,
+                roadmap_id=roadmap_id_val,
+                node_ids=rematch_ids,
+                now=now,
             )
-            if refreshed_course is not None and refreshed_roadmap is not None and refreshed_nodes:
-                refresh_node_sources(db, refreshed_nodes, refreshed_roadmap, refreshed_course, now)
-                db.commit()
             roadmap = refreshed_roadmap or roadmap
     return _roadmap_payload(roadmap, _roadmap_nodes(db, roadmap.id), db=db)
 
@@ -1187,14 +1201,13 @@ def undo_syllabus_changes(roadmap_id: str, request: Request, db: DB, user: Curre
     course_id_val = roadmap.course_id
     db.commit()
     if rematch_ids:
-        refreshed_course = db.get(Course, course_id_val)
-        refreshed_roadmap = db.get(Roadmap, roadmap_id_val)
-        refreshed_nodes = list(
-            db.scalars(select(RoadmapNode).where(RoadmapNode.id.in_(rematch_ids)))
+        refreshed_roadmap, _ = _refresh_sources_after_commit(
+            db,
+            course_id=course_id_val,
+            roadmap_id=roadmap_id_val,
+            node_ids=rematch_ids,
+            now=now,
         )
-        if refreshed_course is not None and refreshed_roadmap is not None and refreshed_nodes:
-            refresh_node_sources(db, refreshed_nodes, refreshed_roadmap, refreshed_course, now)
-            db.commit()
         roadmap = refreshed_roadmap or roadmap
     return _roadmap_payload(roadmap, _roadmap_nodes(db, roadmap.id), db=db)
 

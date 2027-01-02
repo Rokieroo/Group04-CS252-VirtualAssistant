@@ -86,6 +86,9 @@ function loadSheet(filename) {
         : null;
       return [[0, 0], [1, 0], [0, 1], [1, 1]]
         .map(([column, row], i) => findSprite(img, column, row, boxes ? boxes[i] : null));
+    }).catch((err) => {
+      sheetCache.delete(filename);
+      throw err;
     });
     sheetCache.set(filename, pending);
   }
@@ -201,7 +204,10 @@ function loadIdleAssets() {
     idleAssetsReady = loadSheet("mina-idle-sprites.webp").then((frames) => ({
       frames,
       seatedBlink: makeSeatedBlink(frames[2], frames[3]),
-    }));
+    })).catch((err) => {
+      idleAssetsReady = undefined;
+      throw err;
+    });
   }
   return idleAssetsReady;
 }

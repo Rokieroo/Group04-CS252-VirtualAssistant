@@ -53,6 +53,35 @@ function sumKnown(map: Record<string, number>, courses: { id: string }[]): numbe
   return seen ? total : undefined;
 }
 
+function partitionLibraryItems(items: (Resource & Book)[], courseIds: string[]) {
+  const matCounts: Record<string, number> = {};
+  const booksByCourse: Record<string, CourseBooksEntry> = {};
+  for (const id of courseIds) {
+    matCounts[id] = 0;
+    booksByCourse[id] = { books: [], fromSyllabus: false };
+  }
+  for (const item of items) {
+    if (item.kind === "user_material" && hasOwn(matCounts, item.course_id)) matCounts[item.course_id] += 1;
+    else if (item.kind === "textbook" && item.course_id && hasOwn(booksByCourse, item.course_id)) booksByCourse[item.course_id].books.push(item);
+  }
+  return { matCounts, booksByCourse };
+}
+
+function mergeEditedMap<T>(
+  next: Record<string, T>,
+  prev: Record<string, T>,
+  ids: string[],
+  edited: Set<string>,
+  replace: boolean,
+): Record<string, T> {
+  const out: Record<string, T> = {};
+  for (const id of ids) {
+    if (!replace && edited.has(id) && hasOwn(prev, id)) out[id] = prev[id];
+    else if (hasOwn(next, id)) out[id] = next[id];
+  }
+  return out;
+}
+
 /** Library (#340): saved sources, the learner's uploads, syllabus textbooks and prepared courses. */
 export default function Library({ arg }: { arg?: string }) {
   const L = useL();
@@ -110,18 +139,21 @@ export default function Library({ arg }: { arg?: string }) {
     Promise.allSettled(each.map((id) => countMaterials(id))).then((results) => {
       if (req !== matReqRef.current || targetIds !== idsRef.current) return;
       setMaterialsState((prev) => {
-        const byCourse: Record<string, number> = {};
+        const next: Record<string, number> = {};
         const failed: Record<string, boolean> = {};
         results.forEach((res, i) => {
           const id = each[i];
-          if (!replace && editedMineRef.current.has(id) && hasOwn(prev.byCourse, id)) {
-            byCourse[id] = prev.byCourse[id];
-            return;
-          }
-          if (res.status === "fulfilled") byCourse[id] = res.value;
+          if (!replace && editedMineRef.current.has(id) && hasOwn(prev.byCourse, id)) return;
+          if (res.status === "fulfilled") next[id] = res.value;
           else failed[id] = true;
         });
-        return { ids: targetIds, byCourse, failed, loading: false, error: null };
+        return {
+          ids: targetIds,
+          byCourse: mergeEditedMap(next, prev.byCourse, each, editedMineRef.current, replace),
+          failed,
+          loading: false,
+          error: null,
+        };
       });
     });
   }, []);
@@ -139,17 +171,18 @@ export default function Library({ arg }: { arg?: string }) {
     Promise.allSettled(each.map((id) => loadCourseBooks(id))).then((results) => {
       if (req !== bookReqRef.current || targetIds !== idsRef.current) return;
       setBooksState((prev) => {
-        const byCourse: Record<string, CourseBooksEntry> = {};
+        const next: Record<string, CourseBooksEntry> = {};
         results.forEach((res, i) => {
           const id = each[i];
-          if (!replace && editedBooksRef.current.has(id) && hasOwn(prev.byCourse, id)) {
-            byCourse[id] = prev.byCourse[id];
-            return;
-          }
-          if (res.status === "fulfilled") byCourse[id] = { books: res.value.books, fromSyllabus: res.value.fromSyllabus };
-          else byCourse[id] = { books: [], fromSyllabus: false, failed: true };
+          if (res.status === "fulfilled") next[id] = { books: res.value.books, fromSyllabus: res.value.fromSyllabus };
+          else next[id] = { books: [], fromSyllabus: false, failed: true };
         });
-        return { ids: targetIds, byCourse, loading: false, error: null };
+        return {
+          ids: targetIds,
+          byCourse: mergeEditedMap(next, prev.byCourse, each, editedBooksRef.current, replace),
+          loading: false,
+          error: null,
+        };
       });
     });
   }, []);
@@ -191,31 +224,21 @@ export default function Library({ arg }: { arg?: string }) {
         .then((result) => {
           if (req !== overviewReqRef.current || targetIds !== idsRef.current) return;
           if (!Array.isArray(result.items)) throw new Error("Resource catalog unavailable.");
-          const matCounts: Record<string, number> = {};
-          const booksByCourse: Record<string, CourseBooksEntry> = {};
-          for (const id of each) {
-            matCounts[id] = 0;
-            booksByCourse[id] = { books: [], fromSyllabus: false };
-          }
-          for (const item of result.items) {
-            if (item.kind === "user_material" && hasOwn(matCounts, item.course_id)) matCounts[item.course_id] += 1;
-            else if (item.kind === "textbook" && item.course_id && hasOwn(booksByCourse, item.course_id)) booksByCourse[item.course_id].books.push(item);
-          }
+          const { matCounts, booksByCourse } = partitionLibraryItems(result.items, each);
           setLibState({ ids: targetIds, data: { items: result.items, legacy: false }, loading: false, error: null });
-          setMaterialsState((prev) => {
-            const byCourse: Record<string, number> = {};
-            for (const id of each) {
-              byCourse[id] = !replace && editedMineRef.current.has(id) && hasOwn(prev.byCourse, id) ? prev.byCourse[id] : matCounts[id];
-            }
-            return { ids: targetIds, byCourse, failed: {}, loading: false, error: null };
-          });
-          setBooksState((prev) => {
-            const byCourse: Record<string, CourseBooksEntry> = {};
-            for (const id of each) {
-              byCourse[id] = !replace && editedBooksRef.current.has(id) && hasOwn(prev.byCourse, id) ? prev.byCourse[id] : booksByCourse[id];
-            }
-            return { ids: targetIds, byCourse, loading: false, error: null };
-          });
+          setMaterialsState((prev) => ({
+            ids: targetIds,
+            byCourse: mergeEditedMap(matCounts, prev.byCourse, each, editedMineRef.current, replace),
+            failed: {},
+            loading: false,
+            error: null,
+          }));
+          setBooksState((prev) => ({
+            ids: targetIds,
+            byCourse: mergeEditedMap(booksByCourse, prev.byCourse, each, editedBooksRef.current, replace),
+            loading: false,
+            error: null,
+          }));
         })
         .catch((e: unknown) => {
           if (req !== overviewReqRef.current || targetIds !== idsRef.current) return;
@@ -226,35 +249,19 @@ export default function Library({ arg }: { arg?: string }) {
             return;
           }
           setLibState({ ids: targetIds, loading: false, error: errorMessage(e, LRef.current("Could not load Library.", "Không tải được Thư viện.")) });
-          setMaterialsState((prev) => {
-            const byCourse: Record<string, number> = {};
-            if (!replace) {
-              for (const id of each) {
-                if (editedMineRef.current.has(id) && hasOwn(prev.byCourse, id)) byCourse[id] = prev.byCourse[id];
-              }
-            }
-            return {
-              ids: targetIds,
-              byCourse,
-              failed: {},
-              loading: false,
-              error: errorMessage(e, LRef.current("Could not load your files.", "Không tải được tệp của bạn.")),
-            };
-          });
-          setBooksState((prev) => {
-            const byCourse: Record<string, CourseBooksEntry> = {};
-            if (!replace) {
-              for (const id of each) {
-                if (editedBooksRef.current.has(id) && hasOwn(prev.byCourse, id)) byCourse[id] = prev.byCourse[id];
-              }
-            }
-            return {
-              ids: targetIds,
-              byCourse,
-              loading: false,
-              error: errorMessage(e, LRef.current("Could not load textbooks.", "Không tải được sách giáo khoa.")),
-            };
-          });
+          setMaterialsState((prev) => ({
+            ids: targetIds,
+            byCourse: mergeEditedMap({}, prev.byCourse, each, editedMineRef.current, replace),
+            failed: {},
+            loading: false,
+            error: errorMessage(e, LRef.current("Could not load your files.", "Không tải được tệp của bạn.")),
+          }));
+          setBooksState((prev) => ({
+            ids: targetIds,
+            byCourse: mergeEditedMap({}, prev.byCourse, each, editedBooksRef.current, replace),
+            loading: false,
+            error: errorMessage(e, LRef.current("Could not load textbooks.", "Không tải được sách giáo khoa.")),
+          }));
         });
     },
     [loadLegacyMaterials, loadLegacyBooks],

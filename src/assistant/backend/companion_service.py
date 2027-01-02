@@ -4,7 +4,7 @@ import logging
 import re
 import sys
 from collections.abc import Callable
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, timedelta
 from inspect import signature
 from typing import Any
 from unicodedata import combining, normalize
@@ -80,6 +80,7 @@ from .schemas import (
     UpdateProfileActionOut,
     UpdateProfileActionPayload,
 )
+from .time_windows import local_day_window_utc
 
 logger = logging.getLogger(__name__)
 
@@ -732,9 +733,7 @@ def companion_reply(
 def companion_daily_minutes(db: Session, user: User, now: datetime) -> float:
     """Compute active companion chat minutes for the user's current local day."""
     zone = _user_zone(user.timezone)
-    local_date = now.astimezone(zone).date()
-    day_start_utc = datetime.combine(local_date, time.min, zone).astimezone(UTC)
-    day_end_utc = datetime.combine(local_date + timedelta(days=1), time.min, zone).astimezone(UTC)
+    day_start_utc, day_end_utc = local_day_window_utc(now.astimezone(zone).date(), zone)
     timestamps = list(
         db.scalars(
             select(ChatMessage.created_at)
@@ -757,8 +756,7 @@ def companion_status(
     """Return Mina's current mode, daily wellbeing cap, study triggers, and scene unlocks."""
     zone = _user_zone(user.timezone)
     local_date = now.astimezone(zone).date()
-    day_start_utc = datetime.combine(local_date, time.min, zone).astimezone(UTC)
-    day_end_utc = datetime.combine(local_date + timedelta(days=1), time.min, zone).astimezone(UTC)
+    day_start_utc, day_end_utc = local_day_window_utc(local_date, zone)
 
     mode = companion_mode(user, local_date, girlfriend_enabled)
     access = girlfriend_access_state(user, local_date, girlfriend_enabled)
