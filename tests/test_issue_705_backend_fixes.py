@@ -790,3 +790,297 @@ def test_gdpr_export_strips_unsubmitted_answer_keys(client, app, clock):
     assert done_q["correct_index"] == 0
     assert done_q["explanation"] == "Shown"
 
+
+def test_gdpr_export_strips_all_diagnostic_unsubmitted_answer_fields(client, app, clock):
+    headers, user_id = _register(client, "gdpr-diag-all@example.com")
+    now = clock[0]
+    with app.state.database.sessions() as db:
+        course = Course(owner_id=user_id, title="Graphs", level="undergrad")
+        db.add(course)
+        db.flush()
+        roadmap = Roadmap(course_id=course.id, user_id=user_id, title="Graphs Map")
+        db.add(roadmap)
+        db.flush()
+        node = RoadmapNode(
+            roadmap_id=roadmap.id,
+            type="topic",
+            title="BFS",
+            week=1,
+            duration_minutes=60,
+            due_at=now + timedelta(days=7),
+        )
+        db.add(node)
+        db.flush()
+        db.add(
+            FormativeAssessment(
+                id="fa-spoiling-quote",
+                node_id=node.id,
+                user_id=user_id,
+                question_index=0,
+                kind="short_answer",
+                level="recall",
+                prompt="Which traversal uses a FIFO queue?",
+                choices_json=json.dumps([]),
+                choice_explanations_json=json.dumps([]),
+                correct_index=None,
+                expected_answer="Breadth-first search",
+                explanation="FIFO implies BFS.",
+                origin="ai_formative",
+                source_ref="s.pdf#p1",
+                source_page=1,
+                quote="Breadth-first search explores vertices using a FIFO queue.",
+                created_at=now,
+            )
+        )
+        db.add_all(
+            [
+                DiagnosticSessionRow(
+                    user_id=user_id,
+                    diagnostic_id="diag-unsubmitted-all",
+                    track="cs",
+                    session=json.dumps(
+                        {
+                            "questions": [
+                                {
+                                    "id": "q-open",
+                                    "prompt": "Complexity of binary search?",
+                                    "choices": ["O(n)", "O(log n)"],
+                                    "quote": "Binary search runs in O(log n) time.",
+                                    "correct_index": 1,
+                                    "expected_answer": "O(log n)",
+                                    "explanation": "Halves the range.",
+                                    "choice_explanations": ["Linear", "Logarithmic"],
+                                    "answer": "O(log n)",
+                                    "hint_answer": "log",
+                                    "solution": "Divide by 2",
+                                    "rubric_answer": "O(log n)",
+                                }
+                            ]
+                        }
+                    ),
+                    created_at=now,
+                    expires_at=now + timedelta(hours=1),
+                    submitted_at=None,
+                ),
+                DiagnosticSessionRow(
+                    user_id=user_id,
+                    diagnostic_id="diag-submitted-ok",
+                    track="cs",
+                    session=json.dumps(
+                        {
+                            "questions": [
+                                {
+                                    "id": "q-closed",
+                                    "prompt": "Stack order?",
+                                    "choices": ["FIFO", "LIFO"],
+                                    "correct_index": 1,
+                                    "explanation": "Last in first out.",
+                                }
+                            ]
+                        }
+                    ),
+                    answers=json.dumps({"q-closed": 1}),
+                    result=json.dumps({"level": "beginner"}),
+                    created_at=now + timedelta(minutes=1),
+                    expires_at=now + timedelta(hours=1),
+                    submitted_at=now + timedelta(minutes=2),
+                ),
+            ]
+        )
+        db.commit()
+
+    resp = client.get("/api/v1/me/export", headers=headers)
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+
+    by_diag = {item["diagnostic_id"]: item for item in data["diagnostic_sessions"]}
+    open_q = by_diag["diag-unsubmitted-all"]["session"]["questions"][0]
+    for forbidden_key in (
+        "correct_index",
+        "expected_answer",
+        "explanation",
+        "choice_explanations",
+        "answer",
+        "hint_answer",
+        "solution",
+        "rubric_answer",
+    ):
+        assert forbidden_key not in open_q, forbidden_key
+    assert open_q["quote"] is None
+
+    closed_q = by_diag["diag-submitted-ok"]["session"]["questions"][0]
+    assert closed_q["correct_index"] == 1
+    assert closed_q["explanation"] == "Last in first out."
+
+    fa_by_id = {item["id"]: item for item in data["formative_assessments"]}
+    spoiling = fa_by_id["fa-spoiling-quote"]
+    assert spoiling["quote"] is None
+    assert spoiling["source_ref"] == "s.pdf#p1"
+    assert spoiling["source_page"] == 1
+
+
+def test_gdpr_export_never_leaks_credentials_and_matches_cascade_tables(client, app, clock):
+    import ast
+    import inspect
+    from pathlib import Path
+
+    from assistant.backend import routes_auth
+
+    headers, _ = _register(client, "gdpr-parity@example.com")
+    resp = client.get("/api/v1/me/export", headers=headers)
+    assert resp.status_code == 200, resp.text
+    payload = resp.json()
+
+    # 1. Recursive credential-key scan across the entire export payload.
+    forbidden_substrings = ("password", "token_hash", "secret", "salt", "session_token", "reset_token")
+    found: list[str] = []
+
+    def walk(obj, path: str = "") -> None:
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                key_lower = str(k).lower()
+                if any(sub in key_lower for sub in forbidden_substrings):
+                    found.append(f"{path}.{k}")
+                walk(v, f"{path}.{k}")
+        elif isinstance(obj, list):
+            for idx, item in enumerate(obj):
+                walk(item, f"{path}[{idx}]")
+
+    walk(payload)
+    assert found == [], f"Unexpected credential keys in GDPR export: {found}"
+
+    # 2. Every table touched by _cascade_delete_user is exported or explicitly internal.
+    src = Path(inspect.getsourcefile(routes_auth)).read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    cascade_fn = next(
+        n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_cascade_delete_user"
+    )
+    cascade_models: set[str] = set()
+    for node in ast.walk(cascade_fn):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "delete"
+            and node.args
+            and isinstance(node.args[0], ast.Name)
+        ):
+            cascade_models.add(node.args[0].id)
+
+    model_to_export_key = {
+        "ResourceFeedback": "resource_feedback",
+        "RecommendationEvent": "recommendation_events",
+        "Recommendation": "recommendations",
+        "ReviewLog": "review_logs",
+        "ExerciseAttempt": "exercise_attempts",
+        "PointerReview": "pointer_reviews",
+        "Placement": "placements",
+        "FormativeAssessment": "formative_assessments",
+        "NodeStatusEvent": "node_status_events",
+        "ReviewCard": "review_cards",
+        "ScheduleEntry": "schedule_entries",
+        "Task": "tasks",
+        "Membership": "memberships",
+        "Team": "teams",
+        "Goal": "goals",
+        "Availability": "availability",
+        "BusyBlock": "busy_blocks",
+        "Job": "jobs",
+        "MinaStoryChoice": "mina_story_choices",
+        "MinaAchievement": "mina_achievements",
+        "ChatMessage": "chat_messages",
+        "Notification": "notifications",
+        "Roadmap": "roadmaps",
+        "Course": "courses",
+        "User": "user",
+    }
+    non_personal_internal_tables = {
+        "AuthSession",  # Contains opaque session token hashes; never export credentials.
+    }
+    unmapped = cascade_models - set(model_to_export_key) - non_personal_internal_tables
+    assert unmapped == set(), f"Unmapped cascade-delete models: {unmapped}"
+    for model_name, export_key in model_to_export_key.items():
+        if model_name in cascade_models:
+            assert export_key in payload, f"Missing export key {export_key} for {model_name}"
+
+
+def test_dst_spring_forward_and_fall_back_window_boundaries(client, app, clock):
+    """America/New_York falls back on 2026-11-01 (25-hour day).
+
+    Local midnight of 2026-11-02 is 2026-11-02T05:00:00Z (EST, UTC-5), NOT 04:00Z (EDT).
+    2026-11-02T04:30:00Z (23:30 EST on Nov 1) MUST be included in Nov 1's window, while
+    2026-11-02T05:30:00Z (00:30 EST on Nov 2) MUST be excluded.
+    """
+    clock[0] = datetime(2026, 11, 1, 18, 0, tzinfo=UTC)
+    headers, user_id = _register(client, "dst-fallback@example.com")
+    patch = client.patch(
+        "/api/v1/me", headers=headers, json={"timezone": "America/New_York"}
+    )
+    assert patch.status_code == 200, patch.text
+
+    same_day_2330_est = datetime(2026, 11, 2, 4, 30, tzinfo=UTC)
+    next_day_0030_est = datetime(2026, 11, 2, 5, 30, tzinfo=UTC)
+
+    with app.state.database.sessions() as db:
+        db.add_all(
+            [
+                Task(
+                    owner_id=user_id,
+                    assignee_id=user_id,
+                    title="Late Nov 1 EST",
+                    duration_minutes=30,
+                    priority=2,
+                    due_at=same_day_2330_est,
+                ),
+                Task(
+                    owner_id=user_id,
+                    assignee_id=user_id,
+                    title="Early Nov 2 EST",
+                    duration_minutes=30,
+                    priority=2,
+                    due_at=next_day_0030_est,
+                ),
+                ChatMessage(
+                    user_id=user_id,
+                    mode="study_buddy",
+                    role="user",
+                    content="late nov 1 a",
+                    created_at=same_day_2330_est,
+                ),
+                ChatMessage(
+                    user_id=user_id,
+                    mode="study_buddy",
+                    role="user",
+                    content="late nov 1 b",
+                    created_at=same_day_2330_est + timedelta(minutes=2),
+                ),
+                ChatMessage(
+                    user_id=user_id,
+                    mode="study_buddy",
+                    role="user",
+                    content="early nov 2 a",
+                    created_at=next_day_0030_est,
+                ),
+            ]
+        )
+        db.commit()
+
+    tasks_res = client.get("/api/v1/tasks?date=2026-11-01", headers=headers)
+    assert tasks_res.status_code == 200
+    assert [t["title"] for t in tasks_res.json()] == ["Late Nov 1 EST"]
+
+    report_res = client.get(
+        "/api/v1/reports/weekly?start_date=2026-10-26", headers=headers
+    )
+    assert report_res.status_code == 200
+    assert report_res.json()["total_tasks"] == 1
+
+    with app.state.database.sessions() as db:
+        from app.companion import compute_daily_chat_minutes
+
+        user = db.get(User, user_id)
+        expected_nov1 = compute_daily_chat_minutes(
+            [same_day_2330_est, same_day_2330_est + timedelta(minutes=2)]
+        )
+        assert expected_nov1 > 0
+        assert companion_daily_minutes(db, user, clock[0]) == expected_nov1
+
