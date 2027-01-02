@@ -351,6 +351,7 @@ function StageView({
                   setMaterialsVersion((n) => n + 1);
                 }}
                 materialsVersion={materialsVersion}
+                initialExercises={exercises}
                 sources={sources.items}
                 files={files.data ?? []}
               />

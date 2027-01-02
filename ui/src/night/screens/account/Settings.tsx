@@ -10,6 +10,7 @@ import "./account.css";
 import { ACCENTS, THEMES, accentSwatch, setAccent, setThemeMode, useAccent, useThemeMode } from "../../theme/theme";
 import { ConfirmAdultModal } from "./ConfirmAdultModal";
 import {
+  activeModeOf,
   girlfriendAccess,
   modeOptions,
   MOODS,
@@ -103,8 +104,7 @@ export default function Settings() {
 
   // ---- Mina ----
   const access = girlfriendAccess(user);
-  const rawMode: CompanionMode = user?.companion_mode ?? "buddy";
-  const mode: CompanionMode = rawMode === "girlfriend" && access !== "available" ? "buddy" : rawMode;
+  const mode = activeModeOf(user, access);
   const [lastMode, setLastMode] = useState<ActiveMode>(mode === "off" ? "buddy" : mode);
   const [minaError, setMinaError] = useState("");
   const [confirmAdult, setConfirmAdult] = useState(false);

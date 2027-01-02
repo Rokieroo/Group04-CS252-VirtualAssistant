@@ -16,6 +16,12 @@ const ACCOUNT_STORAGE_KEYS = [
 
 const ACCOUNT_STORAGE_PREFIXES = ["pathly.mina.trigger."] as const;
 
+const SESSION_STORAGE_PREFIXES = [
+  "materials.jobs:",
+  "pathly.roadmap-generate-key.v1:",
+  "rm.mapped.dismissed.",
+] as const;
+
 /** Whose settings this browser holds: the account id of the last sign-in. */
 const ACCOUNT_OWNER_KEY = "pathly.night.accountOwner";
 
@@ -54,6 +60,20 @@ function clearAccountStorage() {
   }
 }
 
+function clearSessionStorage() {
+  try {
+    if (typeof sessionStorage === "undefined") return;
+    const prefixed: string[] = [];
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const k = sessionStorage.key(i);
+      if (k && SESSION_STORAGE_PREFIXES.some((p) => k.startsWith(p))) prefixed.push(k);
+    }
+    for (const k of prefixed) sessionStorage.removeItem(k);
+  } catch {
+    /* sessionStorage unavailable or blocked */
+  }
+}
+
 /**
  * Ends the previous learner's work when their session ends: a running build (which would
  * re-add their nodes), the background graph and any unconfirmed syllabus drafts.
@@ -69,6 +89,7 @@ export function useEndSessionWork() {
       abortGenesis(); // a running build must not re-add the previous learner's nodes
       engine.clear();
       clearDrafts(); // nor leave their unconfirmed syllabus for the next learner
+      clearSessionStorage();
     }
   }, [signedIn, engine, abortGenesis]);
   // Any other session change (a new token without a sign-out in between) ends the previous
@@ -81,5 +102,6 @@ export function useEndSessionWork() {
     abortGenesis();
     engine.clear();
     clearDrafts();
+    clearSessionStorage();
   }, [sessionGen, engine, abortGenesis]);
 }

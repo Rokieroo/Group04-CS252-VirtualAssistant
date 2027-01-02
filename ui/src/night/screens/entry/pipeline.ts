@@ -150,7 +150,7 @@ export type CourseOutcome =
   | { status: "built"; course: Course; draft: SyllabusDraft; roadmap: RoadmapDraft; pages: number; unread: number; progressKept?: boolean }
   | { status: "review"; course: Course; draft: SyllabusDraft; unread: number; warnings: Warning[] }
   /** The document is for `course`, which the learner already has: nothing was kept (#694). */
-  | { status: "duplicate"; course: Course };
+  | { status: "duplicate"; course: Course; cleanupFailed?: boolean };
 
 export { draftKey } from "./drafts";
 
@@ -254,7 +254,11 @@ export async function runCoursePipeline(
       body: JSON.stringify({ title, ...(code ? { code } : {}), level }),
     }));
   onCourse?.(course);
-  const discard = () => call(`/courses/${encodeURIComponent(course.id)}?confirm=true`, { method: "DELETE" }).catch(() => {});
+  const discard = () =>
+    call(`/courses/${encodeURIComponent(course.id)}?confirm=true`, { method: "DELETE" }).then(
+      () => true,
+      () => false,
+    );
   let draft: SyllabusDraft;
   let pages = 1;
   let unread = 0;
@@ -293,8 +297,8 @@ export async function runCoursePipeline(
     const same = findSameCourse(mine?.filter((c) => c.id !== course.id), header);
     if (same) {
       guard.check();
-      await discard();
-      return { status: "duplicate", course: same };
+      const cleaned = await discard();
+      return { status: "duplicate", course: same, ...(cleaned ? {} : { cleanupFailed: true }) };
     }
   }
 

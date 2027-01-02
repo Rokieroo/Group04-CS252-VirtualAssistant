@@ -1,6 +1,6 @@
 import "./preview";
 import type { Course } from "../../data/AppData";
-import { createContext, useCallback, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAsync } from "../../data/useAsync";
 import { courseState, type CourseMats, type CourseState } from "./model";
 import { fetchProgramMap, fetchSprout, type Sprout } from "./programApi";
@@ -8,10 +8,13 @@ import { fetchProgramMap, fetchSprout, type Sprout } from "./programApi";
 // Router is keyed by learner session. Keep the programme inputs alive across overview
 // screens so a remount never syncs an intermediate graph with all its topics missing.
 export function useProgramData(enabled: boolean, courses?: Course[] | null, onProgram = true) {
-  const { data: map, error, loading, reload } = useAsync(enabled ? fetchProgramMap : null, [enabled, courses]);
+  const courseKey = courses?.map((c) => c.id).join("|") ?? "";
+  const { data: map, error, loading, reload } = useAsync(enabled ? fetchProgramMap : null, [enabled, courseKey]);
   const [mats, setMats] = useState<Record<string, CourseMats>>({});
   const [built, setBuilt] = useState<Record<string, string>>({});
   const [byRoadmap, setByRoadmap] = useState<Record<string, Sprout>>({});
+  const byRoadmapRef = useRef(byRoadmap);
+  byRoadmapRef.current = byRoadmap;
   const setSprout = useCallback((id: string, sprout: Sprout) => {
     setByRoadmap((prev) => ({ ...prev, [id]: sprout }));
   }, []);
@@ -26,7 +29,7 @@ export function useProgramData(enabled: boolean, courses?: Course[] | null, onPr
     if (!showMap || !map || loading) return;
     let active = true;
     for (const { roadmap_id: id } of map.courses) {
-      if (!id) continue;
+      if (!id || byRoadmapRef.current[id]) continue;
       fetchSprout(id).then((sprout) => {
         if (active) setSprout(id, sprout);
       }, () => {});

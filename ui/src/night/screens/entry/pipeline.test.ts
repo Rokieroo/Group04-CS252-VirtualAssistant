@@ -587,3 +587,31 @@ it.each([
   const courses = [{ id: "c0", title: "", code: null }, { id: "c1", title: "Discrete Structures I", code: "CS 250" }] as Course[];
   expect(findSameCourse(courses, header)?.id).toBe(same ? "c1" : undefined);
 });
+
+it("flags cleanupFailed when DELETE fails on duplicate syllabus rejection (#708)", async () => {
+  installSampleTransport(async (url, init = {}) => {
+    const p = new URL(url, "http://x").pathname.split("/api/v1")[1] ?? "";
+    const m = (init.method || "GET").toUpperCase();
+    if (m === "POST" && p === "/courses") return Response.json({ id: "c-tmp", title: "Syllabus", code: null, level: "university" });
+    if (m === "GET" && p === "/courses") return Response.json([{ id: "c1", title: "Operating Systems", code: "CS333", level: "university" }, { id: "c-tmp", title: "Syllabus", code: null, level: "university" }]);
+    if (p === "/courses/c-tmp/syllabus:parse")
+      return Response.json({
+        parsed: {
+          course: { title: { value: "Operating Systems", source_page: 1 }, code: { value: "CS333", source_page: 1 } },
+          weeks: [],
+          outcomes: [],
+          assessments: [],
+          textbooks: [],
+        },
+        warnings: [],
+        pages: 1,
+        status: "draft",
+        source_pages: { 1: "x" },
+      });
+    if (m === "DELETE" && p === "/courses/c-tmp") return Response.json({ detail: "boom" }, { status: 500 });
+    return Response.json({ detail: "not_found" }, { status: 404 });
+  }, true);
+
+  const out = await runCoursePipeline("Week 1 — Processes\nWeek 2 — Threads", { level: "university" }, () => {});
+  expect(out).toEqual({ status: "duplicate", course: { id: "c1", title: "Operating Systems", code: "CS333", level: "university" }, cleanupFailed: true });
+});

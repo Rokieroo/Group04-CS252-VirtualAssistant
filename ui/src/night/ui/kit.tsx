@@ -29,7 +29,7 @@ export function Button({
   const cls = ["btn", variant, sm ? "sm" : "", className].filter(Boolean).join(" ");
   if (href)
     return (
-      <a className={cls} href={href} aria-disabled={rest.disabled || undefined}>
+      <a className={cls} href={rest.disabled ? undefined : href} aria-disabled={rest.disabled || undefined}>
         {children}
       </a>
     );

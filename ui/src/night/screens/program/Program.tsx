@@ -123,7 +123,11 @@ export default function Program({ arg }: { arg?: string }) {
             const names = new Set(loaded.files.map((f) => f.name));
             return {
               ...m,
-              [c.id]: { syllabus: loaded.syllabus ?? cur.syllabus, files: [...loaded.files, ...cur.files.filter((f) => !names.has(f.name))] },
+              [c.id]: {
+                syllabus: loaded.syllabus ?? cur.syllabus,
+                syllabusMaterial: loaded.syllabusMaterial ?? cur.syllabusMaterial,
+                files: [...loaded.files, ...cur.files.filter((f) => !names.has(f.name))],
+              },
             };
           }),
         () => on && setMats((m) => ({ ...m, [c.id]: m[c.id] ?? { syllabus: null, files: [] } })),

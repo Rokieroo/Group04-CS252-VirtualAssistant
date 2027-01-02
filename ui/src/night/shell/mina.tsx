@@ -38,7 +38,7 @@ export const useMina = () => useContext(Ctx);
 export function MinaProvider({ children }: { children: ReactNode }) {
   const [isOpen, setOpen] = useState(false);
   const [context, setContext] = useState<MinaContext>({});
-  const [n, setN] = useState(0);
+  const requestIdRef = useRef(0);
   const [dock, setDock] = useState<HTMLElement | null>(null);
   const [chatFrom, setChatFromState] = useState("#courses");
   // The latest origin, updated in the same call as the state, so a leave in the same render
@@ -52,14 +52,15 @@ export function MinaProvider({ children }: { children: ReactNode }) {
     history.replaceState(null, "", chatFromRef.current);
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   }, []);
-  const open = useCallback(
-    (ctx: MinaContext = {}) => {
-      setContext(ctx.prompt ? { ...ctx, requestId: n + 1 } : ctx);
-      if (ctx.prompt) setN(n + 1);
-      setOpen(true);
-    },
-    [n],
-  );
+  const open = useCallback((ctx: MinaContext = {}) => {
+    if (ctx.prompt) {
+      const requestId = ++requestIdRef.current;
+      setContext({ ...ctx, requestId });
+    } else {
+      setContext(ctx);
+    }
+    setOpen(true);
+  }, []);
   const close = useCallback(() => setOpen(false), []);
   const api = useMemo(
     () => ({ isOpen, context, open, close, dock, setDock, chatFrom, setChatFrom, leaveChat }),

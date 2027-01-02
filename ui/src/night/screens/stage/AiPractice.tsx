@@ -5,6 +5,7 @@ import { generatePractice, type PracticeQuestion } from "./api";
 import { Deck, type CardView } from "./Deck";
 import { AnswerForm, Choices } from "./Exercises";
 import { citeLabel, noQuestionsReason, useLabels, type StageLabels } from "./labels";
+import { MathText } from "./StageCheck";
 import type { SourceRef } from "./SourcePage";
 
 type AiCard = PracticeQuestion & { id: string };
@@ -15,7 +16,7 @@ function aiCard(q: AiCard, L: StageLabels, onOpenSource: (s: SourceRef) => void)
   const right = q.choices[q.correct_index] ?? "";
   return {
     head: q.level && L.qLevels[q.level] ? <span className="chip st-level">{L.qLevels[q.level]}</span> : null,
-    prompt: q.prompt,
+    prompt: <MathText text={q.prompt} />,
     ask: (answer, busy) => (
       <AnswerForm item={{ id: q.id, type: "mcq", choices: q.choices }} busy={busy} onSubmit={(_, choice) => answer(async () => choice)}>
         <Button sm disabled={busy} onClick={() => answer(async () => -1)}>
@@ -29,13 +30,15 @@ function aiCard(q: AiCard, L: StageLabels, onOpenSource: (s: SourceRef) => void)
       const whyWrong = wrong && q.choice_explanations?.[given];
       return (
         <>
-          <b>{wrong ? L.aiWrong(right) : !returned && given >= 0 ? L.aiRight : L.aiAnswer(right)}</b>{" "}
+          <b>
+            <MathText text={wrong ? L.aiWrong(right) : !returned && given >= 0 ? L.aiRight : L.aiAnswer(right)} />
+          </b>{" "}
           {whyWrong && (
             <div style={{ marginTop: 4 }} data-testid="wrong-choice-explanation">
-              <span className="faint">{L.whyChoiceWrong}</span> {whyWrong}
+              <span className="faint">{L.whyChoiceWrong}</span> <MathText text={whyWrong} />
             </div>
           )}
-          {q.explanation}
+          <MathText text={q.explanation} />
           <div style={{ marginTop: 6 }}>
             <button
               type="button"

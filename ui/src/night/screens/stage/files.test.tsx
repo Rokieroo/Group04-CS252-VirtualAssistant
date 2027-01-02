@@ -299,6 +299,7 @@ it("sends Source Report to POST /roadmap-nodes/{node_id}/sources:feedback with r
   const stageSources: StageSources = {
     loading: false,
     error: null,
+    timedOut: false,
     items: [
       {
         key: "s:src-1",
